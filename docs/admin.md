@@ -1,0 +1,58 @@
+# Quản trị catalog
+
+Mở http://localhost:8080/admin. Đăng nhập bằng ADMIN_EMAIL và ADMIN_PASSWORD trong backend/.env; tài khoản dev hiện có là admin@example.test. Chỉ user có role=admin và is_active=true được truy cập. Không cấp quyền staff trong bước này.
+
+## Các màn hình
+
+| Menu | Chức năng |
+|---|---|
+| Thương hiệu | Thêm/sửa tên, slug, logo, quốc gia, trạng thái |
+| Danh mục sản phẩm | Thêm/sửa danh mục cha, thứ tự; chặn cây danh mục tạo vòng lặp |
+| Sản phẩm | Thêm/sửa nội dung, thương hiệu, danh mục, loại da, thuộc tính |
+| Phiên bản / SKU trong trang sửa sản phẩm | Giá VND, giá so sánh, giá vốn, thuộc tính phiên bản, trạng thái |
+| Ảnh sản phẩm trong trang sửa sản phẩm | Upload ảnh riêng tư lên S3/MinIO, gắn SKU thuộc cùng sản phẩm, thứ tự ảnh, gỡ liên kết ảnh |
+| Lô hàng | Nhập lô mới, sửa thông tin lô, thực hiện nhập/xuất/hoàn/hỏng/điều chỉnh |
+| Lịch sử kho | Xem nhật ký, người thực hiện, lọc loại thay đổi; không sửa/xóa |
+| Yêu cầu tư vấn | Xem thông tin khách, phân công admin/staff đang hoạt động, đổi trạng thái, ghi chú nội bộ |
+| Banner | Upload ảnh, vị trí, URL đích, thứ tự, lịch hiển thị, trạng thái |
+| Bài viết | Tiêu đề, slug, nội dung văn bản, ảnh, tác giả, trạng thái và ngày xuất bản |
+| Nhật ký quản trị | Xem thao tác tạo/sửa và gỡ ảnh, các trường thay đổi; không sửa/xóa |
+
+## Thao tác lần đầu
+
+1. Tạo thương hiệu và danh mục. Slug tự gợi ý khi rời ô tên nếu ô slug đang trống, vẫn có thể sửa trước khi lưu.
+2. Chọn **Sản phẩm → Thêm sản phẩm**. Nhập thông tin và phần **Phiên bản đầu tiên**: SKU duy nhất, tên phiên bản, giá bán. Một sản phẩm đơn giản dùng một SKU “Mặc định”.
+3. Sau khi lưu, trang chuyển đến sửa sản phẩm. Thêm các phiên bản khác trong **Phiên bản / SKU** và ảnh trong **Ảnh sản phẩm**. Thứ tự nhỏ hơn xuất hiện trước.
+4. Chọn **Lô hàng → Nhập lô mới**, chọn SKU, mã lô, số lượng ban đầu và hạn dùng. Sau đó dùng **Nhập / xuất** để đổi số lượng. Nhập/hoàn là số dương; xuất/hỏng là số âm; điều chỉnh là phần tăng/giảm, không phải số tồn cuối.
+5. Yêu cầu tư vấn sẽ xuất hiện khi API nhận form được bổ sung. Admin chỉ sửa trạng thái, người phụ trách, ghi chú; không sửa nội dung khách đã gửi. Đã giải quyết/đã đóng tự đặt handled_at; mở lại xóa handled_at.
+
+## Quyết định triển khai
+
+- 11 Eloquent models mới có quan hệ và casts đúng schema; User bổ sung quan hệ. UUID được sinh bằng HasUuids trong Eloquent, SQL trực tiếp vẫn có default PostgreSQL.
+- Không thêm Composer/npm package. Dùng form/table và Livewire đi kèm Filament 3.
+- Màn hình đơn giản dùng modal tạo/sửa; sản phẩm dùng trang riêng với hai relation managers để quản lý SKU và ảnh.
+- Không có thao tác xóa cứng sản phẩm, SKU, thương hiệu, danh mục hoặc nội dung; tắt trạng thái hoạt động/xuất bản. Lịch sử kho, nhật ký quản trị chỉ đọc. Có thể gỡ bản ghi ảnh khỏi sản phẩm.
+- InventoryService khóa lô bằng SELECT FOR UPDATE, kiểm tra số lượng, cập nhật tồn và ghi movement trong cùng transaction. Số lượng lô không được mass assign và không có ô sửa tồn trực tiếp. Với dữ liệu kho cũ nhập bằng SQL, cần đối soát số lượng và lịch sử trước khi sử dụng.
+- Các thao tác ghi của Filament dùng transaction. Observer ghi audit cho thao tác của admin, chỉ lấy danh sách trường cho phép; loại tên khách, email, số điện thoại, nội dung tư vấn, token và mật khẩu. Nhật ký chỉ ghi giá trị mới của các trường thay đổi.
+- Ảnh JPG/PNG/WebP/GIF/AVIF tối đa 5 MB, tên do hệ thống sinh. Livewire upload tạm qua Laravel vào disk local rồi lưu ảnh lên S3. Bucket vẫn riêng tư. /admin/media kiểm tra admin đang hoạt động và stream ảnh qua Laravel, dùng được cả MinIO trong Docker và R2. Không cần public bucket hay signed URL chứa hostname nội bộ.
+- Gỡ/thay ảnh không xóa object S3 ngay: tránh mất ảnh khi transaction bị rollback hoặc object còn được tham chiếu. Cần bổ sung job dọn object không còn được dùng sau này.
+- Bài viết hiện dùng văn bản thuần. Khi làm frontend, hiển thị nội dung bằng text hoặc bổ sung quy trình rich text an toàn sau.
+- Models quản lý timestamps; lịch sử không có updated_at. Kiểm tra chu trình danh mục áp dụng khi lưu bằng Eloquent; SQL trực tiếp hoặc thay đổi cây đồng thời vẫn cần được kiểm soát.
+
+## Kiểm tra
+
+Không cần chạy migration mới. Dev đang bind mount source, nên các resource được nhận ngay; production phải build lại image.
+
+```sh
+docker compose exec php php artisan route:list --path=admin
+docker compose exec php php artisan view:cache
+docker compose exec php php tools/admin-smoke.php
+docker compose exec php php tools/database-smoke.php
+docker compose exec php php tools/smoke.php
+```
+
+admin-smoke dùng Livewire test harness đã có trong dependency Filament, chạy thao tác form/resource thật với dữ liệu trong transaction và rollback, tự xóa object ảnh thử. Không cài PHPUnit hoặc tạo dữ liệu demo. Kiểm tra 9 danh sách resource, tạo/sửa sản phẩm cùng SKU, giá không hợp lệ, casts PostgreSQL, upload ảnh thực và stream ảnh riêng tư, chặn SKU sai sản phẩm, form banner/bài viết, nhập/xuất kho và rollback khi không đủ tồn, xử lý tư vấn, audit, chu trình danh mục, quyền admin.
+
+DB và models đã bổ sung địa chỉ/giỏ hàng/đơn/coupon/wishlist/review/điểm thưởng theo phạm vi mới, xem [database](commerce.md). Các resource hiện có chưa quản lý đơn/coupon/review. Chưa có API checkout/nhận form hoặc giao diện shop Next.js; trang Next.js vẫn là health check. API public sau này chỉ trả trường cần cho khách, không trả cost_price, import_price, ghi chú nội bộ hay audit log.
+
+Tham khảo API Filament 3: [Resources](https://filamentphp.com/docs/3.x/panels/resources/getting-started), [File upload](https://filamentphp.com/docs/3.x/forms/fields/file-upload).

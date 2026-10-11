@@ -1,0 +1,109 @@
+# Mya Cosmetics scaffold
+
+Laravel 11 / PHP 8.3, Filament 3, Sanctum, Horizon; Next.js App Router / TypeScript / Tailwind / ESLint. Có hạ tầng, auth, health check, database và models cho shop có giỏ hàng/đặt hàng nhưng không có phương thức thanh toán. Filament hiện quản lý catalog/kho/tư vấn/nội dung; API checkout và giao diện shop sẽ làm sau.
+
+## Lần đầu
+
+Yêu cầu Docker Desktop đang chạy Linux containers, Docker Compose >= 2.24 và GNU Make (Windows: dùng WSL2 hoặc Git Bash có Make). Clone repository rồi đứng tại thư mục gốc.
+
+```sh
+cp .env.example .env
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+```
+
+Điền `DB_PASSWORD`, `REDIS_PASSWORD`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` trong `.env`; điền `ADMIN_PASSWORD` ít nhất 12 ký tự trong `backend/.env`. Không commit các file `.env`. Không có mật khẩu mặc định. Compose truyền thông tin DB/Redis/MinIO từ env gốc cho Laravel; không cần điền lặp lại trong backend.
+
+```sh
+make up
+make install
+```
+
+`make up` build/start container. Lần đầu cần `make install` để cài Composer, sinh APP_KEY, publish asset Filament, migrate, seed admin và tạo bucket MinIO. Trước khi install, API có thể trả 500; Horizon đợi marker cài đặt. Cuối install, Compose recreate PHP/Horizon để nạp APP_KEY mới từ env_file (restart đơn thuần không nạp lại env). Các lần sau chỉ `make up`. `make install` chạy lại không đổi password của admin đã có. Nếu không có Make, đọc các lệnh `docker compose` tương ứng trong Makefile.
+
+PowerShell copy env:
+
+```powershell
+Copy-Item .env.example .env
+Copy-Item backend/.env.example backend/.env
+Copy-Item frontend/.env.example frontend/.env
+```
+
+## 1. Kiểm tra Docker
+
+```sh
+docker compose config --quiet
+docker compose ps
+docker compose exec php php -m
+```
+
+Postgres/Redis phải healthy; PHP phải có pdo_pgsql, redis, zip, opcache, intl, gd, pcntl, posix. Image đều có tag cố định. Named volume giữ dữ liệu khi `make down`; không dùng `down -v` nếu muốn giữ dữ liệu.
+
+## 2. Kiểm tra Laravel
+
+```sh
+docker compose exec php php artisan route:list
+docker compose exec php php artisan migrate:status
+curl -i http://localhost:8080/api/v1/health
+docker compose exec php php artisan horizon:status
+```
+
+Health trả 200 với `status`, `database`, `redis` là `ok`; lỗi dependency trả 503 và không tiết lộ exception ra response. `/admin` có trang login; chỉ user có `role=admin` và `is_active=true` được vào. Đăng nhập admin trước rồi mở `/horizon` trong cùng browser. Chưa đăng nhập/không phải admin phải nhận 403, kể cả local. Sanctum sẵn sàng cho API token và stateful SPA; chưa tạo endpoint đăng nhập khách.
+
+`make install` gọi `storage:initialize` để tạo bucket `mya` trên MinIO local, private mặc định. Nếu cần hiển thị ảnh công khai, mở console và đặt anonymous read chỉ cho bucket ảnh catalog. Không bật anonymous write. AWS_URL là URL công khai, AWS_ENDPOINT là URL nội bộ container. Chạy `docker compose exec php php tools/smoke.php` để kiểm tra DB/Redis, tài khoản seed, quyền admin và đọc/ghi S3 (object test được xóa).
+
+## 3. Kiểm tra Next.js
+
+```sh
+docker compose exec frontend npm run lint
+docker compose exec frontend npm run build
+```
+
+Mở http://localhost:3000: trang chủ server-render gọi API qua nginx và hiển thị DB/Redis. `lib/api.ts` dùng API_URL cho server, NEXT_PUBLIC_API_URL cho browser. Các biến NEXT_PUBLIC được chốt lúc build production. remotePatterns chỉ cho hostname/path lấy từ NEXT_PUBLIC_STORAGE_URL; đổi sang URL bucket/domain R2 khi deploy. MinIO localhost dùng unoptimized để browser tải ảnh trực tiếp; domain R2 thực dùng optimizer bình thường.
+
+## 4. Tiện ích và URL
+
+`make down`, `make install`, `make migrate`, `make seed`, `make logs`, `make shell-php`, `make shell-fe`.
+
+| Service | URL | Tài khoản dev |
+|---|---|---|
+| Next.js | http://localhost:3000 | Không yêu cầu |
+| API health | http://localhost:8080/api/v1/health | Không yêu cầu |
+| Filament | http://localhost:8080/admin | ADMIN_EMAIL, mặc định admin@example.test; password do bạn đặt |
+| Horizon | http://localhost:8080/horizon | Dùng session admin từ Filament |
+| MinIO S3 | http://localhost:9000 | Credentials từ env gốc |
+| MinIO console | http://localhost:9001 | MINIO_ROOT_USER / MINIO_ROOT_PASSWORD |
+
+## Production / VPS
+
+Compose production là file độc lập, không merge development. Không bind mount source, vendor hoặc node_modules. Named volume DB/Redis vẫn cần để lưu dữ liệu. Không chạy MinIO ở production; dùng R2/S3.
+
+1. Sau install local, commit `backend/composer.lock` và `frontend/package-lock.json` để cố định dependency. Production Composer install dùng lockfile nếu có.
+2. Đặt APP_ENV=production, APP_DEBUG=false, APP_URL HTTPS và APP_KEY riêng trong backend/.env. Đặt CORS_ALLOWED_ORIGINS/SANCTUM_STATEFUL_DOMAINS theo domain thực. LOG_CHANNEL=stderr để không mất log trong container.
+3. Đặt AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY cho R2, AWS_DEFAULT_REGION=auto, AWS_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com, AWS_BUCKET, AWS_URL là custom/public domain, AWS_USE_PATH_STYLE_ENDPOINT=false. Với S3 dùng region/endpoint phù hợp. Đặt NEXT_PUBLIC_STORAGE_URL ở env gốc cùng public URL.
+4. Đặt NEXT_PUBLIC_API_URL ở env gốc bằng URL API công khai HTTPS. Build lại khi đổi URL public. Production không ghi đè credentials R2 bằng credentials MinIO.
+
+```sh
+docker compose -f docker-compose.prod.yml build
+docker compose -f docker-compose.prod.yml up -d postgres redis php
+docker compose -f docker-compose.prod.yml exec php php artisan migrate --force
+docker compose -f docker-compose.prod.yml up -d
+```
+
+Dev seeder không chạy production. Tạo admin bằng `php artisan make:filament-user`, sau đó cấp `role=admin`, `is_active=true` qua SQL có kiểm soát trước khi mở public. TLS terminate bằng reverse proxy trên VPS; chuyển tiếp host/protocol đúng và cấu hình trusted proxies theo địa chỉ proxy thực. Port HTTP production chỉ bind loopback. Chưa tích hợp TLS/backup/scheduler trong scaffold.
+
+Chọn Horizon thay queue:work vì đã yêu cầu dashboard, không chạy thêm worker trùng. Laravel dùng cấu hình mặc định của framework cho app/cache/session/logging; config riêng chỉ cho phần cần override. Chưa cài Scout/Meilisearch. Công cụ npm/Composer kéo dependency bắc cầu cần thiết của các package đã yêu cầu. MinIO Docker Hub/Quay trả access denied khi kiểm tra, nên Dockerfile build release upstream cố định 2025-04-22 bằng Go (chỉ nằm trong build stage, không thêm thư viện ứng dụng). Release này giữ console quản trị bucket cho local.
+
+## Trạng thái kiểm chứng
+
+Laravel được tạo dạng skeleton tối thiểu vì tải archive GitHub không thành công. Hai Compose qua `config --quiet`; Next.js lint/build và frontend production Docker image đã qua kiểm tra. `npm audit --omit=dev` không còn vulnerability; audit đầy đủ còn 5 cảnh báo high trong chuỗi ESLint/fast-glob/micromatch/braces (braces 3.0.3 chưa có bản vá trên npm lúc kiểm tra). Không tự downgrade ESLint config sang Next 14 như audit đề xuất. Không đưa dependency dev vào standalone runtime.
+
+Đã build thành công PHP/MinIO dev và cả PHP/nginx/frontend production. Đã chạy migrate, seed, tạo bucket và smoke check: extension, PostgreSQL, Redis, password admin, quyền Filament/Horizon và đọc/ghi/xóa object S3 đều PASS. HTTP kiểm tra: frontend 200 với DB/Redis ok, API health 200, admin chuyển đến login 200, Horizon chưa đăng nhập 403, console MinIO 200; CORS trả đúng origin frontend. Horizon worker đang chạy. Chưa kiểm tra đăng nhập admin qua thao tác browser; quyền và password đã kiểm tra bằng smoke script.
+
+File `.env` local hiện đã sinh mật khẩu ngẫu nhiên; admin dev là `admin@example.test`, xem `ADMIN_PASSWORD` trong `backend/.env`. Không copy đè `.env` hiện có nếu muốn giữ credentials. Make không có trên host Windows tạo scaffold; đã chạy các lệnh Docker tương đương. Lần đầu Composer trên bind mount NTFS có thể chậm; source nằm trong filesystem WSL2 thường nhanh hơn. Fetch wrapper cho phép timeout 30 giây để health request đầu tiên chịu được cold bootstrap local.
+
+Laravel 11 hết security support từ 12/03/2026: giữ theo stack được yêu cầu, cần lên kế hoạch nâng cấp trước khi deploy public. Nguồn: https://laravel.com/docs/11.x/releases. Next.js 15.5.27 pin theo bản vá npm audit đề xuất. PostCSS và sharp được override để cập nhật dependency bắc cầu đã tồn tại, không thêm thư viện ứng dụng.
+
+## Tiếp theo
+
+DB đã bổ sung địa chỉ, giỏ hàng, đơn hàng/chi tiết/lịch sử, coupon/lượt dùng, wishlist, review, điểm thưởng và OAuth theo file SQL gốc; xem [đối chiếu và thiết kế](docs/commerce.md). Không có phương thức hoặc giao dịch thanh toán, không tích hợp Zalo. Tiếp theo hoàn thiện checkout service/API, resource xử lý đơn/coupon/review và frontend Next.js; xem [admin hiện có](docs/admin.md). Thêm Meilisearch/Scout khi được duyệt; cấu hình domain, HTTPS, backup PostgreSQL/R2 và CI trước deploy VPS.

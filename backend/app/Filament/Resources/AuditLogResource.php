@@ -1,0 +1,54 @@
+<?php
+namespace App\Filament\Resources;
+
+use App\Filament\Support\Fields;
+use App\Models\AuditLog;
+use Filament\Forms\Components as F;
+use Filament\Forms\Form;
+use Filament\Forms\Get;
+use Filament\Tables\Columns as T;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+
+class AuditLogResource extends AdminResource
+{
+    protected static ?string $model = AuditLog::class;
+    protected static ?string $navigationIcon = 'heroicon-o-shield-check';
+    protected static ?string $navigationGroup = 'Hệ thống';
+    protected static ?string $modelLabel = 'Nhật ký quản trị';
+    protected static ?string $pluralModelLabel = 'Nhật ký quản trị';
+    protected static ?int $navigationSort = 1;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            F\TextInput::make('action')->label('Thao tác'),
+            F\TextInput::make('entity')->label('Bảng'),
+            F\TextInput::make('entity_id')->label('ID bản ghi'),
+            F\Textarea::make('changes')->label('Thay đổi')->rows(10)->columnSpanFull()
+                ->formatStateUsing(fn ($state) => json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)),
+        ])->columns(2);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->columns([
+            T\TextColumn::make('created_at')->label('Thời gian')->dateTime('d/m/Y H:i')->sortable(),
+            T\TextColumn::make('user.name')->label('Người thao tác'),
+            T\TextColumn::make('action')->label('Thao tác')->searchable(),
+            T\TextColumn::make('entity')->label('Bảng')->searchable(),
+            T\TextColumn::make('entity_id')->label('ID bản ghi')->searchable(),
+        ])->filters([])->actions([\Filament\Tables\Actions\ViewAction::make()->label('Xem')])->bulkActions([])
+            ->defaultSort('created_at', 'desc');
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => AuditLogResource\Pages\ManageAuditLog::route('/')];
+    }
+
+    public static function canCreate(): bool { return false; }
+    public static function canEdit(Model $record): bool { return false; }
+}
+

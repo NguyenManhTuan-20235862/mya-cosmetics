@@ -1,0 +1,80 @@
+<?php
+namespace App\Filament\Resources;
+
+use App\Filament\Support\Fields;
+use App\Models\InventoryBatch;
+use Filament\Forms\Components as F;
+use Filament\Forms\Form;
+use Filament\Forms\Get;
+use Filament\Tables\Columns as T;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+
+class InventoryBatchResource extends AdminResource
+{
+    protected static ?string $model = InventoryBatch::class;
+    protected static ?string $navigationIcon = 'heroicon-o-archive-box';
+    protected static ?string $navigationGroup = 'Kho';
+    protected static ?string $modelLabel = 'Lô hàng';
+    protected static ?string $pluralModelLabel = 'Lô hàng';
+    protected static ?int $navigationSort = 1;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            F\Select::make('variant_id')->label('SKU')->relationship('variant', 'sku')->searchable()->preload()
+                ->required()->disabledOn('edit'),
+            F\TextInput::make('batch_code')->label('Mã lô')->maxLength(80)->required()
+                ->unique(ignoreRecord: true, modifyRuleUsing: fn ($rule, Get $get) => $rule->where('variant_id', $get('variant_id'))),
+            F\TextInput::make('quantity')->label('Tồn hiện tại')->disabled()->dehydrated(false)->visibleOn('edit'),
+            F\TextInput::make('initial_quantity')->label('Số lượng nhập ban đầu')->integer()->minValue(0)
+                ->maxValue(2147483647)->default(0)->required()->visibleOn('create'),
+            F\DatePicker::make('mfg_date')->label('Ngày sản xuất'),
+            F\DatePicker::make('expiry_date')->label('Hạn sử dụng')->required()
+                ->rules(fn (Get $get) => filled($get('mfg_date')) ? ['after_or_equal:' . $get('mfg_date')] : []),
+            Fields::money('import_price', 'Giá nhập'),
+            F\DateTimePicker::make('received_at')->label('Ngày nhận')->default(now())->required(),
+        ])->columns(2);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->columns([
+            T\TextColumn::make('variant.sku')->label('SKU')->searchable(),
+            T\TextColumn::make('variant.product.name')->label('Sản phẩm')->searchable(),
+            T\TextColumn::make('batch_code')->label('Mã lô')->searchable(),
+            T\TextColumn::make('quantity')->label('Tồn')->sortable(),
+            T\TextColumn::make('expiry_date')->label('Hạn dùng')->date('d/m/Y')->sortable(),
+        ])->filters([])->actions([\Filament\Tables\Actions\EditAction::make()->label('Sửa')->databaseTransaction(), self::movementAction()])->bulkActions([])
+            ->defaultSort('created_at', 'desc');
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => InventoryBatchResource\Pages\ManageInventoryBatch::route('/')];
+    }
+
+    public static function movementAction(): \Filament\Tables\Actions\Action
+    {
+        return \Filament\Tables\Actions\Action::make('move')->label('Nhập / xuất')->icon('heroicon-o-arrows-right-left')
+            ->authorize(fn () => static::canViewAny())->form([
+                F\Select::make('reason')->label('Loại thao tác')->options(\App\Services\InventoryService::REASONS)->required(),
+                F\TextInput::make('change_qty')->label('Số lượng thay đổi')->integer()->required()
+                    ->minValue(-2147483647)->maxValue(2147483647)
+                    ->helperText('Nhập/hoàn: số dương. Xuất/hỏng: số âm. Điều chỉnh: số tăng hoặc giảm.'),
+                F\Textarea::make('note')->label('Ghi chú')->required()->maxLength(2000),
+            ])->action(function (\App\Models\InventoryBatch $record, array $data, $livewire) {
+                try {
+                    app(\App\Services\InventoryService::class)->move($record, (int) $data['change_qty'], $data['reason'], $data['note'], auth()->id());
+                } catch (\Illuminate\Validation\ValidationException $exception) {
+                    $path = $livewire->getMountedTableActionForm()->getStatePath();
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        $path . '.change_qty' => \Illuminate\Support\Arr::flatten($exception->errors()),
+                    ]);
+                }
+                \Filament\Notifications\Notification::make()->title('Đã cập nhật kho')->success()->send();
+            })->databaseTransaction();
+    }
+}
+

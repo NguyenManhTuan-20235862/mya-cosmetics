@@ -1,0 +1,61 @@
+<?php
+namespace App\Filament\Resources;
+
+use App\Filament\Support\Fields;
+use App\Models\Category;
+use Filament\Forms\Components as F;
+use Filament\Forms\Form;
+use Filament\Forms\Get;
+use Filament\Tables\Columns as T;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+
+class CategoryResource extends AdminResource
+{
+    protected static ?string $model = Category::class;
+    protected static ?string $navigationIcon = 'heroicon-o-folder';
+    protected static ?string $navigationGroup = 'Danh mục';
+    protected static ?string $modelLabel = 'Danh mục sản phẩm';
+    protected static ?string $pluralModelLabel = 'Danh mục sản phẩm';
+    protected static ?int $navigationSort = 2;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            Fields::name(), Fields::slug(),
+            F\Select::make('parent_id')->label('Danh mục cha')->relationship('parent', 'name',
+                modifyQueryUsing: fn (Builder $query, ?Model $record) => $query->when($record, fn (Builder $q) => $q->whereKeyNot($record->getKey())))
+                ->searchable()->preload()->rules(fn (?Model $record) => [
+                    function (string $attribute, $value, \Closure $fail) use ($record) {
+                        $seen = $record ? [(string) $record->getKey()] : [];
+                        while ($value !== null) {
+                            if (in_array((string) $value, $seen, true)) { $fail('Danh mục cha tạo thành vòng lặp.'); return; }
+                            $seen[] = (string) $value;
+                            $value = Category::query()->whereKey($value)->value('parent_id');
+                        }
+                    },
+                ]),
+            F\TextInput::make('sort_order')->label('Thứ tự')->integer()->minValue(0)->maxValue(2147483647)->default(0)->required(),
+            F\Toggle::make('is_active')->label('Đang hoạt động')->default(true),
+        ])->columns(2);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->columns([
+            T\TextColumn::make('name')->label('Tên')->searchable()->sortable(),
+            T\TextColumn::make('parent.name')->label('Danh mục cha'),
+            T\TextColumn::make('sort_order')->label('Thứ tự')->sortable(),
+            T\IconColumn::make('is_active')->label('Hoạt động')->boolean(),
+        ])->filters([\Filament\Tables\Filters\TernaryFilter::make('is_active')->label('Hoạt động')])->actions([\Filament\Tables\Actions\EditAction::make()->label('Sửa')->databaseTransaction()])->bulkActions([])
+            ->defaultSort('sort_order', 'asc');
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => CategoryResource\Pages\ManageCategory::route('/')];
+    }
+
+}
+

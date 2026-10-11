@@ -1,0 +1,16 @@
+.git
+.local-backups
+**/.env
+**/.env.local
+**/node_modules
+**/vendor
+backend/public/css/filament
+backend/public/js/filament
+backend/public/fonts/filament
+backend/storage/**
+!backend/storage/**/.gitignore
+backend/bootstrap/cache/*
+!backend/bootstrap/cache/.gitignore
+**/.next
+laravel.zip
+FILES.md

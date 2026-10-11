@@ -1,0 +1,53 @@
+<?php
+namespace App\Filament\Resources\ProductResource\RelationManagers;
+
+use App\Filament\Support\Fields;
+use Filament\Forms\Components as F;
+use Filament\Forms\Form;
+use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Tables\Columns as T;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
+
+class ImagesRelationManager extends RelationManager
+{
+    protected static string $relationship = 'images';
+    protected static ?string $title = 'Ảnh sản phẩm';
+    protected static ?string $modelLabel = 'ảnh';
+
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool { return auth()->user()?->isAdmin() ?? false; }
+    protected function can(string $action, ?Model $record = null): bool
+    {
+        return (auth()->user()?->isAdmin() ?? false) && in_array($action, ['viewAny', 'view', 'create', 'update', 'delete'], true);
+    }
+
+    public function form(Form $form): Form
+    {
+        return $form->schema([
+            Fields::image('storage_path', 'Ảnh', 'products')->required(),
+            F\Select::make('variant_id')->label('Chỉ dùng cho phiên bản')->relationship('variant', 'sku',
+                modifyQueryUsing: fn ($query) => $query->where('product_id', $this->getOwnerRecord()->getKey()))
+                ->searchable()->preload()
+                ->exists('product_variants', 'id', modifyRuleUsing: fn ($rule) => $rule->where('product_id', $this->getOwnerRecord()->getKey())),
+            F\TextInput::make('alt_text')->label('Mô tả ảnh')->maxLength(255),
+            F\TextInput::make('sort_order')->label('Thứ tự')->integer()->minValue(0)->maxValue(2147483647)->default(0)->required(),
+        ])->columns(2);
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([
+            T\ImageColumn::make('storage_path')->label('Ảnh')->getStateUsing(fn (Model $record) => route('admin.media', ['path' => $record->storage_path])),
+            T\TextColumn::make('alt_text')->label('Mô tả'),
+            T\TextColumn::make('variant.sku')->label('Phiên bản')->placeholder('Tất cả phiên bản'),
+            T\TextColumn::make('sort_order')->label('Thứ tự')->sortable(),
+        ])->defaultSort('sort_order')->headerActions([
+            \Filament\Tables\Actions\CreateAction::make()->label('Thêm ảnh')->databaseTransaction(),
+        ])->actions([
+            \Filament\Tables\Actions\EditAction::make()->label('Sửa')->databaseTransaction(),
+            \Filament\Tables\Actions\DeleteAction::make()->label('Gỡ ảnh')->databaseTransaction(),
+        ])->bulkActions([]);
+    }
+}
+

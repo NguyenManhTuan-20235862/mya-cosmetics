@@ -1,0 +1,64 @@
+<?php
+namespace App\Filament\Resources;
+
+use App\Filament\Support\Fields;
+use App\Models\ContactMessage;
+use Filament\Forms\Components as F;
+use Filament\Forms\Form;
+use Filament\Forms\Get;
+use Filament\Tables\Columns as T;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+
+class ContactMessageResource extends AdminResource
+{
+    protected static ?string $model = ContactMessage::class;
+    protected static ?string $navigationIcon = 'heroicon-o-chat-bubble-left-right';
+    protected static ?string $navigationGroup = 'Tư vấn';
+    protected static ?string $modelLabel = 'Yêu cầu tư vấn';
+    protected static ?string $pluralModelLabel = 'Yêu cầu tư vấn';
+    protected static ?int $navigationSort = 1;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            F\TextInput::make('name')->label('Khách hàng')->disabled()->dehydrated(false),
+            F\TextInput::make('phone')->label('Điện thoại')->disabled()->dehydrated(false),
+            F\TextInput::make('email')->label('Email')->disabled()->dehydrated(false),
+            F\Select::make('product_id')->label('Sản phẩm')->relationship('product', 'name')->disabled()->dehydrated(false),
+            F\Select::make('variant_id')->label('SKU')->relationship('variant', 'sku')->disabled()->dehydrated(false),
+            F\TextInput::make('source')->label('Nguồn')->disabled()->dehydrated(false),
+            F\Textarea::make('message')->label('Nội dung khách gửi')->disabled()->dehydrated(false)->columnSpanFull(),
+            F\Select::make('status')->label('Trạng thái')->options(self::STATUSES)->required(),
+            F\Select::make('assigned_to')->label('Người phụ trách')->relationship('assignee', 'name',
+                modifyQueryUsing: fn (Builder $query) => $query->where('is_active', true)->whereIn('role', ['admin', 'staff']))
+                ->searchable()->preload()
+                ->exists('users', 'id', modifyRuleUsing: fn ($rule) => $rule->where('is_active', true)->whereIn('role', ['admin', 'staff'])),
+            F\Textarea::make('internal_note')->label('Ghi chú nội bộ')->maxLength(10000)->columnSpanFull(),
+        ])->columns(2);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->columns([
+            T\TextColumn::make('created_at')->label('Ngày gửi')->dateTime('d/m/Y H:i')->sortable(),
+            T\TextColumn::make('name')->label('Khách hàng')->searchable(),
+            T\TextColumn::make('phone')->label('Điện thoại')->searchable(),
+            T\TextColumn::make('email')->label('Email')->searchable()->toggleable(),
+            T\TextColumn::make('product.name')->label('Sản phẩm'),
+            T\TextColumn::make('status')->label('Trạng thái')->badge()->formatStateUsing(fn (string $state) => self::STATUSES[$state] ?? $state),
+            T\TextColumn::make('assignee.name')->label('Phụ trách'),
+        ])->filters([\Filament\Tables\Filters\SelectFilter::make('status')->label('Trạng thái')->options(self::STATUSES)])->actions([\Filament\Tables\Actions\EditAction::make()->label('Sửa')->databaseTransaction()])->bulkActions([])
+            ->defaultSort('created_at', 'desc');
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ContactMessageResource\Pages\ManageContactMessage::route('/')];
+    }
+
+    public const STATUSES = ['new' => 'Mới', 'in_progress' => 'Đang xử lý', 'resolved' => 'Đã giải quyết', 'closed' => 'Đã đóng'];
+    public static function canCreate(): bool { return false; }
+}
+
