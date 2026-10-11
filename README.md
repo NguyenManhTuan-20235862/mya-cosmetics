@@ -1,6 +1,6 @@
 # Mya Cosmetics scaffold
 
-Laravel 11 / PHP 8.3, Filament 3, Sanctum, Horizon; Next.js App Router / TypeScript / Tailwind / ESLint. Có hạ tầng, auth, health check, database và models cho shop có giỏ hàng/đặt hàng nhưng không có phương thức thanh toán. Filament hiện quản lý catalog/kho/tư vấn/nội dung; API checkout và giao diện shop sẽ làm sau.
+Laravel 13 / PHP 8.3, Filament 5 / Livewire 4, Sanctum, Horizon; Next.js App Router / TypeScript / Tailwind / ESLint. Có hạ tầng, auth, health check, database và models cho shop có giỏ hàng/đặt hàng nhưng không có phương thức thanh toán. Đã làm nền admin/staff, quản lý tài khoản và catalog/kho/tư vấn/nội dung; xử lý đơn và giao diện shop sẽ làm sau. Xem [tiến độ admin](docs/admin-progress.md).
 
 ## Lần đầu
 
@@ -48,7 +48,7 @@ curl -i http://localhost:8080/api/v1/health
 docker compose exec php php artisan horizon:status
 ```
 
-Health trả 200 với `status`, `database`, `redis` là `ok`; lỗi dependency trả 503 và không tiết lộ exception ra response. `/admin` có trang login; chỉ user có `role=admin` và `is_active=true` được vào. Đăng nhập admin trước rồi mở `/horizon` trong cùng browser. Chưa đăng nhập/không phải admin phải nhận 403, kể cả local. Sanctum sẵn sàng cho API token và stateful SPA; chưa tạo endpoint đăng nhập khách.
+Health trả 200 với `status`, `database`, `redis` là `ok`; lỗi dependency trả 503 và không tiết lộ exception ra response. `/admin` cho admin/staff hoạt động, quyền qua Policy: staff chỉ đọc catalog/kho trong giai đoạn nền. Horizon chỉ admin; chưa đăng nhập/staff/customer nhận 403, kể cả local. Sanctum sẵn sàng cho API token và stateful SPA; chưa tạo endpoint đăng nhập khách.
 
 `make install` gọi `storage:initialize` để tạo bucket `mya` trên MinIO local, private mặc định. Nếu cần hiển thị ảnh công khai, mở console và đặt anonymous read chỉ cho bucket ảnh catalog. Không bật anonymous write. AWS_URL là URL công khai, AWS_ENDPOINT là URL nội bộ container. Chạy `docker compose exec php php tools/smoke.php` để kiểm tra DB/Redis, tài khoản seed, quyền admin và đọc/ghi S3 (object test được xóa).
 
@@ -102,7 +102,7 @@ Laravel được tạo dạng skeleton tối thiểu vì tải archive GitHub kh
 
 File `.env` local hiện đã sinh mật khẩu ngẫu nhiên; admin dev là `admin@example.test`, xem `ADMIN_PASSWORD` trong `backend/.env`. Không copy đè `.env` hiện có nếu muốn giữ credentials. Make không có trên host Windows tạo scaffold; đã chạy các lệnh Docker tương đương. Lần đầu Composer trên bind mount NTFS có thể chậm; source nằm trong filesystem WSL2 thường nhanh hơn. Fetch wrapper cho phép timeout 30 giây để health request đầu tiên chịu được cold bootstrap local.
 
-Laravel 11 hết security support từ 12/03/2026: giữ theo stack được yêu cầu, cần lên kế hoạch nâng cấp trước khi deploy public. Nguồn: https://laravel.com/docs/11.x/releases. Next.js 15.5.27 pin theo bản vá npm audit đề xuất. PostCSS và sharp được override để cập nhật dependency bắc cầu đã tồn tại, không thêm thư viện ứng dụng.
+Ngày 11/10/2026 đã nâng nền lên Laravel 13.35.0, Filament 5.10.1, Livewire 4.4.7; lockfile giữ phiên bản dependency. PHP image pin 8.3.35-fpm-bookworm, Composer 2.10.3. Không sửa migration lịch sử hoặc thêm bảng trong bước nâng. Next.js 15.5.27 giữ nguyên; PostCSS/sharp override trước đó giữ nguyên. Hướng dẫn nâng và kết quả kiểm tra: [tiến độ admin](docs/admin-progress.md).
 
 ## Tiếp theo
 

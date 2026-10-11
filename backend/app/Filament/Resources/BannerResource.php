@@ -4,8 +4,8 @@ namespace App\Filament\Resources;
 use App\Filament\Support\Fields;
 use App\Models\Banner;
 use Filament\Forms\Components as F;
-use Filament\Forms\Form;
-use Filament\Forms\Get;
+use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Columns as T;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,15 +14,15 @@ use Illuminate\Database\Eloquent\Model;
 class BannerResource extends AdminResource
 {
     protected static ?string $model = Banner::class;
-    protected static ?string $navigationIcon = 'heroicon-o-photo';
-    protected static ?string $navigationGroup = 'Nội dung';
+    protected static \BackedEnum|string|null $navigationIcon = 'heroicon-o-photo';
+    protected static \UnitEnum|string|null $navigationGroup = 'Nội dung';
     protected static ?string $modelLabel = 'Banner';
     protected static ?string $pluralModelLabel = 'Banner';
     protected static ?int $navigationSort = 1;
 
-    public static function form(Form $form): Form
+    public static function form(Schema $form): Schema
     {
-        return $form->schema([
+        return $form->components([
             F\TextInput::make('title')->label('Tiêu đề')->maxLength(200),
             Fields::image('image_path', 'Ảnh banner', 'banners')->required(),
             F\TextInput::make('link_url')->label('Link đích')->url()->maxLength(2000),
@@ -42,7 +42,7 @@ class BannerResource extends AdminResource
             T\TextColumn::make('position')->label('Vị trí')->searchable(),
             T\TextColumn::make('sort_order')->label('Thứ tự')->sortable(),
             T\IconColumn::make('is_active')->label('Hoạt động')->boolean(),
-        ])->filters([\Filament\Tables\Filters\TernaryFilter::make('is_active')->label('Hoạt động')])->actions([\Filament\Tables\Actions\EditAction::make()->label('Sửa')->databaseTransaction()])->bulkActions([])
+        ])->filters([\Filament\Tables\Filters\TernaryFilter::make('is_active')->label('Hoạt động')])->recordActions([\Filament\Actions\EditAction::make()->label('Sửa')->databaseTransaction()])->toolbarActions([])
             ->defaultSort('created_at', 'desc');
     }
 

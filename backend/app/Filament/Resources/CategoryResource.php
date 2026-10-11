@@ -4,8 +4,8 @@ namespace App\Filament\Resources;
 use App\Filament\Support\Fields;
 use App\Models\Category;
 use Filament\Forms\Components as F;
-use Filament\Forms\Form;
-use Filament\Forms\Get;
+use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Columns as T;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,15 +14,15 @@ use Illuminate\Database\Eloquent\Model;
 class CategoryResource extends AdminResource
 {
     protected static ?string $model = Category::class;
-    protected static ?string $navigationIcon = 'heroicon-o-folder';
-    protected static ?string $navigationGroup = 'Danh mục';
+    protected static \BackedEnum|string|null $navigationIcon = 'heroicon-o-folder';
+    protected static \UnitEnum|string|null $navigationGroup = 'Danh mục';
     protected static ?string $modelLabel = 'Danh mục sản phẩm';
     protected static ?string $pluralModelLabel = 'Danh mục sản phẩm';
     protected static ?int $navigationSort = 2;
 
-    public static function form(Form $form): Form
+    public static function form(Schema $form): Schema
     {
-        return $form->schema([
+        return $form->components([
             Fields::name(), Fields::slug(),
             F\Select::make('parent_id')->label('Danh mục cha')->relationship('parent', 'name',
                 modifyQueryUsing: fn (Builder $query, ?Model $record) => $query->when($record, fn (Builder $q) => $q->whereKeyNot($record->getKey())))
@@ -48,7 +48,7 @@ class CategoryResource extends AdminResource
             T\TextColumn::make('parent.name')->label('Danh mục cha'),
             T\TextColumn::make('sort_order')->label('Thứ tự')->sortable(),
             T\IconColumn::make('is_active')->label('Hoạt động')->boolean(),
-        ])->filters([\Filament\Tables\Filters\TernaryFilter::make('is_active')->label('Hoạt động')])->actions([\Filament\Tables\Actions\EditAction::make()->label('Sửa')->databaseTransaction()])->bulkActions([])
+        ])->filters([\Filament\Tables\Filters\TernaryFilter::make('is_active')->label('Hoạt động')])->recordActions([\Filament\Actions\EditAction::make()->label('Sửa')->databaseTransaction()])->toolbarActions([])
             ->defaultSort('sort_order', 'asc');
     }
 

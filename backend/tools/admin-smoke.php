@@ -30,7 +30,7 @@ function valid($component, string $label): void {
 $panel = Filament::getPanel('admin');
 Filament::setCurrentPanel($panel);
 Filament::bootCurrentPanel();
-$admin = User::where('email', config('admin.email'))->firstOrFail();
+$admin = User::where('role', 'admin')->where('is_active', true)->firstOrFail();
 Livewire::actingAs($admin);
 $suffix = bin2hex(random_bytes(6));
 $imagePaths = [];
@@ -45,10 +45,10 @@ try {
         $component = Livewire::test($page);
         check(str_contains($component->html(), 'wire:snapshot'), "$resource render");
     }
-    echo "PASS: all 9 resource lists render for admin\n";
+    echo "PASS: all resource lists render for admin\n";
 
     $brands = Livewire::test(\App\Filament\Resources\BrandResource\Pages\ManageBrand::class);
-    $brands->call('mountAction', 'create')->set('mountedActionsData.0', [
+    $brands->call('mountAction', 'create')->set('mountedActions.0.data', [
         'name' => "Test $suffix", 'slug' => "test-$suffix", 'country' => 'VN', 'description' => 'Test', 'is_active' => true,
     ])->call('callMountedAction');
     valid($brands, 'brand create');
@@ -77,7 +77,7 @@ try {
     $variants = Livewire::test(\App\Filament\Resources\ProductResource\RelationManagers\VariantsRelationManager::class, [
         'ownerRecord' => $product, 'pageClass' => \App\Filament\Resources\ProductResource\Pages\EditProduct::class,
     ]);
-    $variants->call('mountTableAction', 'edit', $variant->id)->set('mountedTableActionsData.0.price', -1)->call('callMountedTableAction');
+    $variants->call('mountAction', 'edit', [], ['table' => true, 'recordKey' => $variant->id])->set('mountedActions.0.data.price', -1)->call('callMountedAction');
     check(!$variants->instance()->getErrorBag()->isEmpty(), 'Negative price was accepted by form');
     check((int) $variant->refresh()->price === 100000, 'Invalid price was saved');
     echo "PASS: brand CRUD, product + initial SKU, product edit, price validation, JSON objects and TEXT[]\n";
@@ -85,10 +85,10 @@ try {
     $images = Livewire::test(\App\Filament\Resources\ProductResource\RelationManagers\ImagesRelationManager::class, [
         'ownerRecord' => $product, 'pageClass' => \App\Filament\Resources\ProductResource\Pages\EditProduct::class,
     ]);
-    $images->call('mountTableAction', 'create')->set('mountedTableActionsData.0.variant_id', $variant->id)
-        ->set('mountedTableActionsData.0.alt_text', 'Test image')->set('mountedTableActionsData.0.sort_order', 0)
-        ->set('mountedTableActionsData.0.storage_path', [\Illuminate\Http\UploadedFile::fake()->image("test-$suffix.png", 8, 8)])
-        ->call('callMountedTableAction');
+    $images->call('mountAction', 'create', [], ['table' => true])->set('mountedActions.0.data.variant_id', $variant->id)
+        ->set('mountedActions.0.data.alt_text', 'Test image')->set('mountedActions.0.data.sort_order', 0)
+        ->set('mountedActions.0.data.storage_path', [\Illuminate\Http\UploadedFile::fake()->image("test-$suffix.png", 8, 8)])
+        ->call('callMountedAction');
     valid($images, 'image upload');
     $image = $product->images()->firstOrFail();
     check(Storage::disk('s3')->exists($image->storage_path), 'Uploaded object missing');
@@ -105,12 +105,12 @@ try {
 
     $other = Product::create(['name' => 'Other', 'slug' => "other-$suffix"]);
     $otherVariant = $other->variants()->create(['sku' => "OTHER-$suffix", 'name' => 'Other', 'price' => 1]);
-    $images->call('mountTableAction', 'edit', $image->id)->set('mountedTableActionsData.0.variant_id', $otherVariant->id)
-        ->call('callMountedTableAction');
+    $images->call('mountAction', 'edit', [], ['table' => true, 'recordKey' => $image->id])->set('mountedActions.0.data.variant_id', $otherVariant->id)
+        ->call('callMountedAction');
     check(!$images->instance()->getErrorBag()->isEmpty() && $image->refresh()->variant_id === $variant->id, 'Wrong product image SKU accepted');
 
     $posts = Livewire::test(\App\Filament\Resources\PostResource\Pages\ManagePost::class);
-    $posts->call('mountAction', 'create')->set('mountedActionsData.0', [
+    $posts->call('mountAction', 'create')->set('mountedActions.0.data', [
         'title' => 'Test post', 'slug' => "post-$suffix", 'content' => 'Plain text content',
         'author_id' => $admin->id, 'is_published' => true,
     ])->call('callMountedAction');
@@ -118,30 +118,30 @@ try {
     check(\App\Models\Post::where('slug', "post-$suffix")->firstOrFail()->published_at !== null, 'Post publish date missing');
 
     $banners = Livewire::test(\App\Filament\Resources\BannerResource\Pages\ManageBanner::class);
-    $banners->call('mountAction', 'create')->set('mountedActionsData.0.title', 'Test banner')
-        ->set('mountedActionsData.0.image_path', [\Illuminate\Http\UploadedFile::fake()->image("banner-$suffix.png", 8, 8)])
+    $banners->call('mountAction', 'create')->set('mountedActions.0.data.title', 'Test banner')
+        ->set('mountedActions.0.data.image_path', [\Illuminate\Http\UploadedFile::fake()->image("banner-$suffix.png", 8, 8)])
         ->call('callMountedAction');
     valid($banners, 'banner create');
     check(\App\Models\Banner::where('title', 'Test banner')->exists(), 'Banner missing');
     echo "PASS: real image upload to private S3, authenticated media stream, cross-product SKU validation, post and banner forms\n";
 
     $batches = Livewire::test(\App\Filament\Resources\InventoryBatchResource\Pages\ManageInventoryBatch::class);
-    $batches->call('mountAction', 'create')->set('mountedActionsData.0', [
+    $batches->call('mountAction', 'create')->set('mountedActions.0.data', [
         'variant_id' => $variant->id, 'batch_code' => $suffix, 'initial_quantity' => 10,
         'mfg_date' => '2026-01-01', 'expiry_date' => '2028-01-01', 'received_at' => '2026-10-11 10:00:00',
     ])->call('callMountedAction');
     valid($batches, 'batch create');
     $batch = InventoryBatch::where('batch_code', $suffix)->firstOrFail();
     check($batch->quantity === 10 && $batch->movements()->sum('change_qty') === 10, 'Initial receipt ledger mismatch');
-    $batches->call('mountTableAction', 'move', $batch->id)->set('mountedTableActionsData.0', [
+    $batches->call('mountAction', 'move', [], ['table' => true, 'recordKey' => $batch->id])->set('mountedActions.0.data', [
         'reason' => 'export', 'change_qty' => -3, 'note' => 'Smoke export',
-    ])->call('callMountedTableAction');
+    ])->call('callMountedAction');
     valid($batches, 'stock move');
     check($batch->refresh()->quantity === 7 && $batch->movements()->sum('change_qty') === 7, 'Stock ledger mismatch');
-    $batches->call('mountTableAction', 'move', $batch->id)->set('mountedTableActionsData.0', [
+    $batches->call('mountAction', 'move', [], ['table' => true, 'recordKey' => $batch->id])->set('mountedActions.0.data', [
         'reason' => 'export', 'change_qty' => -8, 'note' => 'Invalid export',
-    ])->call('callMountedTableAction');
-    check($batches->instance()->getErrorBag()->has('mountedTableActionsData.0.change_qty'), 'Stock error not visible on form');
+    ])->call('callMountedAction');
+    check($batches->instance()->getErrorBag()->has('mountedActions.0.data.change_qty'), 'Stock error not visible on form');
     $count = $batch->movements()->count();
     try {
         app(InventoryService::class)->move($batch, -8, 'export', 'Invalid', $admin->id);
@@ -159,9 +159,9 @@ try {
     $message = ContactMessage::create(['name' => 'Customer', 'email' => 'customer@example.test', 'message' => 'Please advise',
         'product_id' => $product->id, 'variant_id' => $variant->id, 'status' => 'new']);
     $contacts = Livewire::test(\App\Filament\Resources\ContactMessageResource\Pages\ManageContactMessage::class);
-    $contacts->call('mountTableAction', 'edit', $message->id)->set('mountedTableActionsData.0.status', 'resolved')
-        ->set('mountedTableActionsData.0.assigned_to', $admin->id)->set('mountedTableActionsData.0.name', 'Tampered')
-        ->call('callMountedTableAction');
+    $contacts->call('mountAction', 'edit', [], ['table' => true, 'recordKey' => $message->id])->set('mountedActions.0.data.status', 'resolved')
+        ->set('mountedActions.0.data.assigned_to', $admin->id)->set('mountedActions.0.data.name', 'Tampered')
+        ->call('callMountedAction');
     valid($contacts, 'consultation edit');
     check($message->refresh()->name === 'Customer' && $message->status === 'resolved' && $message->handled_at !== null, 'Consultation processing failed');
     check(AuditLog::where('entity_id', $product->id)->where('action', 'updated')->exists(), 'Missing admin audit');
@@ -171,19 +171,26 @@ try {
     $a = Category::create(['name' => 'A', 'slug' => "a-$suffix", 'sort_order' => 0, 'is_active' => true]);
     $b = Category::create(['name' => 'B', 'slug' => "b-$suffix", 'parent_id' => $a->id, 'sort_order' => 0, 'is_active' => true]);
     $categories = Livewire::test(\App\Filament\Resources\CategoryResource\Pages\ManageCategory::class);
-    $categories->call('mountTableAction', 'edit', $a->id)->set('mountedTableActionsData.0.parent_id', $b->id)->call('callMountedTableAction');
-    check($categories->instance()->getErrorBag()->has('mountedTableActionsData.0.parent_id'), 'Category cycle error not visible on form');
+    $categories->call('mountAction', 'edit', [], ['table' => true, 'recordKey' => $a->id])->set('mountedActions.0.data.parent_id', $b->id)->call('callMountedAction');
+    check($categories->instance()->getErrorBag()->has('mountedActions.0.data.parent_id'), 'Category cycle error not visible on form');
     try { $a->update(['parent_id' => $b->id]); throw new RuntimeException('Category cycle accepted'); }
     catch (ValidationException) {}
     foreach (['staff', 'customer'] as $role) {
         $ordinary = clone $admin; $ordinary->role = $role;
         Livewire::actingAs($ordinary);
-        foreach ($panel->getResources() as $resource) { check(!$resource::canViewAny() && !$resource::canCreate(), "$role resource access"); }
+        foreach ($panel->getResources() as $resource) {
+            $readable = $role === 'staff' && in_array($resource, [
+                \App\Filament\Resources\BrandResource::class, \App\Filament\Resources\CategoryResource::class,
+                \App\Filament\Resources\ProductResource::class, \App\Filament\Resources\InventoryBatchResource::class,
+                \App\Filament\Resources\InventoryMovementResource::class,
+            ], true);
+            check($resource::canViewAny() === $readable && !$resource::canCreate(), "$role resource access");
+        }
     }
     $inactive = clone $admin; $inactive->is_active = false;
     Livewire::actingAs($inactive);
     check(!\App\Filament\Resources\ProductResource::canViewAny(), 'Inactive admin access');
-    echo "PASS: consultation processing, immutable customer details, audit redaction, category cycles, admin-only access\n";
+    echo "PASS: consultation processing, immutable customer details, audit redaction, category cycles, selective staff read access\n";
 } catch (Throwable $exception) {
     $failure = $exception;
     fwrite(STDERR, get_class($exception) . ': ' . $exception->getMessage() . "\n" . $exception->getTraceAsString() . "\n");

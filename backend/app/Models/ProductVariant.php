@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 class ProductVariant extends Model
 {
     use HasUuids;
+    use \App\Models\Concerns\HidesCostAttributes;
     protected $fillable = ['product_id', 'sku', 'barcode', 'name', 'option_values', 'price', 'compare_price', 'cost_price', 'weight_gram', 'is_active'];
     protected function casts(): array
     {

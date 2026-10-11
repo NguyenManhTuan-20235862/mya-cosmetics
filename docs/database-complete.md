@@ -111,7 +111,7 @@ Tài khoản, hồ sơ khách hàng và quyền quản trị.
 | `loyalty_points` | `integer DEFAULT 0 NOT NULL` | Số dư điểm hiện tại, không âm; phải đồng bộ với ledger. |
 | `skin_concerns` | `text[] DEFAULT '{}'::text[] NOT NULL` | Mối quan tâm về da, PostgreSQL TEXT[]. |
 
-**Quan hệ và quy tắc:** Email unique không phân biệt hoa/thường; phone unique khi có giá trị. Role chỉ customer/staff/admin; admin hoạt động mới được vào Filament/Horizon. Gender có CHECK, loyalty_points >= 0. Không dùng is_admin song song. User có review hoặc ledger điểm không xóa cứng được; dùng is_active=false.
+**Quan hệ và quy tắc:** Email unique không phân biệt hoa/thường; phone unique khi có giá trị. Role chỉ customer/staff/admin; admin/staff hoạt động vào Filament theo Policy, Horizon chỉ admin hoạt động (nền phân quyền cập nhật 11/10/2026, không đổi schema). Gender có CHECK, loyalty_points >= 0. Không dùng is_admin song song. User có review hoặc ledger điểm không xóa cứng được; dùng is_active=false.
 
 <details>
 <summary>Chi tiết SQL: CHECK, khóa và index của users</summary>

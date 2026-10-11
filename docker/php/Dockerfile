@@ -1,5 +1,5 @@
-FROM composer:2.8.12 AS composer
-FROM php:8.3.26-fpm-bookworm AS base
+FROM composer:2.10.3 AS composer
+FROM php:8.3.35-fpm-bookworm AS base
 RUN apt-get update && apt-get install -y --no-install-recommends git unzip libpq-dev libzip-dev libicu-dev libpng-dev libjpeg62-turbo-dev libfreetype6-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install pdo_pgsql zip opcache intl gd pcntl posix \

@@ -14,7 +14,8 @@ class VariantFields
             F\TextInput::make('barcode')->label('Mã vạch')->maxLength(50),
             Fields::money('price', 'Giá bán')->required(),
             Fields::money('compare_price', 'Giá trước giảm')->gte('price'),
-            Fields::money('cost_price', 'Giá vốn'),
+            Fields::money('cost_price', 'Giá vốn')->visible(fn () => auth()->user()?->isAdmin() ?? false)
+                ->dehydrated(fn () => auth()->user()?->isAdmin() ?? false),
             F\TextInput::make('weight_gram')->label('Khối lượng (g)')->integer()->minValue(0)->maxValue(2147483647),
             F\KeyValue::make('option_values')->label('Thuộc tính phiên bản')->default([])->columnSpanFull(),
             F\Toggle::make('is_active')->label('Đang hoạt động')->default(true),

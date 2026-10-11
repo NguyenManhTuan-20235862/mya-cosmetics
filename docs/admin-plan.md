@@ -1,6 +1,6 @@
 # Kế hoạch quản trị Mya Cosmetics — bản điều chỉnh
 
-Cập nhật **11/10/2026** theo phản hồi và 6 quyết định đã chốt. Đây là tài liệu kế hoạch; chưa nâng framework, cài package, chạy test hoặc thay đổi DB. Nguồn cấu trúc: [database-complete.md](<D:/Web Mya Cosmetics/docs/database-complete.md>), 28 bảng và 1 view hiện có.
+Cập nhật **11/10/2026** theo phản hồi và 6 quyết định đã chốt. Đây là tài liệu thiết kế; trạng thái triển khai ghi riêng ở [admin-progress.md](<D:/Web Mya Cosmetics/docs/admin-progress.md>). Nguồn cấu trúc: [database-complete.md](<D:/Web Mya Cosmetics/docs/database-complete.md>), 28 bảng và 1 view hiện có.
 
 ## 1. Tổng quan và tóm tắt để duyệt
 
@@ -34,13 +34,13 @@ Giữ transaction, khóa dòng, `expectedStatus`, FEFO, kiểm quyền phía ser
 
 ### 1.1. Phiên bản đã kiểm tra và kế hoạch nâng
 
-Theo [composer.lock](<D:/Web Mya Cosmetics/backend/composer.lock>): Laravel **11.57.0**, Filament **3.3.56**, Livewire **3.8.10**, Horizon **5.50.0**, Sanctum **4.3.3**. Docker PHP đang pin **8.3.26**.
+Baseline trước nâng (commit `9bf6dfe`): Laravel **11.57.0**, Filament **3.3.56**, Livewire **3.8.10**, PHP **8.3.26**. Hiện [composer.lock](<D:/Web Mya Cosmetics/backend/composer.lock>) đã khóa Laravel **13.35.0**, Filament **5.10.1**, Livewire **4.4.7**, Horizon **5.50.0**, Sanctum **4.3.3**; Docker PHP **8.3.35**, Composer **2.10.3**. Chi tiết nghiệm thu ở tài liệu tiến độ.
 
 Laravel 11 hết vá bảo mật **12/03/2026**; Laravel 13 yêu cầu PHP ≥8.3 và được vá bảo mật đến **17/03/2028**. [Lịch chính thức Laravel](https://laravel.com/framework/docs/13.x/releases). Filament 3 còn vá bảo mật đến **01/01/2028**, dù đã hết vá lỗi thông thường; không đánh đồng với Laravel 11. [Lịch Filament](https://filamentphp.com/docs/5.x/introduction/version-support-policy).
 
 **Mục tiêu nâng:** Laravel 13 + Filament 5 + Livewire 4; dùng bản stable tương thích, chốt số patch cụ thể bằng Composer và khóa trong lockfile khi thực hiện. Filament 5 hỗ trợ Laravel 13 và cần Livewire 4; PHP 8.3 hiện đáp ứng major requirement, nhưng tag PHP/Composer cần cập nhật patch có kiểm chứng. [Yêu cầu Filament 5](https://filamentphp.com/docs/5.x/introduction/installation), [dependency chính thức](https://github.com/filamentphp/filament/blob/5.x/packages/support/composer.json).
 
-1. Workspace hiện **chưa có Git repository**. Trước nâng, kiểm tra `.gitignore` loại `.env`, vendor/node_modules, file sinh ra và credentials; lập snapshot source/lockfile, backup DB; thiết lập Git/mốc baseline rồi tạo nhánh nâng riêng. Không commit bí mật.
+1. Trước nâng workspace chưa có Git. Đã kiểm `.gitignore`, tạo baseline `9bf6dfe` và nhánh `upgrade/admin-foundation`; PostgreSQL backup ở `.local-backups/pre-foundation-20261011.dump`, loại khỏi Git/Docker context. Khi nâng lần tiếp theo vẫn kiểm env/vendor/artifacts và backup trước. Không commit bí mật.
 2. Nâng tuần tự theo hướng dẫn Laravel 11→12→13, Filament 3→4→5 và Livewire; kiểm tra Composer tương thích Horizon/Sanctum/S3 sau từng bước. Không đổi DB business hoặc rewrite migration lịch sử để nâng framework. [Laravel 12](https://laravel.com/framework/docs/12.x/upgrade), [Laravel 13](https://laravel.com/framework/docs/13.x/upgrade), [Filament 4](https://filamentphp.com/docs/4.x/upgrade-guide), [Filament 5](https://filamentphp.com/docs/5.x/upgrade-guide).
 3. Rà form/schema/action API, relation manager, transaction, upload riêng tư, assets và harness test đang có; chưa viết resource đơn hàng cho đến khi 9 resource hiện tại chạy lại đúng. Giữ cách tổ chức thư mục cũ nếu phù hợp, không tái cấu trúc chỉ vì mẫu mới.
 4. Công cụ nâng chính thức `filament/upgrade` nếu dùng là dependency dev tạm, phải nằm trong phạm vi nâng đã duyệt và được gỡ sau dùng; không tự thêm công cụ phân tích khác. Không chạy scaffold ghi đè project hiện có.
@@ -529,4 +529,4 @@ Những mặc định triển khai chưa phải một yêu cầu đã được b
 | Review chỉ tài khoản mua đúng product, delivered; không reward review | Khớp DB/trigger. Guest review cần xác minh thiết kế riêng, reward cần M4; hoãn đến nhu cầu thực tế |
 | CSV tạo mới, phiếu HTML, polling đơn mới | Không thêm package, dùng được sớm. XLSX/PDF/notification ngoài chỉ đề xuất khi có nhu cầu và tương thích stack mới |
 
-Đây là kế hoạch điều chỉnh, **chưa nâng framework, chưa tạo migration MS/M1–M4, chưa mở quyền staff hoặc viết chức năng mới**. Khi triển khai cập nhật tài liệu DB theo thay đổi đã áp dụng; phần giao diện bán hàng Next.js vẫn làm sau trang quản trị.
+Nền framework, policy staff/admin và tài khoản đã hoàn thành, kết quả kiểm chứng ở [tiến độ](<D:/Web Mya Cosmetics/docs/admin-progress.md>). **Chưa tạo MS/M1–M4 hoặc chức năng xử lý đơn.** Các giai đoạn sau vẫn theo thứ tự ở mục 5; phần giao diện bán hàng Next.js làm sau trang quản trị.

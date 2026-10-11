@@ -3,7 +3,7 @@ namespace App\Filament\Resources\ProductResource\RelationManagers;
 
 use App\Filament\Support\Fields;
 use Filament\Forms\Components as F;
-use Filament\Forms\Form;
+use Filament\Schemas\Schema;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns as T;
 use Filament\Tables\Table;
@@ -22,9 +22,9 @@ class ImagesRelationManager extends RelationManager
         return (auth()->user()?->isAdmin() ?? false) && in_array($action, ['viewAny', 'view', 'create', 'update', 'delete'], true);
     }
 
-    public function form(Form $form): Form
+    public function form(Schema $form): Schema
     {
-        return $form->schema([
+        return $form->components([
             Fields::image('storage_path', 'Ảnh', 'products')->required(),
             F\Select::make('variant_id')->label('Chỉ dùng cho phiên bản')->relationship('variant', 'sku',
                 modifyQueryUsing: fn ($query) => $query->where('product_id', $this->getOwnerRecord()->getKey()))
@@ -43,11 +43,11 @@ class ImagesRelationManager extends RelationManager
             T\TextColumn::make('variant.sku')->label('Phiên bản')->placeholder('Tất cả phiên bản'),
             T\TextColumn::make('sort_order')->label('Thứ tự')->sortable(),
         ])->defaultSort('sort_order')->headerActions([
-            \Filament\Tables\Actions\CreateAction::make()->label('Thêm ảnh')->databaseTransaction(),
-        ])->actions([
-            \Filament\Tables\Actions\EditAction::make()->label('Sửa')->databaseTransaction(),
-            \Filament\Tables\Actions\DeleteAction::make()->label('Gỡ ảnh')->databaseTransaction(),
-        ])->bulkActions([]);
+            \Filament\Actions\CreateAction::make()->label('Thêm ảnh')->databaseTransaction(),
+        ])->recordActions([
+            \Filament\Actions\EditAction::make()->label('Sửa')->databaseTransaction(),
+            \Filament\Actions\DeleteAction::make()->label('Gỡ ảnh')->databaseTransaction(),
+        ])->toolbarActions([]);
     }
 }
 

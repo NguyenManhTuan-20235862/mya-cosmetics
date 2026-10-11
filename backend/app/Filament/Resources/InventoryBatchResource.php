@@ -4,8 +4,8 @@ namespace App\Filament\Resources;
 use App\Filament\Support\Fields;
 use App\Models\InventoryBatch;
 use Filament\Forms\Components as F;
-use Filament\Forms\Form;
-use Filament\Forms\Get;
+use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Columns as T;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,15 +14,25 @@ use Illuminate\Database\Eloquent\Model;
 class InventoryBatchResource extends AdminResource
 {
     protected static ?string $model = InventoryBatch::class;
-    protected static ?string $navigationIcon = 'heroicon-o-archive-box';
-    protected static ?string $navigationGroup = 'Kho';
+    protected static \BackedEnum|string|null $navigationIcon = 'heroicon-o-archive-box';
+    protected static \UnitEnum|string|null $navigationGroup = 'Kho';
     protected static ?string $modelLabel = 'Lô hàng';
     protected static ?string $pluralModelLabel = 'Lô hàng';
     protected static ?int $navigationSort = 1;
 
-    public static function form(Form $form): Form
+    public static function getEloquentQuery(): Builder
     {
-        return $form->schema([
+        $query = parent::getEloquentQuery();
+        if (!(auth()->user()?->isAdmin() ?? false)) {
+            $query->select(['inventory_batches.id', 'variant_id', 'batch_code', 'quantity',
+                'mfg_date', 'expiry_date', 'received_at', 'inventory_batches.created_at', 'inventory_batches.updated_at']);
+        }
+        return $query;
+    }
+
+    public static function form(Schema $form): Schema
+    {
+        return $form->components([
             F\Select::make('variant_id')->label('SKU')->relationship('variant', 'sku')->searchable()->preload()
                 ->required()->disabledOn('edit'),
             F\TextInput::make('batch_code')->label('Mã lô')->maxLength(80)->required()
@@ -33,7 +43,8 @@ class InventoryBatchResource extends AdminResource
             F\DatePicker::make('mfg_date')->label('Ngày sản xuất'),
             F\DatePicker::make('expiry_date')->label('Hạn sử dụng')->required()
                 ->rules(fn (Get $get) => filled($get('mfg_date')) ? ['after_or_equal:' . $get('mfg_date')] : []),
-            Fields::money('import_price', 'Giá nhập'),
+            Fields::money('import_price', 'Giá nhập')->visible(fn () => auth()->user()?->isAdmin() ?? false)
+                ->dehydrated(fn () => auth()->user()?->isAdmin() ?? false),
             F\DateTimePicker::make('received_at')->label('Ngày nhận')->default(now())->required(),
         ])->columns(2);
     }
@@ -46,7 +57,7 @@ class InventoryBatchResource extends AdminResource
             T\TextColumn::make('batch_code')->label('Mã lô')->searchable(),
             T\TextColumn::make('quantity')->label('Tồn')->sortable(),
             T\TextColumn::make('expiry_date')->label('Hạn dùng')->date('d/m/Y')->sortable(),
-        ])->filters([])->actions([\Filament\Tables\Actions\EditAction::make()->label('Sửa')->databaseTransaction(), self::movementAction()])->bulkActions([])
+        ])->filters([])->recordActions([\Filament\Actions\EditAction::make()->label('Sửa')->databaseTransaction(), self::movementAction()])->toolbarActions([])
             ->defaultSort('created_at', 'desc');
     }
 
@@ -55,10 +66,10 @@ class InventoryBatchResource extends AdminResource
         return ['index' => InventoryBatchResource\Pages\ManageInventoryBatch::route('/')];
     }
 
-    public static function movementAction(): \Filament\Tables\Actions\Action
+    public static function movementAction(): \Filament\Actions\Action
     {
-        return \Filament\Tables\Actions\Action::make('move')->label('Nhập / xuất')->icon('heroicon-o-arrows-right-left')
-            ->authorize(fn () => static::canViewAny())->form([
+        return \Filament\Actions\Action::make('move')->label('Nhập / xuất')->icon('heroicon-o-arrows-right-left')
+            ->authorize(fn () => auth()->user()?->isAdmin() ?? false)->schema([
                 F\Select::make('reason')->label('Loại thao tác')->options(\App\Services\InventoryService::REASONS)->required(),
                 F\TextInput::make('change_qty')->label('Số lượng thay đổi')->integer()->required()
                     ->minValue(-2147483647)->maxValue(2147483647)
@@ -68,7 +79,7 @@ class InventoryBatchResource extends AdminResource
                 try {
                     app(\App\Services\InventoryService::class)->move($record, (int) $data['change_qty'], $data['reason'], $data['note'], auth()->id());
                 } catch (\Illuminate\Validation\ValidationException $exception) {
-                    $path = $livewire->getMountedTableActionForm()->getStatePath();
+                    $path = 'mountedActions.' . array_key_last($livewire->mountedActions) . '.data';
                     throw \Illuminate\Validation\ValidationException::withMessages([
                         $path . '.change_qty' => \Illuminate\Support\Arr::flatten($exception->errors()),
                     ]);

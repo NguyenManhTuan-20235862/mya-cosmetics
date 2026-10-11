@@ -11,7 +11,9 @@ class User extends Authenticatable implements FilamentUser {
     protected $hidden = ['password', 'remember_token'];
     protected function casts(): array { return ['is_active' => 'boolean', 'password' => 'hashed', 'email_verified_at' => 'datetime', 'last_login_at' => 'datetime', 'birthday' => 'date', 'skin_concerns' => \App\Casts\PostgresTextArray::class, 'loyalty_points' => 'integer']; }
     public function isAdmin(): bool { return $this->role === 'admin' && $this->is_active; }
-    public function canAccessPanel(Panel $panel): bool { return $this->isAdmin(); }
+    public function isStaff(): bool { return $this->role === 'staff' && $this->is_active; }
+    public function isBackoffice(): bool { return $this->isAdmin() || $this->isStaff(); }
+    public function canAccessPanel(Panel $panel): bool { return $panel->getId() === 'admin' && $this->isBackoffice(); }
     public function contactMessages(): \Illuminate\Database\Eloquent\Relations\HasMany { return $this->hasMany(ContactMessage::class); }
     public function assignedMessages(): \Illuminate\Database\Eloquent\Relations\HasMany { return $this->hasMany(ContactMessage::class, 'assigned_to'); }
     public function posts(): \Illuminate\Database\Eloquent\Relations\HasMany { return $this->hasMany(Post::class, 'author_id'); }

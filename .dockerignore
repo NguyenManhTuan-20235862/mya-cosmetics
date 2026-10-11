@@ -2,6 +2,8 @@
 .local-backups
 **/.env
 **/.env.local
+**/.env.*
+!**/.env.example
 **/node_modules
 **/vendor
 backend/public/css/filament

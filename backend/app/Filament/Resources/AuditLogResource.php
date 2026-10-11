@@ -4,8 +4,8 @@ namespace App\Filament\Resources;
 use App\Filament\Support\Fields;
 use App\Models\AuditLog;
 use Filament\Forms\Components as F;
-use Filament\Forms\Form;
-use Filament\Forms\Get;
+use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Columns as T;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,15 +14,15 @@ use Illuminate\Database\Eloquent\Model;
 class AuditLogResource extends AdminResource
 {
     protected static ?string $model = AuditLog::class;
-    protected static ?string $navigationIcon = 'heroicon-o-shield-check';
-    protected static ?string $navigationGroup = 'Hệ thống';
+    protected static \BackedEnum|string|null $navigationIcon = 'heroicon-o-shield-check';
+    protected static \UnitEnum|string|null $navigationGroup = 'Hệ thống';
     protected static ?string $modelLabel = 'Nhật ký quản trị';
     protected static ?string $pluralModelLabel = 'Nhật ký quản trị';
     protected static ?int $navigationSort = 1;
 
-    public static function form(Form $form): Form
+    public static function form(Schema $form): Schema
     {
-        return $form->schema([
+        return $form->components([
             F\TextInput::make('action')->label('Thao tác'),
             F\TextInput::make('entity')->label('Bảng'),
             F\TextInput::make('entity_id')->label('ID bản ghi'),
@@ -36,10 +36,15 @@ class AuditLogResource extends AdminResource
         return $table->columns([
             T\TextColumn::make('created_at')->label('Thời gian')->dateTime('d/m/Y H:i')->sortable(),
             T\TextColumn::make('user.name')->label('Người thao tác'),
-            T\TextColumn::make('action')->label('Thao tác')->searchable(),
+            T\TextColumn::make('action')->label('Thao tác')->searchable()->formatStateUsing(fn ($state) => [
+                'created' => 'Tạo', 'updated' => 'Cập nhật', 'deleted' => 'Gỡ',
+                'account.created' => 'Tạo tài khoản', 'account.updated' => 'Sửa tài khoản',
+                'account.login' => 'Đăng nhập', 'account.password_changed' => 'Đổi mật khẩu',
+                'contact.contact_viewed' => 'Xem thông tin liên hệ',
+            ][$state] ?? $state),
             T\TextColumn::make('entity')->label('Bảng')->searchable(),
             T\TextColumn::make('entity_id')->label('ID bản ghi')->searchable(),
-        ])->filters([])->actions([\Filament\Tables\Actions\ViewAction::make()->label('Xem')])->bulkActions([])
+        ])->filters([])->recordActions([\Filament\Actions\ViewAction::make()->label('Xem')])->toolbarActions([])
             ->defaultSort('created_at', 'desc');
     }
 

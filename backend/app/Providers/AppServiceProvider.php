@@ -4,6 +4,33 @@ use Illuminate\Support\ServiceProvider;
 class AppServiceProvider extends ServiceProvider {
     public function register(): void {}
     public function boot(): void {
+        foreach ([\App\Models\User::class, \App\Models\ContactMessage::class, \App\Models\Banner::class,
+            \App\Models\Post::class, \App\Models\AuditLog::class, \App\Models\Order::class,
+            \App\Models\Coupon::class, \App\Models\Review::class, \App\Models\Address::class,
+            \App\Models\LoyaltyTransaction::class] as $model) {
+            \Illuminate\Support\Facades\Gate::policy($model, \App\Policies\AdminPolicy::class);
+        }
+        foreach ([\App\Models\Brand::class, \App\Models\Category::class, \App\Models\Product::class,
+            \App\Models\ProductVariant::class, \App\Models\InventoryBatch::class,
+            \App\Models\InventoryMovement::class] as $model) {
+            \Illuminate\Support\Facades\Gate::policy($model, \App\Policies\CatalogPolicy::class);
+        }
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\ProductImage::class, \App\Policies\ProductImagePolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\ContactMessage::class, \App\Policies\ContactMessagePolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\InventoryMovement::class, \App\Policies\InventoryMovementPolicy::class);
+        foreach ([\App\Models\AuditLog::class, \App\Models\OrderStatusHistory::class,
+            \App\Models\CouponUsage::class, \App\Models\LoyaltyTransaction::class, \App\Models\ProductReviewStat::class] as $model) {
+            \Illuminate\Support\Facades\Gate::policy($model, \App\Policies\ReadOnlyPolicy::class);
+        }
+        \Filament\Support\Facades\FilamentTimezone::set('Asia/Ho_Chi_Minh');
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, function ($event) {
+            if ($event->user instanceof \App\Models\User && $event->user->isBackoffice()) {
+                \Illuminate\Support\Facades\DB::transaction(function () use ($event) {
+                    $event->user->forceFill(['last_login_at' => now()])->save();
+                    app(\App\Services\AuditService::class)->record($event->user, 'account.login', $event->user);
+                });
+            }
+        });
         foreach ([\App\Models\Brand::class, \App\Models\Category::class, \App\Models\Product::class,
             \App\Models\ProductVariant::class, \App\Models\ProductImage::class, \App\Models\InventoryBatch::class,
             \App\Models\InventoryMovement::class, \App\Models\ContactMessage::class, \App\Models\Banner::class, \App\Models\Post::class] as $model) {

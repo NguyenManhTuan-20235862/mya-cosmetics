@@ -1,7 +1,6 @@
 <?php
 namespace App\Observers;
 
-use App\Models\AuditLog;
 use Illuminate\Database\Eloquent\Model;
 
 class AdminAuditObserver
@@ -17,18 +16,11 @@ class AdminAuditObserver
 
     private function record(Model $model, string $action, array $changes): void
     {
-        // Only admin operations are recorded; never store contact contents or personal data.
-        if (!auth()->user()?->isAdmin()) { return; }
-        $allowed = array_flip(['name', 'title', 'slug', 'sku', 'parent_id', 'brand_id', 'category_id', 'product_id', 'variant_id',
-            'batch_code', 'quantity', 'change_qty', 'reason', 'price', 'compare_price', 'cost_price', 'import_price',
-            'weight_gram', 'sort_order', 'is_active', 'is_featured', 'is_published', 'published_at', 'status', 'assigned_to', 'handled_at']);
-        if ($model instanceof \App\Models\ContactMessage) { unset($allowed['name']); }
-        $log = new AuditLog();
-        $log->forceFill([
-            'user_id' => auth()->id(), 'action' => $action, 'entity' => $model->getTable(),
-            'entity_id' => (string) $model->getKey(), 'changes' => array_intersect_key($changes, $allowed),
-            'ip_address' => request()->ip(),
-        ])->save();
+        $actor = auth()->user();
+        if (!$actor?->isBackoffice()) { return; }
+        unset($changes['password'], $changes['remember_token']);
+        $changes['fields'] = array_keys($changes);
+        app(\App\Services\AuditService::class)->record($actor, $action, $model, $changes);
     }
 }
 

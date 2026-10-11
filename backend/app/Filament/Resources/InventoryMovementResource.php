@@ -4,8 +4,8 @@ namespace App\Filament\Resources;
 use App\Filament\Support\Fields;
 use App\Models\InventoryMovement;
 use Filament\Forms\Components as F;
-use Filament\Forms\Form;
-use Filament\Forms\Get;
+use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Columns as T;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,15 +14,15 @@ use Illuminate\Database\Eloquent\Model;
 class InventoryMovementResource extends AdminResource
 {
     protected static ?string $model = InventoryMovement::class;
-    protected static ?string $navigationIcon = 'heroicon-o-clock';
-    protected static ?string $navigationGroup = 'Kho';
+    protected static \BackedEnum|string|null $navigationIcon = 'heroicon-o-clock';
+    protected static \UnitEnum|string|null $navigationGroup = 'Kho';
     protected static ?string $modelLabel = 'Lịch sử kho';
     protected static ?string $pluralModelLabel = 'Lịch sử kho';
     protected static ?int $navigationSort = 2;
 
-    public static function form(Form $form): Form
+    public static function form(Schema $form): Schema
     {
-        return $form->schema([
+        return $form->components([
             F\TextInput::make('batch_id')->label('ID lô'),
             F\TextInput::make('change_qty')->label('Số lượng thay đổi'),
             F\Select::make('reason')->label('Loại')->options(\App\Services\InventoryService::REASONS),
@@ -39,7 +39,7 @@ class InventoryMovementResource extends AdminResource
             T\TextColumn::make('reason')->label('Loại')->formatStateUsing(fn (string $state) => \App\Services\InventoryService::REASONS[$state] ?? $state),
             T\TextColumn::make('change_qty')->label('Thay đổi')->sortable(),
             T\TextColumn::make('creator.name')->label('Người thao tác'),
-        ])->filters([\Filament\Tables\Filters\SelectFilter::make('reason')->label('Loại')->options(\App\Services\InventoryService::REASONS)])->actions([\Filament\Tables\Actions\ViewAction::make()->label('Xem')])->bulkActions([])
+        ])->filters([\Filament\Tables\Filters\SelectFilter::make('reason')->label('Loại')->options(\App\Services\InventoryService::REASONS)])->recordActions([\Filament\Actions\ViewAction::make()->label('Xem')])->toolbarActions([])
             ->defaultSort('created_at', 'desc');
     }
 

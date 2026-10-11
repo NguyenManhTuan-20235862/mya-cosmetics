@@ -8,8 +8,8 @@ foreach (['pdo_pgsql', 'redis', 'zip', 'intl', 'gd', 'pcntl', 'posix'] as $exten
 }
 \Illuminate\Support\Facades\DB::select('SELECT 1');
 \Illuminate\Support\Facades\Redis::ping();
-$admin = \App\Models\User::where('email', config('admin.email'))->firstOrFail();
-if (!\Illuminate\Support\Facades\Hash::check(config('admin.password'), $admin->password)) { throw new RuntimeException('Admin password mismatch'); }
+$admin = \App\Models\User::where('role', 'admin')->where('is_active', true)->firstOrFail();
+if (!\Illuminate\Support\Facades\Hash::isHashed($admin->password)) { throw new RuntimeException('Admin password is not hashed'); }
 $panel = \Filament\Facades\Filament::getPanel('admin');
 $ordinary = (new \App\Models\User())->forceFill(['role' => 'customer', 'is_active' => true]);
 $inactive = clone $admin;

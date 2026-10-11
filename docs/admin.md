@@ -1,6 +1,6 @@
 # Quản trị catalog
 
-Mở http://localhost:8080/admin. Đăng nhập bằng ADMIN_EMAIL và ADMIN_PASSWORD trong backend/.env; tài khoản dev hiện có là admin@example.test. Chỉ user có role=admin và is_active=true được truy cập. Không cấp quyền staff trong bước này.
+Mở http://localhost:8080/admin. Tài khoản dev ban đầu là ADMIN_EMAIL/ADMIN_PASSWORD trong backend/.env; nếu đã đổi mật khẩu ở giao diện thì dùng mật khẩu mới. Admin/staff hoạt động được vào panel. Giai đoạn 1: staff chỉ đọc danh sách thương hiệu/danh mục/sản phẩm/lô/lịch sử kho; các thao tác ghi kho/tư vấn của staff bổ sung ở giai đoạn sau. Horizon và audit vẫn chỉ admin. Xem [tiến độ](admin-progress.md).
 
 ## Các màn hình
 
@@ -17,6 +17,8 @@ Mở http://localhost:8080/admin. Đăng nhập bằng ADMIN_EMAIL và ADMIN_PAS
 | Banner | Upload ảnh, vị trí, URL đích, thứ tự, lịch hiển thị, trạng thái |
 | Bài viết | Tiêu đề, slug, nội dung văn bản, ảnh, tác giả, trạng thái và ngày xuất bản |
 | Nhật ký quản trị | Xem thao tác tạo/sửa và gỡ ảnh, các trường thay đổi; không sửa/xóa |
+| Tài khoản quản trị | Admin tạo/sửa staff hoặc admin, khóa/mở, cần mật khẩu hiện tại; chặn hạ/khóa admin cuối cùng |
+| Hồ sơ trong menu tài khoản | Đổi mật khẩu của chính mình, cần mật khẩu hiện tại; tên/email chỉ đọc, không sửa role |
 
 ## Thao tác lần đầu
 
@@ -29,7 +31,7 @@ Mở http://localhost:8080/admin. Đăng nhập bằng ADMIN_EMAIL và ADMIN_PAS
 ## Quyết định triển khai
 
 - 11 Eloquent models mới có quan hệ và casts đúng schema; User bổ sung quan hệ. UUID được sinh bằng HasUuids trong Eloquent, SQL trực tiếp vẫn có default PostgreSQL.
-- Không thêm Composer/npm package. Dùng form/table và Livewire đi kèm Filament 3.
+- Dùng form/table và Livewire đi kèm Filament 5. Không thêm package phân quyền, Excel, PDF hay test; dependency bắc cầu theo stack mới trong composer.lock.
 - Màn hình đơn giản dùng modal tạo/sửa; sản phẩm dùng trang riêng với hai relation managers để quản lý SKU và ảnh.
 - Không có thao tác xóa cứng sản phẩm, SKU, thương hiệu, danh mục hoặc nội dung; tắt trạng thái hoạt động/xuất bản. Lịch sử kho, nhật ký quản trị chỉ đọc. Có thể gỡ bản ghi ảnh khỏi sản phẩm.
 - InventoryService khóa lô bằng SELECT FOR UPDATE, kiểm tra số lượng, cập nhật tồn và ghi movement trong cùng transaction. Số lượng lô không được mass assign và không có ô sửa tồn trực tiếp. Với dữ liệu kho cũ nhập bằng SQL, cần đối soát số lượng và lịch sử trước khi sử dụng.
@@ -51,8 +53,8 @@ docker compose exec php php tools/database-smoke.php
 docker compose exec php php tools/smoke.php
 ```
 
-admin-smoke dùng Livewire test harness đã có trong dependency Filament, chạy thao tác form/resource thật với dữ liệu trong transaction và rollback, tự xóa object ảnh thử. Không cài PHPUnit hoặc tạo dữ liệu demo. Kiểm tra 9 danh sách resource, tạo/sửa sản phẩm cùng SKU, giá không hợp lệ, casts PostgreSQL, upload ảnh thực và stream ảnh riêng tư, chặn SKU sai sản phẩm, form banner/bài viết, nhập/xuất kho và rollback khi không đủ tồn, xử lý tư vấn, audit, chu trình danh mục, quyền admin.
+admin-smoke dùng Livewire test harness đã có trong dependency Filament, thao tác form/resource thật trong transaction và rollback, tự xóa object ảnh thử. Kiểm tra 10 danh sách resource, catalog/SKU/giá/casts/upload S3, kho atomic, tư vấn/audit/cây danh mục và quyền. `docker compose exec php php tools/foundation-smoke.php` kiểm tài khoản, quyền staff, giá vốn, PII, session bị khóa, admin cuối cùng và đổi mật khẩu; fixture tự tạo mật khẩu ngẫu nhiên, không phụ thuộc mật khẩu seeder hiện còn đúng hay không. Chỉ chạy các script này trên local.
 
 DB và models đã bổ sung địa chỉ/giỏ hàng/đơn/coupon/wishlist/review/điểm thưởng theo phạm vi mới, xem [database](commerce.md). Các resource hiện có chưa quản lý đơn/coupon/review. Chưa có API checkout/nhận form hoặc giao diện shop Next.js; trang Next.js vẫn là health check. API public sau này chỉ trả trường cần cho khách, không trả cost_price, import_price, ghi chú nội bộ hay audit log.
 
-Tham khảo API Filament 3: [Resources](https://filamentphp.com/docs/3.x/panels/resources/getting-started), [File upload](https://filamentphp.com/docs/3.x/forms/fields/file-upload).
+Tham khảo API Filament 5: [Resources](https://filamentphp.com/docs/5.x/resources/overview), [File upload](https://filamentphp.com/docs/5.x/forms/file-upload).
