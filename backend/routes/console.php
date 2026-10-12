@@ -8,5 +8,8 @@ Artisan::command('storage:initialize', function () {
     $client = Storage::disk('s3')->getClient();
     $bucket = config('filesystems.disks.s3.bucket');
     if (!$client->doesBucketExistV2($bucket)) { $client->createBucket(['Bucket' => $bucket]); }
-    $this->info('Local storage bucket is ready (private by default).');
+    $exports = config('filesystems.disks.private_exports.bucket');
+    if ($exports === $bucket) { throw new RuntimeException('Export bucket must differ from catalog image bucket.'); }
+    if (!$client->doesBucketExistV2($exports)) { $client->createBucket(['Bucket' => $exports]); }
+    $this->info('Local image and private export buckets are ready.');
 })->purpose('Initialize the local MinIO bucket');

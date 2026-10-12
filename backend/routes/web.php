@@ -1,5 +1,7 @@
 <?php
 use Illuminate\Support\Facades\Route;
+Route::get('/admin/report-downloads/{export}', \App\Http\Controllers\ReportDownloadController::class)
+    ->whereUuid('export')->middleware(['auth', \App\Http\Middleware\EnsureBackofficeUser::class])->name('admin.reports.download');
 Route::get('/admin/reviews/{review}/image/{index}', \App\Http\Controllers\ReviewImageController::class)
     ->whereNumber('index')->middleware(['auth', \App\Http\Middleware\EnsureBackofficeUser::class])->name('admin.reviews.image');
 Route::get('/', fn () => response()->json(['service' => 'Mya API']));

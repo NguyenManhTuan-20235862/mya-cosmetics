@@ -75,6 +75,12 @@ ReviewResource cho staff/admin duyệt/ẩn/phản hồi, giữ rating/content/b
 
 Smoke promotion/review/tư vấn, resource cũ và nền quyền đã PASS. Hai đơn tranh lượt coupon cuối trên DB tạm: một consume, một bị chặn; audit 14 nhóm đều 0, DB tạm đã dọn. Không migration/package mới, DB vẫn 29 bảng/1 view, 12 migration. Backup `.local-backups/pre-promotions-20261012.dump`.
 
+## Giai đoạn 5 — Dashboard, báo cáo, CSV; tạm hoãn điểm
+
+Đã làm Dashboard số đếm vận hành cho staff/admin và giá trị đơn đã giao theo ngày/10 SKU/số hoàn/coupon cho admin. CSV `/admin/reports` chạy qua Horizon: admin được xuất đơn/giá trị giao, liên hệ với mục đích+mật khẩu, kho, review, coupon, audit; staff chỉ xuất kho không giá nhập. File riêng tư, kiểm lại quyền khi tải, audit yêu cầu/tải và hết hạn 30 phút. [Hướng dẫn và giới hạn](reports.md).
+
+Smoke dữ liệu rollback và xóa file thử đã PASS: tài chính/FEFO/hoàn, staff DTO và UI, chống công thức CSV, reauth, chủ file và hết hạn. Không migration/package mới; vẫn 29 bảng/1 view, 12 migration. Theo yêu cầu, điểm thưởng không làm trong giai đoạn này và feature flag vẫn OFF.
+
 ## Phần tiếp theo
 
 | Giai đoạn | Trạng thái |
@@ -82,7 +88,7 @@ Smoke promotion/review/tư vấn, resource cũ và nền quyền đã PASS. Hai 
 | 2. Đơn hàng + kho theo đơn | Đã hoàn thành và kiểm chứng; coupon/điểm tắt |
 | 3. Hoàn thiện catalog/kho | Đã triển khai và kiểm chứng; xem catalog.md |
 | 4. Coupon, review, tư vấn | Đã triển khai và bật coupon; điểm tắt, export đến giai đoạn 5 |
-| 5. Điểm, Dashboard, báo cáo | Chưa làm; M2/điểm/tỷ lệ chưa bật |
+| 5. Dashboard, báo cáo, xuất | Đã làm và kiểm chứng; điểm/M1 điểm/M2/tỷ lệ hoãn theo yêu cầu |
 | 6. Phụ trợ | Hoãn; M3/M4, OAuth, schema, retry UI theo nhu cầu |
 
-Tiếp theo là giai đoạn 5: điểm thưởng, Dashboard và báo cáo/xuất. Checkout Next.js chưa được viết.
+Tiếp theo là public checkout Next.js/API hoặc các phần phụ trợ theo nhu cầu. Điểm thưởng chỉ bắt đầu khi chốt chính sách tích/đổi điểm; hiện vẫn tắt.

@@ -50,7 +50,7 @@ docker compose exec php php artisan horizon:status
 
 Health trả 200 với `status`, `database`, `redis` là `ok`; lỗi dependency trả 503 và không tiết lộ exception ra response. `/admin` cho admin/staff hoạt động, quyền qua Policy: staff đọc catalog, vận hành đơn và nhập/xuất/hỏng kho; giảm tay/adjust kho chỉ admin. Horizon chỉ admin; chưa đăng nhập/staff/customer nhận 403, kể cả local. Sanctum sẵn sàng cho API token và stateful SPA; chưa tạo endpoint đăng nhập khách.
 
-`make install` gọi `storage:initialize` để tạo bucket `mya` trên MinIO local, private mặc định. Nếu cần hiển thị ảnh công khai, mở console và đặt anonymous read chỉ cho bucket ảnh catalog. Không bật anonymous write. AWS_URL là URL công khai, AWS_ENDPOINT là URL nội bộ container. Chạy `docker compose exec php php tools/smoke.php` để kiểm tra DB/Redis, tài khoản seed, quyền admin và đọc/ghi S3 (object test được xóa).
+`make install` gọi `storage:initialize` để tạo bucket ảnh `mya` và bucket xuất CSV riêng tư `mya-exports` trên MinIO local. Nếu cần hiển thị ảnh công khai, mở console và đặt anonymous read **chỉ cho bucket ảnh catalog**; bucket xuất CSV luôn private. Không bật anonymous write. AWS_URL là URL công khai, AWS_ENDPOINT là URL nội bộ container. Chạy `docker compose exec php php tools/smoke.php` để kiểm tra DB/Redis, tài khoản seed, quyền admin và đọc/ghi S3 (object test được xóa).
 
 ## 3. Kiểm tra Next.js
 
@@ -88,6 +88,8 @@ Compose production là file độc lập, không merge development. Không bind 
 3. Đặt AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY cho R2, AWS_DEFAULT_REGION=auto, AWS_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com, AWS_BUCKET, AWS_URL là custom/public domain, AWS_USE_PATH_STYLE_ENDPOINT=false. Với S3 dùng region/endpoint phù hợp. Đặt NEXT_PUBLIC_STORAGE_URL ở env gốc cùng public URL.
 4. Đặt NEXT_PUBLIC_API_URL ở env gốc bằng URL API công khai HTTPS. Build lại khi đổi URL public. Production không ghi đè credentials R2 bằng credentials MinIO.
 
+5. Tạo bucket R2 riêng tư cho CSV quản trị, đặt `AWS_EXPORT_BUCKET` trong `backend/.env` khác `AWS_BUCKET` ảnh. Không gắn public domain cho bucket CSV; hướng dẫn ở [báo cáo](docs/reports.md).
+
 ```sh
 docker compose -f docker-compose.prod.yml build
 docker compose -f docker-compose.prod.yml up -d postgres redis php
@@ -111,8 +113,8 @@ Ngày 11/10/2026 đã nâng nền lên Laravel 13.35.0, Filament 5.10.1, Livewir
 
 ## Tiếp theo
 
-Giai đoạn 4 đã bật coupon (customer, tiêu lượt confirmed), duyệt đánh giá và nhận/phân công tư vấn cho staff; xem [hướng dẫn](docs/promotions.md). Không thêm bảng/package; điểm thưởng vẫn tắt. Phần tiếp theo là giai đoạn 5 theo admin-plan.md.
+Giai đoạn 4 đã bật coupon (customer, tiêu lượt confirmed), duyệt đánh giá và nhận/phân công tư vấn cho staff; xem [hướng dẫn](docs/promotions.md). Giai đoạn 5 đã có Dashboard tại `/admin` và báo cáo/CSV tại `/admin/reports`; xem [hướng dẫn](docs/reports.md). Điểm thưởng tạm hoãn theo yêu cầu.
 
-Giai đoạn 3 đã có Cài đặt, cảnh báo tồn/hạn và nhập CSV tạo mới, staff xem chi tiết catalog/SKU/ảnh. Xem [hướng dẫn catalog](docs/catalog.md). DB thêm shop_settings, hiện 29 bảng/1 view và 12 migration. Giai đoạn 4 đã bật coupon và thêm review/tư vấn; điểm vẫn chờ giai đoạn 5.
+Giai đoạn 3 đã có Cài đặt, cảnh báo tồn/hạn và nhập CSV tạo mới, staff xem chi tiết catalog/SKU/ảnh. Xem [hướng dẫn catalog](docs/catalog.md). DB thêm shop_settings, hiện 29 bảng/1 view và 12 migration. Giai đoạn 4 đã bật coupon và thêm review/tư vấn; điểm thưởng hiện tạm hoãn.
 
 DB đã bổ sung địa chỉ, giỏ hàng, đơn hàng/chi tiết/lịch sử, coupon/lượt dùng, wishlist, review, điểm thưởng và OAuth theo file SQL gốc; xem [đối chiếu và thiết kế](docs/commerce.md). Không có phương thức hoặc giao dịch thanh toán, không tích hợp Zalo. Tiếp theo hoàn thiện checkout service/API, resource xử lý đơn/coupon/review và frontend Next.js; xem [admin hiện có](docs/admin.md). Thêm Meilisearch/Scout khi được duyệt; cấu hình domain, HTTPS, backup PostgreSQL/R2 và CI trước deploy VPS.
