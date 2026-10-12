@@ -5,6 +5,7 @@ use Filament\PanelProvider;
 class AdminPanelProvider extends PanelProvider {
     public function panel(Panel $panel): Panel {
         return $panel->default()->id('admin')->path('admin')->login()->databaseTransactions()
+            ->sidebarCollapsibleOnDesktop()
             ->brandName('Mya Cosmetics')->profile(\App\Filament\Pages\EditProfile::class, isSimple: false)
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->pages([\App\Filament\Pages\ShopSettings::class, \App\Filament\Pages\StockAlerts::class, \App\Filament\Pages\ImportProducts::class, \App\Filament\Pages\Reports::class])
