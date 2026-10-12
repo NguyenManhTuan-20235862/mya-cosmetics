@@ -2,3 +2,7 @@
 use Illuminate\Support\Facades\Route;
 Route::get('/', fn () => response()->json(['service' => 'Mya API']));
 Route::get('/admin/media', \App\Http\Controllers\AdminMediaController::class)->name('admin.media');
+Route::get('/admin/orders/{order}/print', \App\Http\Controllers\OrderPrintController::class)
+    ->middleware(['auth', \App\Http\Middleware\EnsureBackofficeUser::class])->name('admin.orders.print');
+Route::get('/admin/orders/{order}/image/{item}', \App\Http\Controllers\OrderImageController::class)
+    ->middleware(['auth', \App\Http\Middleware\EnsureBackofficeUser::class])->name('admin.orders.image');

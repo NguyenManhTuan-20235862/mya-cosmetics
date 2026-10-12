@@ -1,4 +1,5 @@
 # Test migration up/down on a temporary, uniquely named database only.
+param([switch]$OrdersOnly)
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $testDatabase = 'mya_schema_check_' + [Guid]::NewGuid().ToString('N')
@@ -17,12 +18,19 @@ try {
     $phpBase = @('compose', 'run', '--rm', '--no-deps', '-e', "DB_DATABASE=$testDatabase", 'php', 'php', 'artisan')
     Invoke-DockerChecked ($phpBase + @('migrate', '--force'))
     Invoke-DockerChecked ($phpBase + @('db:seed', '--force'))
-    # Roll back only the four commerce migrations; preserve existing catalog/auth.
-    Invoke-DockerChecked ($phpBase + @('migrate:rollback', '--step=4', '--force'))
+    if ($OrdersOnly) {
+        Invoke-DockerChecked @('compose', 'run', '--rm', '--no-deps', '-e', "DB_DATABASE=$testDatabase", 'php', 'php', 'tools/order-concurrency.php')
+        Invoke-DockerChecked @('compose', 'run', '--rm', '--no-deps', '-e', "DB_DATABASE=$testDatabase", 'php', 'php', 'tools/database-audit.php')
+        Write-Output 'PASS: overlapping order confirmations and read-only audit in temporary DB.'
+        return
+    }
+    # Four commerce migrations plus the operation-key migration; preserve catalog/auth.
+    Invoke-DockerChecked ($phpBase + @('migrate:rollback', '--step=5', '--force'))
     Invoke-DockerChecked ($phpBase + @('migrate', '--force'))
     Invoke-DockerChecked @('compose', 'run', '--rm', '--no-deps', '-e', "DB_DATABASE=$testDatabase", 'php', 'php', 'tools/database-smoke.php')
     Invoke-DockerChecked @('compose', 'run', '--rm', '--no-deps', '-e', "DB_DATABASE=$testDatabase", 'php', 'php', 'tools/commerce-smoke.php')
     Invoke-DockerChecked @('compose', 'run', '--rm', '--no-deps', '-e', "DB_DATABASE=$testDatabase", 'php', 'php', 'tools/database-integrity.php')
+    Invoke-DockerChecked @('compose', 'run', '--rm', '--no-deps', '-e', "DB_DATABASE=$testDatabase", 'php', 'php', 'tools/order-concurrency.php')
     Invoke-DockerChecked @('compose', 'run', '--rm', '--no-deps', '-e', "DB_DATABASE=$testDatabase", 'php', 'php', 'tools/database-audit.php')
     Write-Output 'PASS: migrations, rollback/reapply, constraints, deletion policies, atomicity, concurrent stock updates and read-only audit.'
 } finally {

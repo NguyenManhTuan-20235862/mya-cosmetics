@@ -13,8 +13,9 @@ class ManageInventoryBatch extends ManageAdminRecords
         return [\Filament\Actions\CreateAction::make()->label('Nhập lô mới')->databaseTransaction()
             ->using(function (array $data): \Illuminate\Database\Eloquent\Model {
                 $quantity = (int) $data['initial_quantity'];
-                unset($data['initial_quantity'], $data['quantity']);
-                return app(\App\Services\InventoryService::class)->receive($data, $quantity, auth()->id());
+                $key = $data['operation_key'];
+                unset($data['initial_quantity'], $data['quantity'], $data['operation_key']);
+                return app(\App\Services\InventoryService::class)->receive($data, $quantity, auth()->id(), $key);
             })];
     }
 

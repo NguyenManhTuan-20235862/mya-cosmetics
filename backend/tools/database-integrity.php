@@ -58,7 +58,7 @@ try {
         $batchData = ['variant_id'=>$variant,'batch_code'=>'INTEGRITY-BATCH','quantity'=>5,'expiry_date'=>'2028-01-01'];
         $batch = DB::table('inventory_batches')->insertGetId($batchData);
         $user = DB::table('users')->insertGetId(['name'=>'Test user','email'=>'integrity@example.test','password'=>'temporary-unused','role'=>'staff']);
-        $movement = DB::table('inventory_movements')->insertGetId(['batch_id'=>$batch,'change_qty'=>5,'reason'=>'import','created_by'=>$user]);
+        $movement = DB::table('inventory_movements')->insertGetId(['batch_id'=>$batch,'change_qty'=>5,'reason'=>'import','created_by'=>$user,'operation_key'=>'integrity-import']);
         $message = DB::table('contact_messages')->insertGetId(['name'=>'Test','email'=>'test@example.test','message'=>'Test','product_id'=>$product,'variant_id'=>$variant,'user_id'=>$user,'assigned_to'=>$user]);
         $image = DB::table('product_images')->insertGetId(['product_id'=>$product,'variant_id'=>$variant,'storage_path'=>'products/integrity.png']);
         $post = DB::table('posts')->insertGetId(['title'=>'Test','slug'=>'integrity-post','content'=>'Test','author_id'=>$user]);
@@ -83,11 +83,11 @@ try {
             ['JSON variant must be object',fn()=>DB::table('product_variants')->where('id',$variant)->update(['option_values'=>'[]']), '23514'],
             ['negative import price',fn()=>DB::table('inventory_batches')->where('id',$batch)->update(['import_price'=>-1]), '23514'],
             ['required expiry date',fn()=>DB::table('inventory_batches')->where('id',$batch)->update(['expiry_date'=>null]), '23502'],
-            ['zero movement',fn()=>DB::table('inventory_movements')->insert(['batch_id'=>$batch,'change_qty'=>0,'reason'=>'adjust']), '23514'],
-            ['unknown reason',fn()=>DB::table('inventory_movements')->insert(['batch_id'=>$batch,'change_qty'=>1,'reason'=>'unknown']), '23514'],
-            ['negative import',fn()=>DB::table('inventory_movements')->insert(['batch_id'=>$batch,'change_qty'=>-1,'reason'=>'import']), '23514'],
-            ['negative return',fn()=>DB::table('inventory_movements')->insert(['batch_id'=>$batch,'change_qty'=>-1,'reason'=>'return']), '23514'],
-            ['positive export',fn()=>DB::table('inventory_movements')->insert(['batch_id'=>$batch,'change_qty'=>1,'reason'=>'export']), '23514'],
+            ['zero movement',fn()=>DB::table('inventory_movements')->insert(['batch_id'=>$batch,'change_qty'=>0,'reason'=>'adjust','operation_key'=>'invalid-move']), '23514'],
+            ['unknown reason',fn()=>DB::table('inventory_movements')->insert(['batch_id'=>$batch,'change_qty'=>1,'reason'=>'unknown','operation_key'=>'invalid-move']), '23514'],
+            ['negative import',fn()=>DB::table('inventory_movements')->insert(['batch_id'=>$batch,'change_qty'=>-1,'reason'=>'import','operation_key'=>'invalid-move']), '23514'],
+            ['negative return',fn()=>DB::table('inventory_movements')->insert(['batch_id'=>$batch,'change_qty'=>-1,'reason'=>'return','operation_key'=>'invalid-move']), '23514'],
+            ['positive export',fn()=>DB::table('inventory_movements')->insert(['batch_id'=>$batch,'change_qty'=>1,'reason'=>'export','operation_key'=>'invalid-move']), '23514'],
             ['unknown contact status',fn()=>DB::table('contact_messages')->where('id',$message)->update(['status'=>'unknown']), '23514'],
             ['empty customer name',fn()=>DB::table('contact_messages')->where('id',$message)->update(['name'=>'   ']), '23514'],
             ['empty message',fn()=>DB::table('contact_messages')->where('id',$message)->update(['message'=>'   ']), '23514'],
@@ -130,7 +130,7 @@ try {
         $rawVariant = DB::table('product_variants')->insertGetId(['product_id'=>$rawProduct,'sku'=>'RAW-SKU','name'=>'Raw','price'=>0]);
         $rawBatch = DB::table('inventory_batches')->insertGetId(['variant_id'=>$rawVariant,'batch_code'=>'RAW','quantity'=>10,'expiry_date'=>'2028-01-01']);
         ensure((int)DB::table('inventory_movements')->where('batch_id',$rawBatch)->sum('change_qty')===0, 'Raw ledger probe failed');
-        $rawMovement = DB::table('inventory_movements')->insertGetId(['batch_id'=>$rawBatch,'change_qty'=>1,'reason'=>'adjust']);
+        $rawMovement = DB::table('inventory_movements')->insertGetId(['batch_id'=>$rawBatch,'change_qty'=>1,'reason'=>'adjust','operation_key'=>'raw-probe']);
         DB::table('inventory_movements')->where('id',$rawMovement)->update(['note'=>'Raw SQL can change history']);
         DB::table('inventory_movements')->where('id',$rawMovement)->delete();
         $a = DB::table('categories')->insertGetId(['name'=>'A','slug'=>'raw-a']);
@@ -150,11 +150,11 @@ try {
     try {
         $service->move($batch,-1,'export','Fail after quantity update',-1);
         throw new RuntimeException('Missing actor FK accepted');
-    } catch (QueryException $exception) {
-        ensure(($exception->errorInfo[0] ?? null) === '23503', 'Wrong failure injection SQLSTATE');
+    } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+        ensure($exception->getStatusCode() === 403, 'Missing actor must be rejected by service authorization');
     }
     ensure($batch->refresh()->quantity === 5 && $batch->movements()->count() === $before, 'Partial inventory transaction committed');
-    echo "PASS: failure after stock update rolls back both stock and movement\n";
+    echo "PASS: invalid inventory actor rejected before stock or ledger changes\n";
 
     foreach ([[-4,1,1],[-2,2,0]] as $caseIndex=>[$delta,$commits,$rejects]) {
         $target = $caseIndex === 0 ? $batch : $service->receive(['variant_id'=>$variant->id,'batch_code'=>'CONCURRENT-2','expiry_date'=>'2028-01-01'],5,null);

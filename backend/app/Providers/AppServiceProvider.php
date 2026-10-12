@@ -23,6 +23,8 @@ class AppServiceProvider extends ServiceProvider {
             \Illuminate\Support\Facades\Gate::policy($model, \App\Policies\ReadOnlyPolicy::class);
         }
         \Filament\Support\Facades\FilamentTimezone::set('Asia/Ho_Chi_Minh');
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\Order::class, \App\Policies\OrderPolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\InventoryBatch::class, \App\Policies\InventoryBatchPolicy::class);
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, function ($event) {
             if ($event->user instanceof \App\Models\User && $event->user->isBackoffice()) {
                 \Illuminate\Support\Facades\DB::transaction(function () use ($event) {

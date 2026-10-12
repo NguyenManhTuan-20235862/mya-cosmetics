@@ -1,0 +1,56 @@
+# Quản lý đơn hàng — giai đoạn 2
+
+Cập nhật 12/10/2026. Trang dùng ngay: http://localhost:8080/admin/orders. Admin và staff hoạt động đều được vận hành đơn. Đây là form nội bộ của shop; chưa có form checkout/API đặt hàng cho khách trên Next.js. Không có thanh toán hoặc Zalo.
+
+## Cách dùng
+
+1. Tạo sản phẩm/SKU và nhập lô ở các mục catalog/kho hiện có. SKU phải hoạt động, có giá; xác nhận đơn cần đủ hàng còn hạn. Staff nhận lô mới không cần biết giá nhập; giá chưa ghi nhận là 0, admin bổ sung sau.
+2. Vào **Bán hàng → Đơn hàng → Tạo đơn nội bộ**. Có thể chọn tài khoản customer qua tìm kiếm, hoặc để trống cho guest. Điền người nhận/địa chỉ, SKU, số lượng và phí giao. Giá server lấy từ DB, SKU trùng được gộp, không nhập tổng tiền. Chỉ admin được giảm giá tay.
+3. Lưu tạo đơn **Mới**. Đơn chưa giữ hàng, hai đơn mới có thể cùng muốn mua lượng tồn cuối. Tab/badge Mới cập nhật; trang danh sách kiểm tra mỗi 20 giây và thông báo khi số đơn mới tăng.
+4. Mở chi tiết: liên hệ đầy đủ, hàng mua, tổng tiền, phân bổ lô và lịch sử. Mỗi lần mở trang tự ghi audit truy cập liên hệ; hydrate không ghi lặp. Danh sách che số điện thoại, không có địa chỉ đường đầy đủ.
+5. Nhấn **Đã xác nhận**: kiểm tra đủ hàng còn hạn, trừ kho FEFO theo hạn dùng → thời gian nhận → ID. Nếu thiếu bất kỳ SKU nào, toàn bộ transaction rollback, đơn vẫn Mới. Sau xác nhận khóa liên hệ/dòng/tiền.
+6. Tiếp tục **Đang đóng gói → Đang giao → Đã giao**. Khi giao có thể nhập đơn vị/mã vận đơn; thời điểm giao/đã giao do server ghi. Không nhảy trạng thái tùy ý.
+7. **In phiếu giao** mở trang HTML riêng; bấm In hoặc Ctrl+P. Các dòng cùng SKU và snapshot giá được gộp, không hiển thị giá vốn hoặc ghi chú nội bộ. Phiếu yêu cầu phiên đăng nhập và có audit.
+
+## Sửa, hủy và hoàn
+
+- Khi đơn Mới: staff/admin được sửa liên hệ; admin có action **Điều chỉnh đơn mới** để đổi SKU/số lượng/phí giao/giảm tay, bắt buộc lý do. Bấm **Xem tổng tiền mới**, đối chiếu rồi lưu. SKU đã có giữ snapshot giá/tên/ảnh cũ; SKU thêm lấy giá hiện tại. Nếu đơn bị người khác sửa, từ chối lưu form cũ.
+- Ghi chú nội bộ tách khỏi action sửa liên hệ và khỏi phiếu khách, dùng được ở mọi trạng thái.
+- Hủy Mới: cần lý do, không hoàn kho vì chưa trừ. Hủy Đã xác nhận/Đang đóng gói: hoàn đúng lô đã trừ. Không hủy đơn đã gửi đi.
+- Hoàn Đang giao/Đã giao: phải xác nhận **đã nhận đủ toàn bộ hàng về shop**, có lý do. V1 chỉ hoàn toàn bộ đơn. Nhập số đã mở/hỏng theo từng lô để loại khỏi tồn bán lại; hàng hết hạn tự ghi return và damaged cùng transaction. Hàng chưa về chỉ ghi chú, không nhấn nhận hoàn.
+- Xác nhận/đóng gói hàng loạt có transaction riêng cho mỗi đơn, báo số thành công và lỗi từng mã đơn. Không bulk giao thành công hoặc nhận hoàn.
+- Không xóa đơn, sửa log, CRUD tổng tiền hay gõ return/sale tùy ý từ kho. Nhập/xuất/hỏng dùng action kho, adjust kho chỉ admin.
+- Lô đã phát sinh khóa SKU/mã lô/ngày sản xuất/hạn dùng/ngày nhận; admin vẫn bổ sung giá nhập. Chỉnh ngày của lô có lịch sử cần action đối soát riêng ở bước hoàn thiện kho, tránh gia hạn hàng hết hạn qua CRUD.
+
+## Cấu trúc và giới hạn
+
+Migration mới duy nhất: `2026_10_12_000000_add_inventory_operation_key.php` thêm `inventory_movements.operation_key VARCHAR(160) UNIQUE NOT NULL`, backfill cũ bằng `legacy:inventory:<id>`. Không thay đổi lượng tồn/delta cũ, không thêm bảng. DB vẫn **28 bảng, 1 view**, tổng **11 migration**. Bản sao lưu trước giai đoạn này nằm ở `.local-backups/pre-orders-20261012.dump`, không commit.
+
+OrderService tạo/sửa/điều chỉnh; OrderStatusService chuyển trạng thái; InventoryService ghi movement và tồn cùng transaction. Tạo có idempotency UUID, serialize cùng key trước insert; chuyển có expectedStatus và row lock. Các command trừ/hoàn kho dùng operation_key ổn định. Form kho giữ key cho retry; nhập lô mới từ UI yêu cầu số lượng tối thiểu 1.
+
+Khóa lô theo ID ổn định rồi mới chọn FEFO; không dùng float tính tiền. Snapshot ảnh dùng endpoint có quyền theo đơn/item, không phát credentials hay URL MinIO nội bộ. Phiếu và chi tiết escape nội dung. Audit ghi thay đổi tài chính before/after và field liên hệ, không log PII hoặc mật khẩu.
+
+`config/shop.php` giữ coupon/points=false. Giai đoạn này chưa có service khuyến mãi: UI ẩn và server từ chối coupon/điểm; đơn legacy đã có coupon/điểm sẽ chặn chuyển để đối soát, không tự bỏ khuyến mãi. Không bật hai cờ thủ công để coi tính năng đã sẵn sàng. Giai đoạn 4/5 mới triển khai tương ứng.
+
+Thông báo đơn mới hiện là badge/tab và toast khi danh sách đang mở; chưa phải push toàn panel hoặc thông báo ngoài ứng dụng. Số đếm tăng có thể không phát toast nếu đồng thời có đơn khác rời trạng thái Mới; tab Mới vẫn là nguồn kiểm tra. Hoàn từng phần, bảng returns, export hàng loạt và checkout Next.js làm sau theo plan.
+
+## Kiểm chứng
+
+```powershell
+docker compose exec php php tools/order-smoke.php
+docker compose exec php php tools/admin-smoke.php
+docker compose exec php php tools/foundation-smoke.php
+docker compose exec php php artisan migrate:status
+```
+
+Smoke dùng transaction/rollback, không để lại đơn mẫu. Đã kiểm tra form Livewire tạo/xác nhận/sửa liên hệ/preview/điều chỉnh/bulk; giá snapshot, FEFO nhiều lô, thiếu hàng rollback, chống retry, hủy/hoàn/hỏng/hết hạn, quyền và PII audit, phiếu qua HTTP có đăng nhập. Test dùng harness có sẵn, không cài package.
+
+`scripts/verify-database.ps1` tạo DB tạm tên ngẫu nhiên, migrate/rollback/reapply, kiểm constraints và hai process xác nhận tranh 5 hàng; hai command phải cùng bị chặn ở lock rồi mới được thả. Script từ chối DB thật và tự dọn DB tạm. Không chạy migrate:fresh/rollback trên DB ứng dụng.
+
+Nếu muốn một đơn mẫu **lưu lại** ở local, sau khi có SKU hoạt động:
+
+```powershell
+docker compose exec php php artisan db:seed --class=OrderDemoSeeder
+```
+
+Seeder gọi cùng OrderService, tạo một đơn new có ghi chú không giao hàng, không trừ kho; chạy lại trả đơn cũ. Seeder này không tự chạy khi install và chưa được chạy trên DB của bạn trong lần triển khai.

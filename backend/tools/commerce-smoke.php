@@ -71,7 +71,7 @@ try {
     $batch = DB::table('inventory_batches')->insertGetId(['variant_id'=>$variant->id,'batch_code'=>$suffix,'expiry_date'=>'2028-01-01']);
     $wrongBatch = DB::table('inventory_batches')->insertGetId(['variant_id'=>$otherVariant->id,'batch_code'=>$suffix,'expiry_date'=>'2028-01-01']);
     DB::table('order_items')->where('id',$line->id)->update(['batch_id'=>$batch]);
-    $saleData = ['batch_id'=>$batch,'change_qty'=>-1,'reason'=>'sale','order_id'=>$order->id];
+    $saleData = ['batch_id'=>$batch,'change_qty'=>-1,'reason'=>'sale','order_id'=>$order->id,'operation_key'=>'commerce-sale-test'];
 
     $guestData = $orderData;
     $guestData['order_code'] = "GUEST-$suffix"; $guestData['user_id'] = null;

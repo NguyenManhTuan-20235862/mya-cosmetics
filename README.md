@@ -1,6 +1,6 @@
 # Mya Cosmetics scaffold
 
-Laravel 13 / PHP 8.3, Filament 5 / Livewire 4, Sanctum, Horizon; Next.js App Router / TypeScript / Tailwind / ESLint. Có hạ tầng, auth, health check, database và models cho shop có giỏ hàng/đặt hàng nhưng không có phương thức thanh toán. Đã làm nền admin/staff, quản lý tài khoản và catalog/kho/tư vấn/nội dung; xử lý đơn và giao diện shop sẽ làm sau. Xem [tiến độ admin](docs/admin-progress.md).
+Laravel 13 / PHP 8.3, Filament 5 / Livewire 4, Sanctum, Horizon; Next.js App Router / TypeScript / Tailwind / ESLint. Có hạ tầng, auth, health check, database và models cho shop có giỏ hàng/đặt hàng nhưng không có phương thức thanh toán. Đã có nền admin/staff, catalog/kho/tư vấn/nội dung và [quản lý đơn nội bộ](docs/orders.md), FEFO, hủy/hoàn/in phiếu. Checkout và giao diện shop làm sau. Xem [tiến độ admin](docs/admin-progress.md).
 
 ## Lần đầu
 
@@ -48,7 +48,7 @@ curl -i http://localhost:8080/api/v1/health
 docker compose exec php php artisan horizon:status
 ```
 
-Health trả 200 với `status`, `database`, `redis` là `ok`; lỗi dependency trả 503 và không tiết lộ exception ra response. `/admin` cho admin/staff hoạt động, quyền qua Policy: staff chỉ đọc catalog/kho trong giai đoạn nền. Horizon chỉ admin; chưa đăng nhập/staff/customer nhận 403, kể cả local. Sanctum sẵn sàng cho API token và stateful SPA; chưa tạo endpoint đăng nhập khách.
+Health trả 200 với `status`, `database`, `redis` là `ok`; lỗi dependency trả 503 và không tiết lộ exception ra response. `/admin` cho admin/staff hoạt động, quyền qua Policy: staff đọc catalog, vận hành đơn và nhập/xuất/hỏng kho; giảm tay/adjust kho chỉ admin. Horizon chỉ admin; chưa đăng nhập/staff/customer nhận 403, kể cả local. Sanctum sẵn sàng cho API token và stateful SPA; chưa tạo endpoint đăng nhập khách.
 
 `make install` gọi `storage:initialize` để tạo bucket `mya` trên MinIO local, private mặc định. Nếu cần hiển thị ảnh công khai, mở console và đặt anonymous read chỉ cho bucket ảnh catalog. Không bật anonymous write. AWS_URL là URL công khai, AWS_ENDPOINT là URL nội bộ container. Chạy `docker compose exec php php tools/smoke.php` để kiểm tra DB/Redis, tài khoản seed, quyền admin và đọc/ghi S3 (object test được xóa).
 

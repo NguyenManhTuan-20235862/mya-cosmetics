@@ -38,6 +38,8 @@ class InventoryMovementResource extends AdminResource
             T\TextColumn::make('batch.batch_code')->label('Mã lô')->searchable(),
             T\TextColumn::make('reason')->label('Loại')->formatStateUsing(fn (string $state) => \App\Services\InventoryService::REASONS[$state] ?? $state),
             T\TextColumn::make('change_qty')->label('Thay đổi')->sortable(),
+            T\TextColumn::make('order.order_code')->label('Đơn hàng')
+                ->url(fn (InventoryMovement $record) => $record->order_id ? OrderResource::getUrl('view', ['record' => $record->order_id]) : null),
             T\TextColumn::make('creator.name')->label('Người thao tác'),
         ])->filters([\Filament\Tables\Filters\SelectFilter::make('reason')->label('Loại')->options(\App\Services\InventoryService::REASONS)])->recordActions([\Filament\Actions\ViewAction::make()->label('Xem')])->toolbarActions([])
             ->defaultSort('created_at', 'desc');

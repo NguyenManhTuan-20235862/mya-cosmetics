@@ -1,6 +1,6 @@
 # Tiến độ xây trang quản trị Mya Cosmetics
 
-Cập nhật 11/10/2026. Thực hiện theo [admin-plan.md](admin-plan.md), giữ 6 quyết định đã chốt. Dự án đang trên nhánh `upgrade/admin-foundation`; baseline trước nâng là `9bf6dfe`.
+Cập nhật 12/10/2026. Thực hiện theo [admin-plan.md](admin-plan.md), giữ 6 quyết định đã chốt. Dự án đang trên nhánh `upgrade/admin-foundation`; baseline trước nâng là `9bf6dfe`, nền giai đoạn 1 lưu ở `b30cb5f`.
 
 ## Giai đoạn 1 — nền tối thiểu
 
@@ -45,16 +45,27 @@ Không cần chạy migrate để nâng nền; cả 10 migration cũ đã Ran. K
 
 Mở [admin](http://localhost:8080/admin), đăng nhập admin hiện có; tạo staff ở **Tài khoản quản trị** bằng mật khẩu do bạn chọn. Không có mật khẩu staff mặc định. `ADMIN_PASSWORD` trong env chỉ dùng khởi tạo; đổi mật khẩu UI không tự ghi lại env và seeder không ghi đè.
 
-Staff hiện đọc catalog/kho; thao tác vận hành đơn/kho theo đơn thêm ở giai đoạn 2, tư vấn/review ở giai đoạn 4. Không hiểu quyền vào panel là toàn quyền, hoặc coi bảng orders đã có là chức năng xử lý đơn đã xong.
+Quyền chỉ đọc ở trên là kết quả giai đoạn 1. Giai đoạn 2 đã mở vận hành đơn và nhập/xuất/hỏng kho cho staff; không mở giảm tay, adjust kho, audit, Horizon hoặc quản lý tài khoản. Tư vấn/review đến giai đoạn 4.
+
+## Giai đoạn 2 — đơn hàng và kho theo đơn
+
+Đã hoàn thành tại http://localhost:8080/admin/orders; xem [hướng dẫn sử dụng và giới hạn](orders.md).
+
+- OrderService tạo nội bộ, giữ snapshot, chống retry, sửa liên hệ new, admin preview/điều chỉnh new; kiểm revision để không ghi đè đơn người khác vừa sửa.
+- OrderStatusService chuyển theo luồng, expectedStatus/row lock, FEFO confirmed, sale và hủy/hoàn cùng transaction; full return, hàng hỏng/hết hạn không bán lại.
+- OrderResource có tab/badge new, lọc mã/vận đơn/SKU/ngày/guest, polling/toast, bulk confirmed/packing từng transaction. Chi tiết tự audit liên hệ, ảnh snapshot có quyền; phiếu HTML gộp dòng và có audit.
+- M1 kho đã thêm operation_key unique/not-null và backfill legacy, không đổi tồn/delta cũ. DB vẫn 28 bảng/1 view, nay 11 migration. SQL schema và tài liệu DB đã cập nhật. Backup trước bước này ở `.local-backups/pre-orders-20261012.dump`.
+- Staff nhập/xuất/hỏng kho, không adjust hoặc return/sale tự do; lô phát sinh khóa ngày/mã lô để bảo vệ lịch sử, action đối soát metadata làm khi hoàn thiện kho. Coupon/points vẫn OFF, chưa có checkout công khai hoặc payment/Zalo.
+- Smoke đơn, resource cũ, nền quyền và audit DB thật đã PASS; build PHP production PASS. Migration up/down/reapply và constraints đã qua kiểm chứng DB tạm. Hai process xác nhận cùng tranh 5 hàng đã thực sự chờ lock đồng thời: một thành công, một bị từ chối, không oversell hoặc ghi dở dang; audit DB tạm 14 nhóm đều 0, DB tạm đã được xóa. Không để lại đơn mẫu trên DB thật.
 
 ## Phần tiếp theo
 
 | Giai đoạn | Trạng thái |
 |---|---|
-| 2. Đơn hàng + kho theo đơn | Chưa làm: M1 kho, tạo nội bộ, FEFO confirmed, luồng trạng thái/hủy/hoàn, điều chỉnh new, badge/tab/thông báo/in phiếu; coupon/điểm tắt |
+| 2. Đơn hàng + kho theo đơn | Đã hoàn thành và kiểm chứng; coupon/điểm tắt |
 | 3. Hoàn thiện catalog/kho | Quyền đọc đã làm sớm; CSV, cảnh báo và Cài đặt MS chưa làm |
 | 4. Coupon, review, tư vấn | Chưa làm phần bổ sung; tư vấn hiện có vẫn admin xử lý |
 | 5. Điểm, Dashboard, báo cáo | Chưa làm; M2/điểm/tỷ lệ chưa bật |
 | 6. Phụ trợ | Hoãn; M3/M4, OAuth, schema, retry UI theo nhu cầu |
 
-Nền đã sẵn để bắt đầu OrderService/OrderStatusService; không viết checkout Next.js, payment hoặc Zalo trong bước này.
+Tiếp theo là giai đoạn 3: cảnh báo tồn/hạn, Cài đặt và CSV. Checkout Next.js chưa được viết trong giai đoạn 2.

@@ -35,7 +35,7 @@ try {
     $variantData = ['product_id' => $product, 'sku' => "sku-{$suffix}", 'name' => 'Default', 'price' => 100000];
     $variant = DB::table('product_variants')->insertGetId($variantData);
     $batch = DB::table('inventory_batches')->insertGetId(['variant_id' => $variant, 'batch_code' => $suffix, 'quantity' => 10, 'mfg_date' => '2026-01-01', 'expiry_date' => '2028-01-01']);
-    DB::table('inventory_movements')->insert(['batch_id' => $batch, 'change_qty' => 10, 'reason' => 'import']);
+    DB::table('inventory_movements')->insert(['batch_id' => $batch, 'change_qty' => 10, 'reason' => 'import', 'operation_key' => 'schema:' . $suffix]);
     $image = DB::table('product_images')->insertGetId(['product_id' => $product, 'variant_id' => $variant, 'storage_path' => 'products/test.jpg']);
     DB::table('contact_messages')->insert(['product_id' => $product, 'variant_id' => $variant, 'name' => 'Test', 'phone' => '0900000000', 'message' => 'Consultation test']);
 
@@ -47,7 +47,7 @@ try {
     rejects('unreachable consultation', fn () => DB::table('contact_messages')->insert(['name' => 'Test', 'phone' => '   ', 'message' => 'Test']), '23514');
     rejects('consultation variant without product', fn () => DB::table('contact_messages')->insert(['variant_id' => $variant, 'name' => 'Test', 'phone' => '0900000000', 'message' => 'Test']), '23514');
     rejects('wrong consultation variant', fn () => DB::table('contact_messages')->insert(['product_id' => $other, 'variant_id' => $variant, 'name' => 'Test', 'email' => 'test@example.test', 'message' => 'Test']), '23503');
-    rejects('incorrect movement direction', fn () => DB::table('inventory_movements')->insert(['batch_id' => $batch, 'change_qty' => 1, 'reason' => 'damaged']), '23514');
+    rejects('incorrect movement direction', fn () => DB::table('inventory_movements')->insert(['batch_id' => $batch, 'change_qty' => 1, 'reason' => 'damaged', 'operation_key' => 'invalid:' . $suffix]), '23514');
     rejects('delete recorded batch', fn () => DB::table('inventory_batches')->where('id', $batch)->delete(), '23503');
     rejects('publish without date', fn () => DB::table('posts')->insert(['title' => 'Test', 'slug' => $suffix, 'content' => 'Test', 'is_published' => true]), '23514');
 

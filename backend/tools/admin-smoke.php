@@ -128,6 +128,7 @@ try {
     $batches = Livewire::test(\App\Filament\Resources\InventoryBatchResource\Pages\ManageInventoryBatch::class);
     $batches->call('mountAction', 'create')->set('mountedActions.0.data', [
         'variant_id' => $variant->id, 'batch_code' => $suffix, 'initial_quantity' => 10,
+        'operation_key' => 'smoke:' . \Illuminate\Support\Str::uuid(),
         'mfg_date' => '2026-01-01', 'expiry_date' => '2028-01-01', 'received_at' => '2026-10-11 10:00:00',
     ])->call('callMountedAction');
     valid($batches, 'batch create');
@@ -135,11 +136,21 @@ try {
     check($batch->quantity === 10 && $batch->movements()->sum('change_qty') === 10, 'Initial receipt ledger mismatch');
     $batches->call('mountAction', 'move', [], ['table' => true, 'recordKey' => $batch->id])->set('mountedActions.0.data', [
         'reason' => 'export', 'change_qty' => -3, 'note' => 'Smoke export',
+        'operation_key' => 'smoke:' . \Illuminate\Support\Str::uuid(),
     ])->call('callMountedAction');
     valid($batches, 'stock move');
     check($batch->refresh()->quantity === 7 && $batch->movements()->sum('change_qty') === 7, 'Stock ledger mismatch');
+    $batches->call('mountAction', 'edit', [], ['table' => true, 'recordKey' => $batch->id])
+        ->set('mountedActions.0.data.import_price', 30000)->call('callMountedAction');
+    valid($batches, 'recorded batch price edit');
+    check((int) $batch->refresh()->import_price === 30000 && $batch->quantity === 7, 'Metadata edit changed stock.');
+    try {
+        app(InventoryService::class)->updateMetadata($batch, ['expiry_date' => '2030-01-01'], $admin->id);
+        throw new RuntimeException('Recorded expiry altered without reconciliation.');
+    } catch (ValidationException) {}
     $batches->call('mountAction', 'move', [], ['table' => true, 'recordKey' => $batch->id])->set('mountedActions.0.data', [
         'reason' => 'export', 'change_qty' => -8, 'note' => 'Invalid export',
+        'operation_key' => 'smoke:' . \Illuminate\Support\Str::uuid(),
     ])->call('callMountedAction');
     check($batches->instance()->getErrorBag()->has('mountedActions.0.data.change_qty'), 'Stock error not visible on form');
     $count = $batch->movements()->count();
@@ -183,8 +194,10 @@ try {
                 \App\Filament\Resources\BrandResource::class, \App\Filament\Resources\CategoryResource::class,
                 \App\Filament\Resources\ProductResource::class, \App\Filament\Resources\InventoryBatchResource::class,
                 \App\Filament\Resources\InventoryMovementResource::class,
+                \App\Filament\Resources\OrderResource::class,
             ], true);
-            check($resource::canViewAny() === $readable && !$resource::canCreate(), "$role resource access");
+            $creatable = $role === 'staff' && in_array($resource, [\App\Filament\Resources\OrderResource::class, \App\Filament\Resources\InventoryBatchResource::class], true);
+            check($resource::canViewAny() === $readable && $resource::canCreate() === $creatable, "$role resource access");
         }
     }
     $inactive = clone $admin; $inactive->is_active = false;

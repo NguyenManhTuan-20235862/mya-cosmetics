@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict QgQ6TE1xznaZzaQgBlUDiMrccCbKlWEMXP6QrXpkaS08tzWUWcOLb5yag9Or6Zy
+\restrict xQeVTyvruaXGNTHMWBKp9fZKaGSXS9PgZP8Q1jguBX75h2pob3MpAXcJVL9RPcP
 
 -- Dumped from database version 16.10
 -- Dumped by pg_dump version 16.10
@@ -457,6 +457,7 @@ CREATE TABLE public.inventory_movements (
     created_by bigint,
     created_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     order_id uuid,
+    operation_key character varying(160) NOT NULL,
     CONSTRAINT movements_qty_check CHECK (((change_qty <> 0) AND (((reason)::text <> ALL ((ARRAY['import'::character varying, 'return'::character varying])::text[])) OR (change_qty > 0)) AND (((reason)::text <> ALL ((ARRAY['export'::character varying, 'sale'::character varying, 'damaged'::character varying])::text[])) OR (change_qty < 0)))),
     CONSTRAINT movements_reason_check CHECK (((reason)::text = ANY ((ARRAY['import'::character varying, 'export'::character varying, 'sale'::character varying, 'return'::character varying, 'damaged'::character varying, 'adjust'::character varying])::text[]))),
     CONSTRAINT movements_sale_order_check CHECK ((((reason)::text <> 'sale'::text) OR (order_id IS NOT NULL)))
@@ -1156,6 +1157,14 @@ ALTER TABLE ONLY public.inventory_batches
 
 ALTER TABLE ONLY public.inventory_movements
     ADD CONSTRAINT inventory_movements_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: inventory_movements inventory_operation_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inventory_movements
+    ADD CONSTRAINT inventory_operation_unique UNIQUE (operation_key);
 
 
 --
@@ -2138,5 +2147,5 @@ ALTER TABLE ONLY public.wishlists
 -- PostgreSQL database dump complete
 --
 
-\unrestrict QgQ6TE1xznaZzaQgBlUDiMrccCbKlWEMXP6QrXpkaS08tzWUWcOLb5yag9Or6Zy
+\unrestrict xQeVTyvruaXGNTHMWBKp9fZKaGSXS9PgZP8Q1jguBX75h2pob3MpAXcJVL9RPcP
 

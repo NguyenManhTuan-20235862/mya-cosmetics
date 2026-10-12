@@ -529,4 +529,4 @@ Những mặc định triển khai chưa phải một yêu cầu đã được b
 | Review chỉ tài khoản mua đúng product, delivered; không reward review | Khớp DB/trigger. Guest review cần xác minh thiết kế riêng, reward cần M4; hoãn đến nhu cầu thực tế |
 | CSV tạo mới, phiếu HTML, polling đơn mới | Không thêm package, dùng được sớm. XLSX/PDF/notification ngoài chỉ đề xuất khi có nhu cầu và tương thích stack mới |
 
-Nền framework, policy staff/admin và tài khoản đã hoàn thành, kết quả kiểm chứng ở [tiến độ](<D:/Web Mya Cosmetics/docs/admin-progress.md>). **Chưa tạo MS/M1–M4 hoặc chức năng xử lý đơn.** Các giai đoạn sau vẫn theo thứ tự ở mục 5; phần giao diện bán hàng Next.js làm sau trang quản trị.
+Giai đoạn 1 đã hoàn thành; giai đoạn 2 đã triển khai đơn nội bộ/FEFO/hủy/hoàn/in phiếu và M1 kho, kết quả ở [tiến độ](<D:/Web Mya Cosmetics/docs/admin-progress.md>). **Chưa tạo MS, M1 điểm hoặc M2–M4; coupon/điểm vẫn tắt.** Giai đoạn tiếp theo là mục 5/giai đoạn 3; giao diện bán hàng Next.js làm sau trang quản trị.

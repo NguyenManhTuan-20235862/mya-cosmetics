@@ -1,8 +1,8 @@
 # Toàn bộ database Mya Cosmetics
 
-Ngày rà soát: **11/10/2026**. Tài liệu mô tả cấu trúc đã tạo trong dự án, gồm **28 bảng trong schema public và 1 view**, không chứa dữ liệu khách hàng hoặc mật khẩu.
+Ngày rà soát cấu trúc ban đầu: **11/10/2026**; cập nhật M1 kho **12/10/2026**. Tài liệu mô tả cấu trúc đã tạo trong dự án, gồm **28 bảng trong schema public và 1 view**, không chứa dữ liệu khách hàng hoặc mật khẩu. Hiện có 11 migration; giai đoạn 2 chỉ thêm operation_key vào inventory_movements, giữ dữ liệu cũ.
 
-Nguồn đối chiếu: toàn bộ 10 migration trong [backend/database/migrations](<D:/Web Mya Cosmetics/backend/database/migrations>), [bản schema đã xuất](<D:/Web Mya Cosmetics/backend/database/schema/schema_catalog.sql>), các Eloquent model và [InventoryService](<D:/Web Mya Cosmetics/backend/app/Services/InventoryService.php>). Lần này chỉ đọc để rà soát logic và viết tài liệu; không chạy test, không tạo dữ liệu thử, không chạy migration và không thay đổi database. Đây là nhận xét về thiết kế hiện tại, không phải kết quả kiểm tra dữ liệu đang lưu ở thời điểm đọc tài liệu.
+Nguồn đối chiếu: 10 migration ban đầu và M1 kho mới trong [backend/database/migrations](<D:/Web Mya Cosmetics/backend/database/migrations>), [bản schema đã xuất](<D:/Web Mya Cosmetics/backend/database/schema/schema_catalog.sql>), các Eloquent model và [InventoryService](<D:/Web Mya Cosmetics/backend/app/Services/InventoryService.php>). Bản rà soát 11/10 chỉ đọc thiết kế. Ngày 12/10 triển khai giai đoạn 2 đã áp migration M1, xuất lại schema, kiểm chứng service và audit chỉ đọc; xem [tiến độ](admin-progress.md). Các nhận xét về SQL trực tiếp dưới đây vẫn giữ giá trị.
 
 ## 1. Phạm vi và kết luận rà soát
 
@@ -10,7 +10,7 @@ Luồng được thiết kế: **xem sản phẩm → thêm giỏ → nhập ng�
 
 Cấu trúc có đủ các nhóm dữ liệu nền tảng cho luồng này: tài khoản, địa chỉ, catalog, SKU, kho theo lô, giỏ, yêu thích, coupon, đơn hàng, lịch sử trạng thái, điểm thưởng, đánh giá, nội dung và nhật ký quản trị. Qua đọc schema/migration, chưa thấy mâu thuẫn lớn giữa các nhóm bảng hoặc khóa ngoại khiến luồng trên không thể triển khai.
 
-**Có cấu trúc DB không đồng nghĩa đã có chức năng đặt hàng chạy hoàn chỉnh.** API checkout, xử lý đơn, áp coupon/tích điểm và giao diện cho các chức năng mới chưa được triển khai. Các điểm dưới đây cần được xử lý khi viết backend.
+**Có cấu trúc DB không đồng nghĩa đã có checkout cho khách.** Giai đoạn 2 đã triển khai tạo/xử lý đơn nội bộ, FEFO, hủy/hoàn/in phiếu qua service và transaction; xem [quản lý đơn](orders.md). API checkout, coupon/điểm và giao diện bán hàng chưa triển khai. Những giới hạn DB bên dưới vẫn là giới hạn của SQL trực tiếp; service đã chặn phần đơn/kho ở đường ghi ứng dụng.
 
 ### Những điểm cần lưu ý, chưa tự được DB bảo đảm
 
@@ -463,6 +463,7 @@ Nhật ký biến động số lượng theo lô, có thể liên kết đơn.
 | `created_by` | `bigint` | User thực hiện biến động kho, có thể NULL. |
 | `created_at` | `timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL` | Thời điểm tạo. |
 | `order_id` | `uuid` | Đơn hàng liên quan. |
+| `operation_key` | `character varying(160) NOT NULL` | Khóa chống ghi movement lặp; UNIQUE inventory_operation_unique. Log cũ backfill legacy:inventory:&lt;id&gt;. |
 
 **Quan hệ và quy tắc:** Change_qty khác 0; import/return dương, export/sale/damaged âm, adjust hai chiều. Sale bắt buộc order_id. Batch/order RESTRICT, actor SET NULL khi xóa user. Không có order_item_id: không tự xác minh SKU/lô thuộc dòng đơn và không tự cập nhật quantity. Model hạn chế sửa/xóa nhưng raw SQL vẫn sửa được.
 
@@ -474,6 +475,7 @@ CONSTRAINT movements_qty_check CHECK (((change_qty <> 0) AND (((reason)::text <>
 CONSTRAINT movements_reason_check CHECK (((reason)::text = ANY ((ARRAY['import'::character varying, 'export'::character varying, 'sale'::character varying, 'return'::character varying, 'damaged'::character varying, 'adjust'::character varying])::text[])));
 CONSTRAINT movements_sale_order_check CHECK ((((reason)::text <> 'sale'::text) OR (order_id IS NOT NULL)));
 ADD CONSTRAINT inventory_movements_pkey PRIMARY KEY (id);
+ADD CONSTRAINT inventory_operation_unique UNIQUE (operation_key);
 ADD CONSTRAINT inventory_movements_batch_id_foreign FOREIGN KEY (batch_id) REFERENCES public.inventory_batches(id) ON DELETE RESTRICT;
 ADD CONSTRAINT inventory_movements_created_by_foreign FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
 ADD CONSTRAINT inventory_movements_order_id_foreign FOREIGN KEY (order_id) REFERENCES public.orders(id) ON DELETE RESTRICT;

@@ -54,7 +54,7 @@ try {
     Livewire::actingAs($staff);
     foreach ([R\BrandResource::class, R\CategoryResource::class, R\ProductResource::class,
         R\InventoryBatchResource::class, R\InventoryMovementResource::class] as $resource) {
-        verifyFoundation($resource::canViewAny() && !$resource::canCreate(), 'Staff catalog write permission.');
+        verifyFoundation($resource::canViewAny() && $resource::canCreate() === ($resource === R\InventoryBatchResource::class), 'Staff catalog write permission.');
         Livewire::test($resource::getPages()['index']->getPage());
     }
     foreach ([R\EmployeeResource::class, R\AuditLogResource::class, R\ContactMessageResource::class,
@@ -67,12 +67,12 @@ try {
     verifyFoundation(!array_key_exists('import_price', R\InventoryBatchResource::getEloquentQuery()->findOrFail($batch->id)->getAttributes()), 'Staff batch query fetches import price.');
     $stock = Livewire::test(R\InventoryBatchResource\Pages\ManageInventoryBatch::class);
     $stock->call('mountAction', 'move', [], ['table' => true, 'recordKey' => $batch->id]);
-    verifyFoundation(empty($stock->instance()->mountedActions), 'Staff mounted inventory mutation.');
+    verifyFoundation(!empty($stock->instance()->mountedActions), 'Staff cannot receive/export stock in phase 2.');
     $kernel = app(\Illuminate\Contracts\Http\Kernel::class);
     $response = $kernel->handle(\Illuminate\Http\Request::create("/admin/products/{$product->id}/edit"));
     verifyFoundation($response->getStatusCode() === 403, 'Staff direct product edit URL accepted.');
     $kernel->terminate(request(), $response);
-    echo "PASS: staff reads selected lists, cannot mount writes/open edit URL, costs excluded from query/serialization\n";
+    echo "PASS: staff catalog reads, stock operation mounts, no catalog edit URL, costs excluded from query/serialization\n";
 
     Auth::setUser($staff);
     $message = M\ContactMessage::create(['name' => 'Khách thử', 'phone' => '0901234567',

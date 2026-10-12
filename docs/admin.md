@@ -1,11 +1,12 @@
 # Quản trị catalog
 
-Mở http://localhost:8080/admin. Tài khoản dev ban đầu là ADMIN_EMAIL/ADMIN_PASSWORD trong backend/.env; nếu đã đổi mật khẩu ở giao diện thì dùng mật khẩu mới. Admin/staff hoạt động được vào panel. Giai đoạn 1: staff chỉ đọc danh sách thương hiệu/danh mục/sản phẩm/lô/lịch sử kho; các thao tác ghi kho/tư vấn của staff bổ sung ở giai đoạn sau. Horizon và audit vẫn chỉ admin. Xem [tiến độ](admin-progress.md).
+Mở http://localhost:8080/admin. Tài khoản dev ban đầu là ADMIN_EMAIL/ADMIN_PASSWORD trong backend/.env; nếu đã đổi mật khẩu ở giao diện thì dùng mật khẩu mới. Admin/staff hoạt động được vào panel. Giai đoạn 2: staff đọc catalog, vận hành đơn và nhập/xuất/hỏng kho; giảm tay/adjust kho chỉ admin. Tư vấn hiện vẫn admin xử lý. Horizon và audit vẫn chỉ admin. Xem [tiến độ](admin-progress.md) và [hướng dẫn đơn hàng](orders.md).
 
 ## Các màn hình
 
 | Menu | Chức năng |
 |---|---|
+| Đơn hàng | Tạo nội bộ, xem liên hệ/lịch sử, xác nhận FEFO, đóng/giao/hủy/nhận hoàn, in phiếu; admin điều chỉnh new |
 | Thương hiệu | Thêm/sửa tên, slug, logo, quốc gia, trạng thái |
 | Danh mục sản phẩm | Thêm/sửa danh mục cha, thứ tự; chặn cây danh mục tạo vòng lặp |
 | Sản phẩm | Thêm/sửa nội dung, thương hiệu, danh mục, loại da, thuộc tính |
