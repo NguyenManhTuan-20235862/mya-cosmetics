@@ -1,31 +1,87 @@
 <x-filament-panels::page>
-    <p>CSV được xử lý bởi Horizon, tối đa 50.000 dòng và khoảng lọc 366 ngày. File riêng tư chỉ chủ yêu cầu tải được, trong 30 phút kể từ lúc hoàn tất.</p>
-    <p>Ngày lọc: báo cáo đã giao theo ngày giao; đơn thường theo ngày tạo; coupon theo ngày tiêu thụ; các loại còn lại theo ngày ghi nhận. Không xuất giá vốn, giá nhập, điểm thưởng hay ghi chú nội bộ đơn.</p>
-    <form wire:submit="createExport" class="space-y-4">
-        <label class="block">Loại xuất <select class="rounded border" wire:model.live="data.type">@foreach($this->types() as $type=>$label)<option value="{{ $type }}">{{ $label }}</option>@endforeach</select></label>
-        <div class="flex flex-wrap gap-4"><label>Từ ngày <input class="rounded border" type="date" wire:model="data.from" required></label><label>Đến ngày <input class="rounded border" type="date" wire:model="data.to" required></label></div>
-        @if(in_array($data['type'],['orders','contacts']))
-            <label class="block">Trạng thái đơn <select class="rounded border" wire:model="data.status"><option value="">Tất cả</option>@foreach(\App\Services\ReportService::STATUSES as $status=>$label)<option value="{{ $status }}">{{ $label }}</option>@endforeach</select></label>
-        @endif
-        @if(in_array($data['type'],['orders','contacts','delivered','inventory']))<label class="block">SKU chính xác (bỏ trống để lấy tất cả) <input class="rounded border" wire:model="data.sku" maxlength="80"></label>@endif
-        @if($data['type']==='contacts')
-            <label class="block">Mục đích xuất thông tin liên hệ <textarea class="rounded border" wire:model="data.reason" minlength="10" maxlength="500" required></textarea></label>
-            <label class="block">Mật khẩu hiện tại <input class="rounded border" type="password" wire:model="data.password" autocomplete="current-password" required></label>
-        @endif
-        @foreach($errors->all() as $message)<p role="alert" class="text-danger-600">{{ $message }}</p>@endforeach
-        <x-filament::button type="submit" wire:loading.attr="disabled" wire:target="createExport">Tạo file CSV</x-filament::button>
-    </form>
-    <section wire:poll.5s class="space-y-3">
-        <h2 class="font-semibold">Yêu cầu của bạn trong phiên đăng nhập</h2>
-        @forelse($this->files() as $id=>$file)
-            <div class="rounded border p-3">
-                <span>{{ \App\Services\ReportExportService::TYPES[$file['type']] }} — {{ $file['filters']['from'] }} → {{ $file['filters']['to'] }}</span>
-                @if($file['state']==='ready')
-                    <a class="underline" href="{{ route('admin.reports.download',['export'=>$id]) }}">Tải {{ $file['rows'] }} dòng CSV</a>
-                    <span>Hết hạn {{ \Carbon\Carbon::createFromTimestamp($file['expires'])->timezone('Asia/Ho_Chi_Minh')->format('H:i d/m/Y') }}</span>
-                @elseif($file['state']==='failed')<span role="alert">Xuất thất bại. Chọn khoảng ngày nhỏ hơn; admin có thể xem lỗi tại Horizon.</span>
-                @else<span>Đang chờ xử lý…</span>@endif
+    @include('filament.reports.styles')
+    <div class="mya-reports">
+        <header class="mya-reports__hero">
+            <div class="mya-reports__hero-inner">
+                <div>
+                    <span class="mya-reports__eyebrow">Mya Cosmetics / Dữ liệu</span>
+                    <h1>Báo cáo &amp; xuất CSV</h1>
+                    <p>Chọn dữ liệu cần xem, giới hạn khoảng ngày rồi tải file riêng tư khi hệ thống xử lý xong.</p>
+                </div>
+                <a class="mya-reports__hero-link" href="{{ \App\Filament\Pages\Dashboard::getUrl() }}">← Về Dashboard</a>
             </div>
-        @empty<p>Chưa có file, file đã hết hạn hoặc bạn không còn quyền tải.</p>@endforelse
-    </section>
+        </header>
+
+        <div class="mya-reports__form-grid">
+            <form wire:submit="createExport" class="mya-reports__panel mya-reports__form">
+                <div class="mya-reports__form-step">
+                    <div class="mya-reports__step-head"><span class="mya-reports__step-number">01</span> Chọn loại báo cáo</div>
+                    <label class="mya-reports__field mya-reports__field--wide">Dữ liệu xuất
+                        <select wire:model.live="data.type">@foreach($this->types() as $type=>$label)<option value="{{ $type }}">{{ $label }}</option>@endforeach</select>
+                    </label>
+                </div>
+                <div class="mya-reports__divider"></div>
+                <div class="mya-reports__form-step">
+                    <div class="mya-reports__step-head"><span class="mya-reports__step-number">02</span> Giới hạn dữ liệu</div>
+                    <div class="mya-reports__form-row">
+                        <label class="mya-reports__field">Từ ngày<input type="date" wire:model="data.from" required></label>
+                        <label class="mya-reports__field">Đến ngày<input type="date" wire:model="data.to" required></label>
+                    </div>
+                    @if(in_array($data['type'],['orders','contacts']))
+                        <label class="mya-reports__field">Trạng thái đơn
+                            <select wire:model="data.status"><option value="">Tất cả trạng thái</option>@foreach(\App\Services\ReportService::STATUSES as $status=>$label)<option value="{{ $status }}">{{ $label }}</option>@endforeach</select>
+                        </label>
+                    @endif
+                    @if(in_array($data['type'],['orders','contacts','delivered','inventory']))
+                        <label class="mya-reports__field">SKU chính xác <span class="mya-reports__hint">Để trống nếu cần tất cả SKU</span><input wire:model="data.sku" maxlength="80" placeholder="Ví dụ: SERUM-30ML"></label>
+                    @endif
+                </div>
+                @if($data['type']==='contacts')
+                    <div class="mya-reports__divider"></div>
+                    <div class="mya-reports__form-step">
+                        <div class="mya-reports__step-head"><span class="mya-reports__step-number">03</span> Xác nhận xuất thông tin liên hệ</div>
+                        <p class="mya-reports__hint">File này có tên, số điện thoại và địa chỉ khách. Chỉ admin được tạo; mục đích và lượt tải sẽ lưu vào nhật ký.</p>
+                        <label class="mya-reports__field">Mục đích xuất<textarea wire:model="data.reason" minlength="10" maxlength="500" required placeholder="Ví dụ: đối soát các đơn cần giao trong tuần"></textarea></label>
+                        <label class="mya-reports__field">Mật khẩu hiện tại<input type="password" wire:model="data.password" autocomplete="current-password" required></label>
+                    </div>
+                @endif
+                @if($errors->any())<div class="mya-reports__error" role="alert">@foreach($errors->all() as $message)<p>{{ $message }}</p>@endforeach</div>@endif
+                <div><x-filament::button type="submit" wire:loading.attr="disabled" wire:target="createExport">Tạo file CSV</x-filament::button></div>
+            </form>
+
+            <aside class="mya-reports__panel mya-reports__aside" aria-label="Lưu ý khi xuất dữ liệu">
+                <span class="mya-reports__eyebrow" style="color:var(--mya-rose)">File của bạn</span>
+                <h2 class="mya-reports__card-title" style="margin-top:.55rem">Riêng tư &amp; có thời hạn</h2>
+                <ul>
+                    <li>Horizon xử lý file và danh sách bên dưới tự cập nhật.</li>
+                    <li>Chỉ tài khoản yêu cầu còn quyền mới tải được.</li>
+                    <li>File hết hạn sau 30 phút kể từ khi tạo xong.</li>
+                    <li>Tối đa 50.000 dòng hoặc 50 MiB trong 366 ngày.</li>
+                </ul>
+                <div class="mya-reports__divider" style="margin:1rem 0"></div>
+                <p class="mya-reports__hint">“Đơn đã giao” lọc theo ngày giao. Đơn thường lọc theo ngày tạo; coupon theo ngày dùng. Các loại khác theo ngày ghi nhận. File không có giá vốn, giá nhập, điểm thưởng hay ghi chú nội bộ.</p>
+            </aside>
+        </div>
+
+        <section class="mya-reports__section" wire:poll.5s aria-labelledby="mya-files-heading">
+            <div class="mya-reports__section-heading"><h2 id="mya-files-heading">File xuất gần đây</h2><p>Danh sách trong phiên đăng nhập của bạn</p></div>
+            <div class="mya-reports__file-list">
+                @forelse($this->files() as $id=>$file)
+                    <div class="mya-reports__file">
+                        <div class="mya-reports__file-info">
+                            <strong>{{ \App\Services\ReportExportService::TYPES[$file['type']] }}</strong>
+                            <small>{{ \Carbon\Carbon::parse($file['filters']['from'])->format('d/m/Y') }} → {{ \Carbon\Carbon::parse($file['filters']['to'])->format('d/m/Y') }}</small>
+                            @if($file['state']==='ready')<small>Hết hạn {{ \Carbon\Carbon::createFromTimestamp($file['expires'])->timezone('Asia/Ho_Chi_Minh')->format('H:i d/m/Y') }}</small>@endif
+                        </div>
+                        @if($file['state']==='ready')
+                            <a class="mya-reports__download" href="{{ route('admin.reports.download',['export'=>$id]) }}">Tải {{ number_format((int) $file['rows'],0,',','.') }} dòng CSV <span aria-hidden="true">↓</span></a>
+                        @elseif($file['state']==='failed')<span class="mya-reports__pill mya-reports__pill--error" role="alert">Xuất thất bại · thử khoảng ngày ngắn hơn</span>
+                        @else<span class="mya-reports__pill">Đang xử lý…</span>@endif
+                    </div>
+                @empty
+                    <div class="mya-reports__empty">Chưa có file nào trong phiên này. Chọn loại dữ liệu và bấm “Tạo file CSV” để bắt đầu.</div>
+                @endforelse
+            </div>
+        </section>
+    </div>
 </x-filament-panels::page>
