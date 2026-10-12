@@ -1,0 +1,1 @@
+<div>@foreach ($review->image_paths as $index => $path)<img src="{{ route('admin.reviews.image', ['review' => $review->id, 'index' => $index]) }}" alt="Ảnh đánh giá {{ $index + 1 }}" width="160" loading="lazy">@endforeach</div>

@@ -1,5 +1,7 @@
 # Catalog, cảnh báo kho và CSV — giai đoạn 3
 
+**Cập nhật giai đoạn 4:** coupon đã bật trong đơn customer; điểm/thưởng review vẫn tắt. Các ghi chú coupon OFF bên dưới là mốc bàn giao giai đoạn 3; xem [promotions.md](promotions.md) cho trạng thái hiện tại.
+
 Triển khai 12/10/2026. Không thêm package; dùng PHP fgetcsv, Laravel/Livewire/Filament đang có. Coupon/điểm vẫn tắt; checkout Next.js chưa làm.
 
 ## Các trang dùng ngay

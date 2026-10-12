@@ -10,7 +10,7 @@ Luồng được thiết kế: **xem sản phẩm → thêm giỏ → nhập ng�
 
 Cấu trúc có đủ các nhóm dữ liệu nền tảng cho luồng này: tài khoản, địa chỉ, catalog, SKU, kho theo lô, giỏ, yêu thích, coupon, đơn hàng, lịch sử trạng thái, điểm thưởng, đánh giá, nội dung và nhật ký quản trị. Qua đọc schema/migration, chưa thấy mâu thuẫn lớn giữa các nhóm bảng hoặc khóa ngoại khiến luồng trên không thể triển khai.
 
-**Có cấu trúc DB không đồng nghĩa đã có checkout cho khách.** Giai đoạn 2 đã triển khai tạo/xử lý đơn nội bộ, FEFO, hủy/hoàn/in phiếu qua service và transaction; xem [quản lý đơn](orders.md). API checkout, coupon/điểm và giao diện bán hàng chưa triển khai. Những giới hạn DB bên dưới vẫn là giới hạn của SQL trực tiếp; service đã chặn phần đơn/kho ở đường ghi ứng dụng.
+**Có cấu trúc DB không đồng nghĩa đã có checkout cho khách.** Đã có đơn nội bộ/FEFO/hủy/hoàn/in phiếu và coupon quote/consume, duyệt review, tư vấn có scope/phân công qua service; xem [đơn hàng](orders.md) và [giai đoạn 4](promotions.md). API checkout, điểm và giao diện bán hàng chưa triển khai. Giới hạn SQL trực tiếp bên dưới vẫn tồn tại; đường ghi ứng dụng đã có các lớp chặn tương ứng. Giai đoạn 4 không đổi schema.
 
 ### Những điểm cần lưu ý, chưa tự được DB bảo đảm
 

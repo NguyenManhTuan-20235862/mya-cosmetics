@@ -133,7 +133,7 @@ try {
     $bulk->set('selectedTableRecords', [$good->id, $bad->id])->call('mountAction', 'bulk_confirmed', [], ['table' => true, 'bulk' => true])->call('callMountedAction');
     orderCheck($good->refresh()->status === 'confirmed' && $bad->refresh()->status === 'new' && $bad->inventoryMovements()->count() === 0, 'Bulk action lacks independent order transactions.');
     echo "PASS: contact form, bulk confirmation per-order rollback and staff operations\n";
-    echo "PASS: snapshot adjustment, confirmed cancellation, promotions OFF, authenticated print\n";
+    echo "PASS: snapshot adjustment, confirmed cancellation, no unsolicited promotion ledgers, authenticated print\n";
 } catch (Throwable $e) {
     $failure = $e; fwrite(STDERR, get_class($e) . ': ' . $e->getMessage() . "\n" . $e->getTraceAsString() . "\n");
 } finally { DB::rollBack(); Auth::forgetGuards(); }

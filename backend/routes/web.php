@@ -1,5 +1,7 @@
 <?php
 use Illuminate\Support\Facades\Route;
+Route::get('/admin/reviews/{review}/image/{index}', \App\Http\Controllers\ReviewImageController::class)
+    ->whereNumber('index')->middleware(['auth', \App\Http\Middleware\EnsureBackofficeUser::class])->name('admin.reviews.image');
 Route::get('/', fn () => response()->json(['service' => 'Mya API']));
 Route::get('/admin/media', \App\Http\Controllers\AdminMediaController::class)->name('admin.media');
 Route::get('/admin/orders/{order}/print', \App\Http\Controllers\OrderPrintController::class)

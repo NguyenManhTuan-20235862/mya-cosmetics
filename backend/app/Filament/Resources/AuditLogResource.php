@@ -47,6 +47,8 @@ class AuditLogResource extends AdminResource
                 'order.printed' => 'In phiếu giao',
                 'settings.updated' => 'Đổi ngưỡng cảnh báo', 'catalog.csv_imported' => 'Nhập nhóm sản phẩm CSV',
                 'catalog.csv_completed' => 'Kết quả phiên nhập CSV',
+                'coupon.saved' => 'Lưu coupon', 'review.moderated' => 'Duyệt / phản hồi đánh giá',
+                'contact.claimed' => 'Nhận tư vấn', 'contact.processed' => 'Xử lý / phân công tư vấn',
             ][$state] ?? $state),
             T\TextColumn::make('entity')->label('Bảng')->searchable(),
             T\TextColumn::make('entity_id')->label('ID bản ghi')->searchable(),

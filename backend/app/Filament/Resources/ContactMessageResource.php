@@ -20,9 +20,21 @@ class ContactMessageResource extends AdminResource
     protected static ?string $pluralModelLabel = 'Yêu cầu tư vấn';
     protected static ?int $navigationSort = 1;
 
+    public static function getEloquentQuery(): Builder {
+        $query = parent::getEloquentQuery();
+        if (!auth()->user()?->isAdmin()) {
+            $query->where(fn ($q) => $q->where('assigned_to', auth()->id())->orWhere(fn ($q) => $q->whereNull('assigned_to')->where('status', 'new')))
+                ->select(['contact_messages.id','name','product_id','variant_id','source','status','assigned_to','created_at','updated_at'])
+                ->selectRaw("CASE WHEN phone IS NULL THEN NULL ELSE repeat('•', GREATEST(4, char_length(phone)-3)) || right(phone,3) END AS phone")
+                ->selectRaw("CASE WHEN email IS NULL THEN NULL ELSE left(email,1) || '•••@•••' END AS email");
+        }
+        return $query;
+    }
+
     public static function form(Schema $form): Schema
     {
         return $form->components([
+            F\Hidden::make('expected_status'), F\Hidden::make('expected_assignee'),
             F\TextInput::make('name')->label('Khách hàng')->disabled()->dehydrated(false),
             F\TextInput::make('phone')->label('Điện thoại')->disabled()->dehydrated(false),
             F\TextInput::make('email')->label('Email')->disabled()->dehydrated(false),
@@ -34,6 +46,7 @@ class ContactMessageResource extends AdminResource
             F\Select::make('assigned_to')->label('Người phụ trách')->relationship('assignee', 'name',
                 modifyQueryUsing: fn (Builder $query) => $query->where('is_active', true)->whereIn('role', ['admin', 'staff']))
                 ->searchable()->preload()
+                ->visible(fn () => auth()->user()?->isAdmin())->dehydrated(fn () => auth()->user()?->isAdmin())
                 ->exists('users', 'id', modifyRuleUsing: fn ($rule) => $rule->where('is_active', true)->whereIn('role', ['admin', 'staff'])),
             F\Textarea::make('internal_note')->label('Ghi chú nội bộ')->maxLength(10000)->columnSpanFull(),
         ])->columns(2);
@@ -52,9 +65,14 @@ class ContactMessageResource extends AdminResource
             T\TextColumn::make('status')->label('Trạng thái')->badge()->formatStateUsing(fn (string $state) => self::STATUSES[$state] ?? $state),
             T\TextColumn::make('assignee.name')->label('Phụ trách'),
         ])->filters([\Filament\Tables\Filters\SelectFilter::make('status')->label('Trạng thái')->options(self::STATUSES)])->recordActions([
+            \Filament\Actions\Action::make('claim')->label('Nhận tư vấn')->requiresConfirmation()
+                ->authorize(fn (ContactMessage $record) => auth()->user()?->isBackoffice() && $record->assigned_to === null && $record->status === 'new')
+                ->action(fn (ContactMessage $record, $livewire) => \App\Filament\Support\ActionValidation::run($livewire,
+                    fn () => app(\App\Services\ConsultationService::class)->claim(auth()->user(), $record->id))),
             \Filament\Actions\EditAction::make()->label('Sửa')->databaseTransaction()
-                ->afterFormFilled(fn (ContactMessage $record) => app(\App\Services\AuditService::class)
-                    ->record(auth()->user(), 'contact.contact_viewed', $record, ['scope' => 'contact'])),
+                ->fillForm(fn (ContactMessage $record) => app(\App\Services\ConsultationService::class)->details(auth()->user(), $record->id))
+                ->using(fn (ContactMessage $record, array $data, $livewire) => \App\Filament\Support\ActionValidation::run($livewire,
+                    fn () => app(\App\Services\ConsultationService::class)->update(auth()->user(), $record->id, $data))),
         ])->toolbarActions([])
             ->defaultSort('created_at', 'desc');
     }

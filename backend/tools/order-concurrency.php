@@ -14,6 +14,7 @@ if (!preg_match('/^mya_schema_check_[a-f0-9]{32}$/D', DB::connection()->getDatab
     throw new RuntimeException('Use the temporary DB verification script.');
 }
 DB::statement("SET lock_timeout = '180s'");
+config(['shop.coupons_enabled' => true]);
 if (($argv[1] ?? '') === 'worker') {
     DB::select("SELECT set_config('application_name', ?, false)", [$argv[4]]);
     $actor = User::findOrFail($argv[2]); Auth::setUser($actor);
@@ -27,10 +28,21 @@ $product = Product::create(['name' => 'Concurrent orders', 'slug' => 'concurrent
 $variant = $product->variants()->create(['sku' => 'CONCURRENT-ORDERS', 'name' => 'Default', 'price' => 100000, 'is_active' => true]);
 $batch = app(InventoryService::class)->receive(['variant_id' => $variant->id, 'batch_code' => 'RACE', 'expiry_date' => now()->addYear()->toDateString()], 5, $actor->id);
 $orders = [];
+$couponRace = ($argv[1] ?? '') === 'coupon-race';
+$orderQty = $couponRace ? 1 : 5;
+if ($couponRace) {
+    $coupon = app(\App\Services\CouponService::class)->save($actor, ['code' => 'RACE-LAST-COUPON', 'type' => 'fixed', 'value' => 10000,
+        'min_order' => 0, 'usage_limit' => 1, 'per_user_limit' => 1, 'is_active' => true]);
+}
 foreach ([1, 2] as $n) {
+    $promotion = [];
+    if ($couponRace) {
+        $buyer = (new User())->forceFill(['name' => 'Race customer', 'email' => "race-$n@example.test", 'password' => bin2hex(random_bytes(16)), 'role' => 'customer', 'is_active' => true]); $buyer->save();
+        $promotion = ['user_id' => $buyer->id, 'coupon_code' => $coupon->code];
+    }
     $orders[] = app(OrderService::class)->create($actor, ['idempotency_key' => (string) Str::uuid(),
         'receiver_name' => 'Test', 'receiver_phone' => '0000000000', 'province' => 'Test', 'ward' => 'Test', 'street' => 'Test',
-        'shipping_fee' => 0, 'items' => [['variant_id' => $variant->id, 'quantity' => 5]]]);
+        'shipping_fee' => 0, 'items' => [['variant_id' => $variant->id, 'quantity' => $orderQty]]] + $promotion);
 }
 $workers = []; $prefix = 'order_race_' . bin2hex(random_bytes(5));
 DB::beginTransaction();
@@ -59,11 +71,12 @@ try {
         $results[] = $out;
     }
     sort($results);
-    if ($results !== ['COMMITTED', 'REJECTED'] || $batch->refresh()->quantity !== 0 ||
+    if ($results !== ['COMMITTED', 'REJECTED'] || $batch->refresh()->quantity !== 5 - $orderQty ||
         Order::whereIn('id', array_map(fn ($o) => $o->id, $orders))->where('status', 'confirmed')->count() !== 1 ||
-        (int) $batch->movements()->where('reason', 'sale')->sum('change_qty') !== -5) {
+        (int) $batch->movements()->where('reason', 'sale')->sum('change_qty') !== -$orderQty) {
         throw new RuntimeException('Concurrent confirmation oversold or duplicated stock.');
     }
+    if ($couponRace && ($coupon->refresh()->used_count !== 1 || $coupon->usages()->count() !== 1)) { throw new RuntimeException('Last coupon slot consumed twice.'); }
     echo "PASS: two overlapping confirmations, exactly one commits; no overselling or partial failed order\n";
 } catch (Throwable $error) {
     $failure = $error; fwrite(STDERR, $error->getMessage() . "\n");

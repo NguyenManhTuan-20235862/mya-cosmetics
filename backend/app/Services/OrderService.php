@@ -26,11 +26,11 @@ class OrderService
 
     public function assertNoPromotions(array $input, ?Order $order = null): void
     {
-        if (filled($input['coupon_id'] ?? null) || filled($input['coupon_code'] ?? null) ||
+        if (filled($input['coupon_id'] ?? null) || (!config('shop.coupons_enabled') && filled($input['coupon_code'] ?? null)) ||
             (isset($input['points_used']) && (string) $input['points_used'] !== '0') ||
             (isset($input['points']) && (string) $input['points'] !== '0') ||
-            ($order && ($order->coupon_id || $order->coupon_code || $order->points_used))) {
-            $this->invalid('Coupon và điểm thưởng chưa được bật. Đơn cũ có khuyến mãi cần được đối soát trước.', 'status');
+            ($order && $order->points_used)) {
+            $this->invalid('Điểm thưởng chưa bật; chọn coupon bằng mã khi tính năng được bật.', 'status');
         }
     }
 
@@ -94,10 +94,18 @@ class OrderService
             $rows[] = $snapshot + ['quantity' => $quantity];
         }
         $discount = (int) ($data['discount_amount'] ?? 0); $ship = (int) $data['shipping_fee'];
+        $coupon = ['coupon_id' => null, 'coupon_code' => null];
+        $couponCode = array_key_exists('coupon_code', $input) ? $input['coupon_code'] : $existing?->coupon_code;
+        if (filled($couponCode)) {
+            Validator::make($input, ['coupon_code' => 'string|max:50', 'user_id' => 'nullable|integer'])->validate();
+            if ($discount > 0) { $this->invalid('Không cộng giảm tay với coupon.', 'coupon_code'); }
+            $quoted = app(CouponService::class)->quote((string) $couponCode, $existing?->user_id ?? (($input['user_id'] ?? null) ?: null), $subtotal);
+            $discount = $quoted['discount_amount']; $coupon = array_intersect_key($quoted, $coupon);
+        }
         if ($discount > $subtotal) { $this->invalid('Giảm giá không được vượt tiền hàng.', 'discount_amount'); }
         $total = $subtotal - $discount + $ship;
         if ($total > self::MAX_MONEY) { $this->invalid('Tổng đơn vượt giới hạn.', 'shipping_fee'); }
-        return ['rows' => $rows, 'subtotal' => $subtotal, 'discount_amount' => $discount, 'shipping_fee' => $ship, 'total' => $total];
+        return ['rows' => $rows, 'subtotal' => $subtotal, 'discount_amount' => $discount, 'shipping_fee' => $ship, 'total' => $total] + $coupon;
     }
 
     public function create(User $actor, array $input): Order
@@ -207,7 +215,7 @@ class OrderService
     public function revision(Order $order): string
     {
         return hash('sha256', json_encode([$order->only(['status', 'receiver_name', 'receiver_phone', 'receiver_email',
-            'shipping_address', 'customer_note', 'subtotal', 'shipping_fee', 'discount_amount']),
+            'shipping_address', 'customer_note', 'subtotal', 'shipping_fee', 'discount_amount', 'coupon_id', 'coupon_code']),
             $order->items()->orderBy('id')->get(['id', 'variant_id', 'quantity', 'unit_price'])->toArray()]));
     }
 

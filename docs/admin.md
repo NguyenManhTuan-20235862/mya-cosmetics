@@ -1,11 +1,14 @@
 # Quản trị catalog
 
-Mở http://localhost:8080/admin. Tài khoản dev ban đầu là ADMIN_EMAIL/ADMIN_PASSWORD trong backend/.env; nếu đã đổi mật khẩu ở giao diện thì dùng mật khẩu mới. Admin/staff hoạt động được vào panel. Giai đoạn 2: staff đọc catalog, vận hành đơn và nhập/xuất/hỏng kho; giảm tay/adjust kho chỉ admin. Tư vấn hiện vẫn admin xử lý. Horizon và audit vẫn chỉ admin. Xem [tiến độ](admin-progress.md) và [hướng dẫn đơn hàng](orders.md).
+Mở http://localhost:8080/admin. Tài khoản dev ban đầu là ADMIN_EMAIL/ADMIN_PASSWORD trong backend/.env; nếu đã đổi mật khẩu ở giao diện thì dùng mật khẩu mới. Staff đọc catalog, vận hành đơn/kho, duyệt review và nhận/xử lý tư vấn của mình; admin quản lý coupon, phân công tư vấn, giảm tay/adjust kho. Horizon và audit vẫn chỉ admin. Xem [tiến độ](admin-progress.md), [đơn hàng](orders.md) và [coupon/review/tư vấn](promotions.md).
 
 ## Các màn hình
 
 | Menu | Chức năng |
 |---|---|
+| Coupon / lượt coupon | Admin quản lý, counter/usage chỉ đọc; staff nhập mã trong đơn customer |
+| Đánh giá | Staff/admin duyệt/ẩn/phản hồi; không sửa nội dung/sao thay khách |
+| Tư vấn giai đoạn 4 | Staff nhận mới/xử lý của mình, admin phân công/mở lại, detail tự audit |
 | Cảnh báo kho | Staff/admin xem SKU tồn thấp, lô sắp/đã hết hạn; không giá vốn |
 | Cài đặt | Admin lưu ngưỡng kho/hạn có audit, không chỉnh secrets hoặc bật coupon/điểm |
 | Nhập sản phẩm CSV | Admin xem trước, nhập nhóm hợp lệ tạo mới, tải lỗi; xem catalog.md |

@@ -65,6 +65,8 @@ class ProductResource extends AdminResource
             T\TextColumn::make('variants_min_price')->label('Giá từ')->money('VND'),
             T\TextColumn::make('variants_max_price')->label('Giá đến')->money('VND'),
             T\TextColumn::make('sellable_stock')->label('Tồn còn hạn')->sortable(),
+            T\TextColumn::make('reviewStats.rating_avg')->label('Sao đã duyệt')->placeholder('Chưa có'),
+            T\TextColumn::make('reviewStats.rating_count')->label('Số đánh giá')->placeholder('0'),
             T\IconColumn::make('is_active')->label('Hoạt động')->boolean(),
             T\IconColumn::make('is_featured')->label('Nổi bật')->boolean(),
         ])->filters([

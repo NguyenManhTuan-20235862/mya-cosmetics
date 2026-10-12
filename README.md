@@ -73,6 +73,8 @@ Mở http://localhost:3000: trang chủ server-render gọi API qua nginx và hi
 | Cảnh báo kho | http://localhost:8080/admin/stock-alerts | Admin/staff |
 | Cài đặt | http://localhost:8080/admin/shop-settings | Admin |
 | Nhập sản phẩm CSV | http://localhost:8080/admin/import-products | Admin |
+| Coupon / lượt dùng | http://localhost:8080/admin/coupons / http://localhost:8080/admin/coupon-usages | Admin |
+| Đánh giá | http://localhost:8080/admin/reviews | Admin/staff |
 | Horizon | http://localhost:8080/horizon | Dùng session admin từ Filament |
 | MinIO S3 | http://localhost:9000 | Credentials từ env gốc |
 | MinIO console | http://localhost:9001 | MINIO_ROOT_USER / MINIO_ROOT_PASSWORD |
@@ -109,6 +111,8 @@ Ngày 11/10/2026 đã nâng nền lên Laravel 13.35.0, Filament 5.10.1, Livewir
 
 ## Tiếp theo
 
-Giai đoạn 3 đã có Cài đặt, cảnh báo tồn/hạn và nhập CSV tạo mới, staff xem chi tiết catalog/SKU/ảnh. Xem [hướng dẫn catalog](docs/catalog.md). DB thêm shop_settings, hiện 29 bảng/1 view và 12 migration. Tiếp theo giai đoạn 4: coupon, review và phân công tư vấn; coupon/điểm vẫn tắt cho đến khi service tương ứng được triển khai.
+Giai đoạn 4 đã bật coupon (customer, tiêu lượt confirmed), duyệt đánh giá và nhận/phân công tư vấn cho staff; xem [hướng dẫn](docs/promotions.md). Không thêm bảng/package; điểm thưởng vẫn tắt. Phần tiếp theo là giai đoạn 5 theo admin-plan.md.
+
+Giai đoạn 3 đã có Cài đặt, cảnh báo tồn/hạn và nhập CSV tạo mới, staff xem chi tiết catalog/SKU/ảnh. Xem [hướng dẫn catalog](docs/catalog.md). DB thêm shop_settings, hiện 29 bảng/1 view và 12 migration. Giai đoạn 4 đã bật coupon và thêm review/tư vấn; điểm vẫn chờ giai đoạn 5.
 
 DB đã bổ sung địa chỉ, giỏ hàng, đơn hàng/chi tiết/lịch sử, coupon/lượt dùng, wishlist, review, điểm thưởng và OAuth theo file SQL gốc; xem [đối chiếu và thiết kế](docs/commerce.md). Không có phương thức hoặc giao dịch thanh toán, không tích hợp Zalo. Tiếp theo hoàn thiện checkout service/API, resource xử lý đơn/coupon/review và frontend Next.js; xem [admin hiện có](docs/admin.md). Thêm Meilisearch/Scout khi được duyệt; cấu hình domain, HTTPS, backup PostgreSQL/R2 và CI trước deploy VPS.

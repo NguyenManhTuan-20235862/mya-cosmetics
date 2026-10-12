@@ -17,5 +17,9 @@ class CouponUsage extends Model
     public function coupon(): BelongsTo { return $this->belongsTo(Coupon::class); }
     public function user(): BelongsTo { return $this->belongsTo(User::class); }
     public function order(): BelongsTo { return $this->belongsTo(Order::class); }
+    protected static function booted(): void {
+        static::saving(function (self $row) { if ($row->exists) { throw new \LogicException('Lượt coupon chỉ đọc.'); } });
+        static::deleting(fn () => throw new \LogicException('Không xóa lượt coupon.'));
+    }
 }
 

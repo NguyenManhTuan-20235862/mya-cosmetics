@@ -57,7 +57,7 @@ try {
         verifyFoundation($resource::canViewAny() && $resource::canCreate() === ($resource === R\InventoryBatchResource::class), 'Staff catalog write permission.');
         Livewire::test($resource::getPages()['index']->getPage());
     }
-    foreach ([R\EmployeeResource::class, R\AuditLogResource::class, R\ContactMessageResource::class,
+    foreach ([R\EmployeeResource::class, R\AuditLogResource::class,
         R\PostResource::class, R\BannerResource::class] as $resource) {
         verifyFoundation(!$resource::canViewAny() && !$resource::canCreate(), 'Staff can access privileged resource.');
     }

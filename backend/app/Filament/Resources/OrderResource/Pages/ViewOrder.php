@@ -76,12 +76,13 @@ class ViewOrder extends \Filament\Resources\Pages\ViewRecord
                 \Filament\Schemas\Components\Actions::make([Action::make('previewAdjustment')->label('Xem tổng tiền mới')
                     ->action(function (Get $get, Set $set, $livewire) {
                         $quote = ActionValidation::run($livewire, fn () => app(OrderService::class)->previewAdjustment(auth()->user(), $this->getRecord()->id,
-                            ['items' => $get('items'), 'shipping_fee' => $get('shipping_fee'), 'discount_amount' => $get('discount_amount')]));
+                            ['items' => $get('items'), 'shipping_fee' => $get('shipping_fee'), 'discount_amount' => $get('discount_amount'), 'coupon_code' => $get('coupon_code')]));
                         $set('preview_total', $quote['total']);
                     })])->key('adjust-preview'),
                 F\TextInput::make('preview_total')->label('Tổng mới (VND) — bấm xem tổng trước khi lưu')->readOnly()->integer()->required(),
             ])->fillForm(fn () => ['items' => $this->getRecord()->items()->get(['variant_id', 'quantity'])->toArray(),
-                'shipping_fee' => $this->getRecord()->shipping_fee, 'discount_amount' => $this->getRecord()->discount_amount,
+                'shipping_fee' => $this->getRecord()->shipping_fee, 'discount_amount' => $this->getRecord()->coupon_id ? 0 : $this->getRecord()->discount_amount,
+                'coupon_code' => $this->getRecord()->coupon_code,
                 'expected_revision' => app(OrderService::class)->revision($this->getRecord())])
             ->action(fn (array $data, $livewire) => $this->execute($livewire, fn () => app(OrderService::class)->adjust(auth()->user(), $this->getRecord()->id, $data)));
     }

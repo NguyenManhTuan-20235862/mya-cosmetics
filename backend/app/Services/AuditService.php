@@ -15,7 +15,7 @@ class AuditService
             'parent_id', 'brand_id', 'category_id', 'product_id', 'variant_id', 'batch_code', 'quantity',
             'change_qty', 'reason', 'price', 'compare_price', 'cost_price', 'import_price', 'weight_gram',
             'sort_order', 'is_featured', 'is_published', 'published_at', 'handled_at', 'slug', 'sku', 'title',
-            'subtotal', 'shipping_fee', 'discount_amount', 'total', 'settings', 'import_counts']);
+            'subtotal', 'shipping_fee', 'discount_amount', 'total', 'settings', 'import_counts', 'is_approved']);
         (new AuditLog())->forceFill([
             'user_id' => $actor->id,
             'action' => $action,

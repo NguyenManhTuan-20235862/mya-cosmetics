@@ -22,7 +22,7 @@ class OrderStatusService
                 'received_all' => $next === 'returned' ? 'required|accepted' : 'nullable|boolean',
                 'damaged' => 'nullable|array', 'damaged.*.batch_id' => 'required|uuid',
                 'damaged.*.quantity' => 'required|integer|min:0|max:2147483647'])->validate();
-            if ($next === 'confirmed') { $this->allocate($order, $actor); }
+            if ($next === 'confirmed') { app(CouponService::class)->consume($order); $this->allocate($order, $actor); }
             if (($next === 'cancelled' && $expectedStatus !== 'new') || $next === 'returned') {
                 $this->restore($order, $actor, $next, $input['damaged'] ?? []);
             }

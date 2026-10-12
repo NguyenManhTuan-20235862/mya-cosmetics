@@ -39,7 +39,9 @@ class OrderResource extends AdminResource
 
     public static function itemFields(): array
     {
-        return [F\Repeater::make('items')->label('Hàng mua')->schema([
+        return [F\TextInput::make('coupon_code')->label('Mã coupon (khách có tài khoản)')->maxLength(50)
+            ->visible(fn () => config('shop.coupons_enabled'))->dehydrated(fn () => config('shop.coupons_enabled')),
+            F\Repeater::make('items')->label('Hàng mua')->schema([
             F\Select::make('variant_id')->label('SKU')->searchable()->required()
                 ->getSearchResultsUsing(fn (string $search) => self::skuOptions($search))
                 ->getOptionLabelUsing(fn ($value) => ProductVariant::find($value)?->sku),
@@ -67,7 +69,7 @@ class OrderResource extends AdminResource
                     ->limit(20)->get(['id', 'name', 'phone'])->mapWithKeys(fn ($u) => [$u->id => "$u->name (#$u->id) " . \App\Support\ContactMask::phone($u->phone)])->all())
                 ->getOptionLabelUsing(fn ($value) => User::where('role', 'customer')->find($value)?->name),
             ...self::contactFields(), ...self::itemFields(),
-            F\Placeholder::make('stock_warning')->label('Lưu ý')->content('Đơn mới chưa giữ hàng, chưa bảo đảm còn hàng. Giá lấy từ SKU khi tạo; coupon và điểm thưởng đang tắt.'),
+            F\Placeholder::make('stock_warning')->label('Lưu ý')->content('Đơn mới chưa giữ hàng. Coupon chỉ tiêu lượt lúc xác nhận; không dùng cho guest hoặc cộng giảm tay. Điểm thưởng chưa bật.'),
         ])->columns(2);
     }
 

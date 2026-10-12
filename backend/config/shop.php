@@ -1,3 +1,3 @@
 <?php
-// These remain disabled until their services and migrations are implemented.
-return ['coupons_enabled' => false, 'points_enabled' => false];
+// Coupon service is implemented in phase 4. Points await phase 5.
+return ['coupons_enabled' => true, 'points_enabled' => false];

@@ -1,5 +1,7 @@
 # Quản lý đơn hàng — giai đoạn 2
 
+**Cập nhật giai đoạn 4:** coupon đã bật cho customer hoạt động, quote lúc new/consume lúc confirmed; guest không dùng, không cộng giảm tay. Các mô tả coupon OFF dưới đây là trạng thái giai đoạn 2; trạng thái hiện tại xem [promotions.md](promotions.md). Điểm vẫn OFF.
+
 Cập nhật 12/10/2026. Trang dùng ngay: http://localhost:8080/admin/orders. Admin và staff hoạt động đều được vận hành đơn. Đây là form nội bộ của shop; chưa có form checkout/API đặt hàng cho khách trên Next.js. Không có thanh toán hoặc Zalo.
 
 ## Cách dùng

@@ -204,6 +204,7 @@ try {
                 \App\Filament\Resources\ProductResource::class, \App\Filament\Resources\InventoryBatchResource::class,
                 \App\Filament\Resources\InventoryMovementResource::class,
                 \App\Filament\Resources\OrderResource::class,
+                \App\Filament\Resources\ReviewResource::class, \App\Filament\Resources\ContactMessageResource::class,
             ], true);
             $creatable = $role === 'staff' && in_array($resource, [\App\Filament\Resources\OrderResource::class, \App\Filament\Resources\InventoryBatchResource::class], true);
             check($resource::canViewAny() === $readable && $resource::canCreate() === $creatable, "$role resource access");

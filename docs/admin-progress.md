@@ -67,14 +67,22 @@ Quyền chỉ đọc ở trên là kết quả giai đoạn 1. Giai đoạn 2 đ
 - CSV UTF-8 2 MB/1000 dòng/200 nhóm, preview riêng tư, chỉ tạo mới, transaction từng nhóm, validate lại khi ghi, lỗi theo nhóm/download, audit counts, chống formula CSV; không package hoặc bảng imports mới.
 - Smoke catalog mới, resource cũ và luồng đơn đều PASS; migration up/down/reapply và hai đơn tranh hàng trên DB tạm PASS, audit 14 nhóm đều 0 và DB tạm đã dọn. PHP production build PASS. Không viết checkout hoặc bật coupon/points.
 
+## Giai đoạn 4 — coupon, đánh giá và tư vấn
+
+Đã triển khai và bật coupon; hướng dẫn ở [promotions.md](promotions.md). CouponResource/usage chỉ admin, staff nhập mã vào đơn customer. New chỉ quote, confirmed consume cùng transaction kho; quota/điều kiện đổi thì chặn, hủy sau confirmed không hoàn lượt. Guest không coupon; điểm vẫn OFF.
+
+ReviewResource cho staff/admin duyệt/ẩn/phản hồi, giữ rating/content/buyer bất biến; ảnh có quyền, rating view hiện ở catalog. Không mở tạo review giả hoặc thưởng điểm. Tư vấn có scope staff của mình/chưa phân công, nhận có lock, detail auto PII audit, service kiểm trạng thái/người phụ trách; admin reassign/mở lại.
+
+Smoke promotion/review/tư vấn, resource cũ và nền quyền đã PASS. Hai đơn tranh lượt coupon cuối trên DB tạm: một consume, một bị chặn; audit 14 nhóm đều 0, DB tạm đã dọn. Không migration/package mới, DB vẫn 29 bảng/1 view, 12 migration. Backup `.local-backups/pre-promotions-20261012.dump`.
+
 ## Phần tiếp theo
 
 | Giai đoạn | Trạng thái |
 |---|---|
 | 2. Đơn hàng + kho theo đơn | Đã hoàn thành và kiểm chứng; coupon/điểm tắt |
 | 3. Hoàn thiện catalog/kho | Đã triển khai và kiểm chứng; xem catalog.md |
-| 4. Coupon, review, tư vấn | Chưa làm phần bổ sung; tư vấn hiện có vẫn admin xử lý |
+| 4. Coupon, review, tư vấn | Đã triển khai và bật coupon; điểm tắt, export đến giai đoạn 5 |
 | 5. Điểm, Dashboard, báo cáo | Chưa làm; M2/điểm/tỷ lệ chưa bật |
 | 6. Phụ trợ | Hoãn; M3/M4, OAuth, schema, retry UI theo nhu cầu |
 
-Tiếp theo là giai đoạn 4: coupon, review và tư vấn. Checkout Next.js chưa được viết.
+Tiếp theo là giai đoạn 5: điểm thưởng, Dashboard và báo cáo/xuất. Checkout Next.js chưa được viết.

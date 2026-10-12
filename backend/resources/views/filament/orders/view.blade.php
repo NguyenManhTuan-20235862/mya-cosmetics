@@ -13,6 +13,7 @@
         <p>Ghi chú khách: {{ $order->customer_note }}</p>
         <p>Ghi chú nội bộ: {{ $order->internal_note }}</p>
         <p>Giao hàng: {{ $order->carrier }} · {{ $order->tracking_code }}</p>
+        <p>Coupon: {{ $order->coupon_code ?? 'Không dùng' }} (tiêu lượt khi xác nhận, không hoàn lượt sau xác nhận)</p>
         @if ($order->cancel_reason)<p>Lý do hủy: {{ $order->cancel_reason }}</p>@endif
     </x-filament::section>
     <x-filament::section heading="Hàng mua (đã gộp theo SKU)">

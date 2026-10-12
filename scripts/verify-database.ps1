@@ -1,5 +1,5 @@
 # Test migration up/down on a temporary, uniquely named database only.
-param([switch]$OrdersOnly)
+param([switch]$OrdersOnly, [switch]$CouponOnly)
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $testDatabase = 'mya_schema_check_' + [Guid]::NewGuid().ToString('N')
@@ -18,6 +18,12 @@ try {
     $phpBase = @('compose', 'run', '--rm', '--no-deps', '-e', "DB_DATABASE=$testDatabase", 'php', 'php', 'artisan')
     Invoke-DockerChecked ($phpBase + @('migrate', '--force'))
     Invoke-DockerChecked ($phpBase + @('db:seed', '--force'))
+    if ($CouponOnly) {
+        Invoke-DockerChecked @('compose', 'run', '--rm', '--no-deps', '-e', "DB_DATABASE=$testDatabase", 'php', 'php', 'tools/order-concurrency.php', 'coupon-race')
+        Invoke-DockerChecked @('compose', 'run', '--rm', '--no-deps', '-e', "DB_DATABASE=$testDatabase", 'php', 'php', 'tools/database-audit.php')
+        Write-Output 'PASS: last coupon slot shared by overlapping confirmations, audit clean.'
+        return
+    }
     if ($OrdersOnly) {
         Invoke-DockerChecked @('compose', 'run', '--rm', '--no-deps', '-e', "DB_DATABASE=$testDatabase", 'php', 'php', 'tools/order-concurrency.php')
         Invoke-DockerChecked @('compose', 'run', '--rm', '--no-deps', '-e', "DB_DATABASE=$testDatabase", 'php', 'php', 'tools/database-audit.php')
