@@ -1,0 +1,54 @@
+# Catalog, cảnh báo kho và CSV — giai đoạn 3
+
+Triển khai 12/10/2026. Không thêm package; dùng PHP fgetcsv, Laravel/Livewire/Filament đang có. Coupon/điểm vẫn tắt; checkout Next.js chưa làm.
+
+## Các trang dùng ngay
+
+| Trang | URL | Quyền |
+|---|---|---|
+| Cảnh báo kho | http://localhost:8080/admin/stock-alerts | Admin và staff |
+| Cài đặt | http://localhost:8080/admin/shop-settings | Admin |
+| Nhập sản phẩm CSV | http://localhost:8080/admin/import-products | Admin |
+| Sản phẩm | http://localhost:8080/admin/products | Admin ghi, staff xem chi tiết/SKU/ảnh |
+
+Cài đặt mặc định: tồn thấp **5**, cảnh báo hạn trong **30 ngày**. Tồn thấp cho phép 0–100.000; số ngày cho phép 1–365. Khi chưa lưu, dùng defaults; bấm Lưu sẽ ghi DB, audit trước/sau và xóa cache sau commit. Cache đọc có TTL 60 giây. Trang hiển thị lần lưu gần nhất. Staff chỉ đọc ngưỡng trên trang cảnh báo; không được mở Cài đặt hoặc bật coupon/điểm.
+
+Cảnh báo SKU tính tồn của các lô chưa hết hạn theo ngày Việt Nam; loại SKU/sản phẩm/thương hiệu/danh mục đã ngừng bán. Kho đã trừ lúc xác nhận đơn nên lượng dành cho đơn không cộng lại. Trang có hai danh sách phân trang riêng: tồn thấp/hết hàng và lô sắp hết hạn/đã hết hạn còn tồn, tự cập nhật khi đang mở. Không có giá vốn/giá nhập trong dữ liệu cảnh báo.
+
+Danh sách lô thêm badge hạn và lọc hết hạn/sắp hết hạn/còn tồn. Danh sách sản phẩm có khoảng giá SKU hoạt động, tồn lô còn hạn, tìm tên/slug/SKU, lọc thương hiệu/danh mục/loại da/nổi bật/còn hàng. Cột tồn catalog là lượng còn hạn của SKU hoạt động; trạng thái ngừng bán của sản phẩm/thương hiệu/danh mục vẫn phải kiểm riêng khi bán. Không đổi order snapshot khi sửa catalog.
+
+Staff mở **Xem** sản phẩm, SKU và ảnh; các action ghi bị chặn server. Endpoint media chỉ cho staff xem logo/ảnh sản phẩm có record tương ứng trong thư mục brands/products; ảnh bài viết/banner vẫn admin. Giá vốn không hiện trong form/data serialization cho staff.
+
+## Nhập CSV
+
+1. Vào Nhập sản phẩm CSV, **Tải mẫu CSV**. UTF-8 (có thể BOM), dấu phẩy, tối đa **2 MB / 1000 dòng dữ liệu / 200 sản phẩm**. Số dòng báo lỗi là thứ tự record CSV, gồm header dòng 1; ô nhiều dòng vẫn tính một record.
+2. Điền `product_slug,product_name,sku,variant_name,price` bắt buộc. `brand_slug,category_slug,barcode,compare_price,cost_price,weight_gram` tùy chọn. Brand/category phải tồn tại nếu nhập slug; không tự tạo chúng.
+3. Cùng product_slug sẽ gom các dòng thành một sản phẩm nhiều SKU. Tên/brand/category phải thống nhất trong nhóm; SKU không trùng trong file hoặc DB. Tiền VND nguyên, không dấu chấm/phẩy phân cách hoặc ký hiệu tiền; giá trước giảm không thấp hơn giá bán.
+4. Upload → **Kiểm tra / xem trước**. Chưa ghi DB; xem tên/slug, SKU, giá/giá vốn/mã vạch/khối lượng, số dòng và lỗi theo nhóm.
+5. **Xác nhận nhập nhóm hợp lệ**. Mỗi product + toàn bộ SKU một transaction qua CatalogService; nhóm lỗi bị bỏ qua, nhóm khác vẫn nhập. Kiểm lại DB tại bước ghi; dữ liệu vừa được tạo sau preview sẽ báo lỗi thay vì ghi đè.
+6. **Tải lỗi CSV**, sửa và gửi file mới chỉ chứa nhóm chưa nhập. Không gửi lại toàn bộ file để cập nhật giá: v1 chỉ tạo mới, không upsert. Muốn đổi giá dùng form SKU.
+
+Không nhận cột tồn kho, điểm, đơn, mật khẩu hoặc URL ảnh. Ảnh và nhập kho làm từ các mục riêng. Bản xem trước lưu Redis riêng theo tài khoản admin, hết hạn 30 phút; file upload private và được xóa sau preview. File lỗi chỉ tải bởi chủ phiên/admin hợp lệ, có chống công thức Excel ở ô xuất. Audit ghi từng nhóm thành công và kết quả phiên (số nhóm thành công/lỗi), không log file raw. Khi đổi trang, nên hoàn thành trước hoặc upload lại; đây không phải trang lịch sử import.
+
+Khóa phiên chống hai lần xác nhận đồng thời và SKU/slug unique chống ghi trùng. Nếu tiến trình mất kết nối sau commit một nhóm nhưng trước lưu kết quả cache, lần thử lại vẫn không ghi đè; cần đối chiếu SKU đã tạo rồi gửi lại nhóm còn thiếu. Chưa có bảng imports hoặc job import chạy nền.
+
+## Quy tắc catalog
+
+Form tạo/sửa sản phẩm và SKU cùng CSV dùng CatalogService. Sản phẩm hoạt động cần SKU hoạt động. Tắt SKU cuối tự tắt sản phẩm; bật lại SKU không tự bật sản phẩm, admin kiểm tra rồi bật riêng. SKU đã có lô/đơn không đổi mã/product owner qua service. Không tự bật/tắt sản phẩm khi tắt thương hiệu/danh mục. Staff không tạo brand/category từ picker.
+
+Logo/thương hiệu, cây danh mục/số sản phẩm và nút xem đã bổ sung. Bài viết/banner có nút xem nội dung/ảnh; bài viết lọc tác giả, tác giả mới phải admin/staff hoạt động; tác giả cũ vẫn giữ lịch sử. Nội dung bài viết vẫn văn bản; chưa dựng trang storefront hoặc xem trước bố cục website. Không bật gallery public hoặc cleanup object cũ tùy ý.
+
+Lô đã có movement vẫn khóa SKU/mã lô/ngày sản xuất/HSD/ngày nhận. Chỉnh hạn của lô có lịch sử cần thiết kế đối soát riêng; chưa thêm action để gia hạn lô qua CRUD. Admin được bổ sung giá nhập.
+
+## DB và kiểm chứng
+
+Migration `2026_10_12_000100_create_shop_settings.php` thêm **shop_settings**: key VARCHAR(100) PK, value JSONB NOT NULL, created_at/updated_at timestamptz. Hai key hiện có là ngưỡng kho/hạn; không lưu secrets. DB hiện **29 bảng + 1 view, 12 migration**. Backup trước giai đoạn ở `.local-backups/pre-catalog-20261012.dump`, không Git/Docker build. Schema SQL và database-complete.md đã cập nhật.
+
+```powershell
+docker compose exec php php tools/catalog-smoke.php
+docker compose exec php php tools/admin-smoke.php
+docker compose exec php php tools/order-smoke.php
+docker compose exec php php tools/database-audit.php
+```
+
+Đã kiểm chứng bằng Livewire: settings save/whitelist, staff view/SKU không sửa/không giá vốn, tồn/hạn, SKU cuối, upload CSV thật/preview/confirm/nhóm lỗi/retry/race/CSV formula. Resource cũ và luồng đơn PASS. SQL fixtures rollback, cache/file thử tự dọn, không để lại catalog mẫu. Script verify-database.ps1 kiểm migration lên/xuống/áp lại và concurrency trên DB tạm, tự xóa DB tạm. PHP production build đã qua kiểm tra; chưa deploy VPS.

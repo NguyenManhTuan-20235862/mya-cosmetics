@@ -24,8 +24,8 @@ try {
         Write-Output 'PASS: overlapping order confirmations and read-only audit in temporary DB.'
         return
     }
-    # Four commerce migrations plus the operation-key migration; preserve catalog/auth.
-    Invoke-DockerChecked ($phpBase + @('migrate:rollback', '--step=5', '--force'))
+    # Four commerce migrations plus operation keys/settings; preserve catalog/auth.
+    Invoke-DockerChecked ($phpBase + @('migrate:rollback', '--step=6', '--force'))
     Invoke-DockerChecked ($phpBase + @('migrate', '--force'))
     Invoke-DockerChecked @('compose', 'run', '--rm', '--no-deps', '-e', "DB_DATABASE=$testDatabase", 'php', 'php', 'tools/database-smoke.php')
     Invoke-DockerChecked @('compose', 'run', '--rm', '--no-deps', '-e', "DB_DATABASE=$testDatabase", 'php', 'php', 'tools/commerce-smoke.php')

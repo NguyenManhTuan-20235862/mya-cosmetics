@@ -6,7 +6,7 @@ return [
     'temporary_file_upload' => [
         'disk' => 'local',
         'directory' => 'livewire-tmp',
-        'rules' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,gif,avif', 'max:5120'],
+        'rules' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,gif,avif,csv,txt', 'max:5120'],
         'middleware' => 'throttle:60,1',
         'cleanup' => true,
     ],

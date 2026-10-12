@@ -19,9 +19,7 @@ class CreateProduct extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        $product = parent::handleRecordCreation($data);
-        $product->variants()->create($this->initialVariant);
-        return $product;
+        return app(\App\Services\CatalogService::class)->create(auth()->user(), $data, [$this->initialVariant]);
     }
 
     protected function getRedirectUrl(): string

@@ -1,8 +1,8 @@
 # Toàn bộ database Mya Cosmetics
 
-Ngày rà soát cấu trúc ban đầu: **11/10/2026**; cập nhật M1 kho **12/10/2026**. Tài liệu mô tả cấu trúc đã tạo trong dự án, gồm **28 bảng trong schema public và 1 view**, không chứa dữ liệu khách hàng hoặc mật khẩu. Hiện có 11 migration; giai đoạn 2 chỉ thêm operation_key vào inventory_movements, giữ dữ liệu cũ.
+Ngày rà soát cấu trúc ban đầu: **11/10/2026**; cập nhật M1 kho và MS Cài đặt **12/10/2026**. Tài liệu mô tả cấu trúc đã tạo trong dự án, gồm **29 bảng trong schema public và 1 view**, không chứa dữ liệu khách hàng hoặc mật khẩu. Hiện có 12 migration; giai đoạn 2 thêm operation_key vào inventory_movements, giai đoạn 3 thêm shop_settings, giữ dữ liệu cũ.
 
-Nguồn đối chiếu: 10 migration ban đầu và M1 kho mới trong [backend/database/migrations](<D:/Web Mya Cosmetics/backend/database/migrations>), [bản schema đã xuất](<D:/Web Mya Cosmetics/backend/database/schema/schema_catalog.sql>), các Eloquent model và [InventoryService](<D:/Web Mya Cosmetics/backend/app/Services/InventoryService.php>). Bản rà soát 11/10 chỉ đọc thiết kế. Ngày 12/10 triển khai giai đoạn 2 đã áp migration M1, xuất lại schema, kiểm chứng service và audit chỉ đọc; xem [tiến độ](admin-progress.md). Các nhận xét về SQL trực tiếp dưới đây vẫn giữ giá trị.
+Nguồn đối chiếu: 10 migration ban đầu, M1 kho và MS Cài đặt trong [backend/database/migrations](<D:/Web Mya Cosmetics/backend/database/migrations>), [bản schema đã xuất](<D:/Web Mya Cosmetics/backend/database/schema/schema_catalog.sql>), các Eloquent model và [InventoryService](<D:/Web Mya Cosmetics/backend/app/Services/InventoryService.php>). Bản rà soát 11/10 chỉ đọc thiết kế. Ngày 12/10 triển khai giai đoạn 2–3 đã áp migration M1/MS, xuất lại schema, kiểm chứng service và audit chỉ đọc; xem [tiến độ](admin-progress.md). Các nhận xét về SQL trực tiếp dưới đây vẫn giữ giá trị.
 
 ## 1. Phạm vi và kết luận rà soát
 
@@ -51,6 +51,7 @@ Các điểm này là giới hạn hoặc công việc nghiệp vụ còn thiế
 | Xác thực kỹ thuật | password_reset_tokens, personal_access_tokens |
 | Danh mục sản phẩm | brands, categories, products, product_variants, product_images |
 | Kho | inventory_batches, inventory_movements |
+| Cài đặt | shop_settings (mới ở giai đoạn 3) |
 | Giỏ và yêu thích | carts, cart_items, wishlists |
 | Coupon | coupons, coupon_usages |
 | Đơn hàng | orders, order_items, order_status_history |
@@ -1022,6 +1023,29 @@ ADD CONSTRAINT migrations_pkey PRIMARY KEY (id);
 
 </details>
 
+### 4.29. `shop_settings` — mới giai đoạn 3
+
+Lưu ngưỡng cảnh báo kho/hạn; không chứa credentials. Không có khóa ngoại.
+
+| Cột | Định nghĩa PostgreSQL | Ý nghĩa |
+|---|---|---|
+| `key` | `character varying(100) NOT NULL PRIMARY KEY` | Tên cài đặt, hiện low_stock_threshold và expiry_warning_days. |
+| `value` | `jsonb NOT NULL` | Giá trị JSON; hai key hiện tại dùng số nguyên. |
+| `created_at` | `timestamp(0) with time zone` | Thời điểm tạo. |
+| `updated_at` | `timestamp(0) with time zone` | Thời điểm lưu gần nhất. |
+
+SettingsService kiểm whitelist và giới hạn (tồn 0–100000, hạn 1–365 ngày), chỉ admin được ghi. Nếu chưa có record, dùng defaults 5/30. Lưu và audit cùng transaction, cache đọc bị xóa sau commit. Raw SQL không có CHECK nghiệp vụ cho từng key; không tự coi mọi JSON là hợp lệ. Không lưu coupon/points flag, APP_KEY hoặc password vào bảng này. Model/policy không mở CRUD chung.
+
+```sql
+CREATE TABLE public.shop_settings (
+    key character varying(100) NOT NULL,
+    value jsonb NOT NULL,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone
+);
+ALTER TABLE ONLY public.shop_settings ADD CONSTRAINT shop_settings_pkey PRIMARY KEY (key);
+```
+
 ## 5. View và trigger
 
 ### product_review_stats — thống kê đánh giá được duyệt
@@ -1172,6 +1196,8 @@ PostgreSQL 16 có sẵn gen_random_uuid(); schema hiện dùng citext/pg_trgm v�
 | backend/database/migrations/2026_10_11_000600_create_cart_wishlist_coupon_tables.php | Giỏ, wishlist, coupon |
 | backend/database/migrations/2026_10_11_000700_create_order_tables.php | Đơn, dòng đơn, history, usage, nối kho/đơn |
 | backend/database/migrations/2026_10_11_000800_create_loyalty_and_review_tables.php | Ledger điểm, review, trigger và view |
+| backend/database/migrations/2026_10_12_000000_add_inventory_operation_key.php | M1 kho: operation_key và backfill lịch sử |
+| backend/database/migrations/2026_10_12_000100_create_shop_settings.php | MS: cài đặt ngưỡng kho/hạn |
 | backend/database/schema/schema_catalog.sql | Bản xuất toàn bộ schema hiện tại, tên file giữ từ giai đoạn catalog |
 | backend/app/Models | Model và quan hệ |
 | backend/app/Services/InventoryService.php | Cập nhật tồn/ledger cho thao tác kho hiện có |

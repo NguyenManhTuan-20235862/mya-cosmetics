@@ -43,7 +43,9 @@ class PostResource extends AdminResource
             T\TextColumn::make('author.name')->label('Tác giả'),
             T\IconColumn::make('is_published')->label('Xuất bản')->boolean(),
             T\TextColumn::make('published_at')->label('Ngày xuất bản')->dateTime('d/m/Y H:i')->sortable(),
-        ])->filters([\Filament\Tables\Filters\TernaryFilter::make('is_published')->label('Xuất bản')])->recordActions([\Filament\Actions\EditAction::make()->label('Sửa')->databaseTransaction()])->toolbarActions([])
+        ])->filters([\Filament\Tables\Filters\TernaryFilter::make('is_published')->label('Xuất bản'),
+            \Filament\Tables\Filters\SelectFilter::make('author')->label('Tác giả')->relationship('author', 'name')])
+            ->recordActions([\Filament\Actions\ViewAction::make()->label('Xem nội dung'), \Filament\Actions\EditAction::make()->label('Sửa')->databaseTransaction()])->toolbarActions([])
             ->defaultSort('created_at', 'desc');
     }
 

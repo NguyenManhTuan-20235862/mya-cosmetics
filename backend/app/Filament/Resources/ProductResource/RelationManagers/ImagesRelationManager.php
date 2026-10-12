@@ -16,7 +16,7 @@ class ImagesRelationManager extends RelationManager
     protected static ?string $title = 'Ảnh sản phẩm';
     protected static ?string $modelLabel = 'ảnh';
 
-    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool { return auth()->user()?->isAdmin() ?? false; }
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool { return auth()->user()?->isBackoffice() ?? false; }
     protected function can(string $action, ?Model $record = null): bool
     {
         return (auth()->user()?->isAdmin() ?? false) && in_array($action, ['viewAny', 'view', 'create', 'update', 'delete'], true);

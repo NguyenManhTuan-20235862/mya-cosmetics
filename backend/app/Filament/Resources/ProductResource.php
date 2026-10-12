@@ -19,6 +19,16 @@ class ProductResource extends AdminResource
     protected static ?string $recordTitleAttribute = 'name';
     protected static ?int $navigationSort = 3;
 
+    public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder {
+        return parent::getEloquentQuery()->withMin(['variants' => fn ($query) => $query->where('is_active', true)], 'price')
+            ->withMax(['variants' => fn ($query) => $query->where('is_active', true)], 'price')
+            ->selectSub(function ($query) {
+                $query->from('inventory_batches')->join('product_variants', 'product_variants.id', '=', 'inventory_batches.variant_id')
+                    ->whereColumn('product_variants.product_id', 'products.id')->where('product_variants.is_active', true)
+                    ->where('expiry_date', '>=', \App\Services\InventoryAlerts::today())->selectRaw('COALESCE(SUM(quantity),0)');
+            }, 'sellable_stock');
+    }
+
     public static function form(Schema $form): Schema
     {
         return $form->components([
@@ -46,17 +56,29 @@ class ProductResource extends AdminResource
     public static function table(Table $table): Table
     {
         return $table->columns([
-            T\TextColumn::make('name')->label('Tên')->searchable()->sortable(),
+            T\TextColumn::make('name')->label('Tên')->searchable(query: fn ($query, $search) => $query->where(fn ($q) =>
+                $q->where('name', 'ilike', "%$search%") ->orWhere('slug', 'ilike', "%$search%")
+                    ->orWhereHas('variants', fn ($v) => $v->where('sku', 'ilike', "%$search%"))))->sortable(),
             T\TextColumn::make('brand.name')->label('Thương hiệu')->searchable(),
             T\TextColumn::make('category.name')->label('Danh mục'),
             T\TextColumn::make('variants_count')->counts('variants')->label('Phiên bản'),
+            T\TextColumn::make('variants_min_price')->label('Giá từ')->money('VND'),
+            T\TextColumn::make('variants_max_price')->label('Giá đến')->money('VND'),
+            T\TextColumn::make('sellable_stock')->label('Tồn còn hạn')->sortable(),
             T\IconColumn::make('is_active')->label('Hoạt động')->boolean(),
             T\IconColumn::make('is_featured')->label('Nổi bật')->boolean(),
         ])->filters([
             \Filament\Tables\Filters\SelectFilter::make('brand')->label('Thương hiệu')->relationship('brand', 'name')->searchable()->preload(),
             \Filament\Tables\Filters\SelectFilter::make('category')->label('Danh mục')->relationship('category', 'name')->searchable()->preload(),
             \Filament\Tables\Filters\TernaryFilter::make('is_active')->label('Hoạt động'),
-        ])->recordActions([\Filament\Actions\EditAction::make()->label('Sửa')])->toolbarActions([])->defaultSort('created_at', 'desc');
+            \Filament\Tables\Filters\TernaryFilter::make('is_featured')->label('Nổi bật'),
+            \Filament\Tables\Filters\SelectFilter::make('skin_type')->label('Loại da')->options(fn () =>
+                Product::selectRaw('DISTINCT unnest(skin_types) AS skin_type')->orderBy('skin_type')->limit(100)->pluck('skin_type', 'skin_type')->all())
+                ->query(fn ($query, array $data) => $query->when($data['value'] ?? null, fn ($q, $value) => $q->whereRaw('? = ANY(skin_types)', [$value]))),
+            \Filament\Tables\Filters\Filter::make('in_stock')->label('Còn lô hàng dùng được')->query(fn ($query) => $query->whereHas('variants', fn ($v) => $v->where('is_active', true)->whereHas('batches', fn ($b) => \App\Services\InventoryAlerts::available($b)))),
+        ])->recordUrl(fn (Product $record) => self::getUrl('view', ['record' => $record]))
+            ->recordActions([\Filament\Actions\ViewAction::make()->label('Xem')->url(fn (Product $record) => self::getUrl('view', ['record' => $record])), \Filament\Actions\EditAction::make()->label('Sửa')])
+            ->toolbarActions([])->defaultSort('created_at', 'desc');
     }
 
     public static function getRelations(): array
@@ -70,6 +92,7 @@ class ProductResource extends AdminResource
             'index' => ProductResource\Pages\ListProducts::route('/'),
             'create' => ProductResource\Pages\CreateProduct::route('/create'),
             'edit' => ProductResource\Pages\EditProduct::route('/{record}/edit'),
+            'view' => ProductResource\Pages\ViewProduct::route('/{record}'),
         ];
     }
 }

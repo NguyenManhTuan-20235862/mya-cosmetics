@@ -8,9 +8,13 @@ class AdminMediaController
 {
     public function __invoke(Request $request)
     {
-        abort_unless($request->user()?->isAdmin(), 403);
+        abort_unless($request->user()?->isBackoffice(), 403);
         $path = $request->query('path');
         abort_unless(is_string($path) && preg_match('#^(brands|products|banners|posts)/[a-zA-Z0-9/_\\-.]+$#D', $path) && !str_contains($path, '..'), 404);
+        if (!$request->user()->isAdmin()) {
+            abort_unless((str_starts_with($path, 'brands/') && \App\Models\Brand::where('logo_path', $path)->exists()) ||
+                (str_starts_with($path, 'products/') && \App\Models\ProductImage::where('storage_path', $path)->exists()), 403);
+        }
         $disk = Storage::disk('s3');
         abort_unless($disk->exists($path), 404);
         $mime = $disk->mimeType($path);

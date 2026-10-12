@@ -46,9 +46,11 @@ class CategoryResource extends AdminResource
         return $table->columns([
             T\TextColumn::make('name')->label('Tên')->searchable()->sortable(),
             T\TextColumn::make('parent.name')->label('Danh mục cha'),
+            T\TextColumn::make('path_label')->label('Đường dẫn cây')->getStateUsing(fn ($record) => $record->pathLabel()),
+            T\TextColumn::make('products_count')->counts('products')->label('Sản phẩm'),
             T\TextColumn::make('sort_order')->label('Thứ tự')->sortable(),
             T\IconColumn::make('is_active')->label('Hoạt động')->boolean(),
-        ])->filters([\Filament\Tables\Filters\TernaryFilter::make('is_active')->label('Hoạt động')])->recordActions([\Filament\Actions\EditAction::make()->label('Sửa')->databaseTransaction()])->toolbarActions([])
+        ])->filters([\Filament\Tables\Filters\TernaryFilter::make('is_active')->label('Hoạt động')])->recordActions([\Filament\Actions\ViewAction::make()->label('Xem'), \Filament\Actions\EditAction::make()->label('Sửa')->databaseTransaction()])->toolbarActions([])
             ->defaultSort('sort_order', 'asc');
     }
 

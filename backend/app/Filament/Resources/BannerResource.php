@@ -42,7 +42,8 @@ class BannerResource extends AdminResource
             T\TextColumn::make('position')->label('Vị trí')->searchable(),
             T\TextColumn::make('sort_order')->label('Thứ tự')->sortable(),
             T\IconColumn::make('is_active')->label('Hoạt động')->boolean(),
-        ])->filters([\Filament\Tables\Filters\TernaryFilter::make('is_active')->label('Hoạt động')])->recordActions([\Filament\Actions\EditAction::make()->label('Sửa')->databaseTransaction()])->toolbarActions([])
+        ])->filters([\Filament\Tables\Filters\TernaryFilter::make('is_active')->label('Hoạt động')])
+            ->recordActions([\Filament\Actions\ViewAction::make()->label('Xem banner'), \Filament\Actions\EditAction::make()->label('Sửa')->databaseTransaction()])->toolbarActions([])
             ->defaultSort('created_at', 'desc');
     }
 

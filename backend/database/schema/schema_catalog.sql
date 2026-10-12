@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict xQeVTyvruaXGNTHMWBKp9fZKaGSXS9PgZP8Q1jguBX75h2pob3MpAXcJVL9RPcP
+\restrict o1xqQ4cXeNFbSpXj5f8Mu8ybSmDpGymdoxYZZFRQQsFnraxzd1ckSUgKC6RiPmD
 
 -- Dumped from database version 16.10
 -- Dumped by pg_dump version 16.10
@@ -812,6 +812,18 @@ CREATE TABLE public.product_variants (
 
 
 --
+-- Name: shop_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.shop_settings (
+    key character varying(100) NOT NULL,
+    value jsonb NOT NULL,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone
+);
+
+
+--
 -- Name: user_oauth_accounts; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1341,6 +1353,14 @@ ALTER TABLE ONLY public.reviews
 
 ALTER TABLE ONLY public.reviews
     ADD CONSTRAINT reviews_product_id_user_id_order_id_unique UNIQUE (product_id, user_id, order_id);
+
+
+--
+-- Name: shop_settings shop_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.shop_settings
+    ADD CONSTRAINT shop_settings_pkey PRIMARY KEY (key);
 
 
 --
@@ -2147,5 +2167,5 @@ ALTER TABLE ONLY public.wishlists
 -- PostgreSQL database dump complete
 --
 
-\unrestrict xQeVTyvruaXGNTHMWBKp9fZKaGSXS9PgZP8Q1jguBX75h2pob3MpAXcJVL9RPcP
+\unrestrict o1xqQ4cXeNFbSpXj5f8Mu8ybSmDpGymdoxYZZFRQQsFnraxzd1ckSUgKC6RiPmD
 

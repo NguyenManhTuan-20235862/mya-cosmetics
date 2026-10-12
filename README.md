@@ -70,6 +70,9 @@ Mở http://localhost:3000: trang chủ server-render gọi API qua nginx và hi
 | Next.js | http://localhost:3000 | Không yêu cầu |
 | API health | http://localhost:8080/api/v1/health | Không yêu cầu |
 | Filament | http://localhost:8080/admin | ADMIN_EMAIL, mặc định admin@example.test; password do bạn đặt |
+| Cảnh báo kho | http://localhost:8080/admin/stock-alerts | Admin/staff |
+| Cài đặt | http://localhost:8080/admin/shop-settings | Admin |
+| Nhập sản phẩm CSV | http://localhost:8080/admin/import-products | Admin |
 | Horizon | http://localhost:8080/horizon | Dùng session admin từ Filament |
 | MinIO S3 | http://localhost:9000 | Credentials từ env gốc |
 | MinIO console | http://localhost:9001 | MINIO_ROOT_USER / MINIO_ROOT_PASSWORD |
@@ -105,5 +108,7 @@ File `.env` local hiện đã sinh mật khẩu ngẫu nhiên; admin dev là `ad
 Ngày 11/10/2026 đã nâng nền lên Laravel 13.35.0, Filament 5.10.1, Livewire 4.4.7; lockfile giữ phiên bản dependency. PHP image pin 8.3.35-fpm-bookworm, Composer 2.10.3. Không sửa migration lịch sử hoặc thêm bảng trong bước nâng. Next.js 15.5.27 giữ nguyên; PostCSS/sharp override trước đó giữ nguyên. Hướng dẫn nâng và kết quả kiểm tra: [tiến độ admin](docs/admin-progress.md).
 
 ## Tiếp theo
+
+Giai đoạn 3 đã có Cài đặt, cảnh báo tồn/hạn và nhập CSV tạo mới, staff xem chi tiết catalog/SKU/ảnh. Xem [hướng dẫn catalog](docs/catalog.md). DB thêm shop_settings, hiện 29 bảng/1 view và 12 migration. Tiếp theo giai đoạn 4: coupon, review và phân công tư vấn; coupon/điểm vẫn tắt cho đến khi service tương ứng được triển khai.
 
 DB đã bổ sung địa chỉ, giỏ hàng, đơn hàng/chi tiết/lịch sử, coupon/lượt dùng, wishlist, review, điểm thưởng và OAuth theo file SQL gốc; xem [đối chiếu và thiết kế](docs/commerce.md). Không có phương thức hoặc giao dịch thanh toán, không tích hợp Zalo. Tiếp theo hoàn thiện checkout service/API, resource xử lý đơn/coupon/review và frontend Next.js; xem [admin hiện có](docs/admin.md). Thêm Meilisearch/Scout khi được duyệt; cấu hình domain, HTTPS, backup PostgreSQL/R2 và CI trước deploy VPS.

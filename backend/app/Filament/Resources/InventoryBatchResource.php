@@ -55,13 +55,21 @@ class InventoryBatchResource extends AdminResource
 
     public static function table(Table $table): Table
     {
+        $days = app(\App\Services\SettingsService::class)->read()['expiry_warning_days'];
         return $table->columns([
             T\TextColumn::make('variant.sku')->label('SKU')->searchable(),
             T\TextColumn::make('variant.product.name')->label('Sản phẩm')->searchable(),
             T\TextColumn::make('batch_code')->label('Mã lô')->searchable(),
             T\TextColumn::make('quantity')->label('Tồn')->sortable(),
             T\TextColumn::make('expiry_date')->label('Hạn dùng')->date('d/m/Y')->sortable(),
-        ])->filters([])->recordActions([\Filament\Actions\EditAction::make()->label('Sửa')->databaseTransaction()
+            T\TextColumn::make('expiry_alert')->label('Cảnh báo')->badge()->getStateUsing(fn (InventoryBatch $record) =>
+                $record->expiry_date->toDateString() < \App\Services\InventoryAlerts::today() ? 'Đã hết hạn' :
+                ($record->expiry_date->toDateString() <= now('Asia/Ho_Chi_Minh')->addDays($days)->toDateString() ? 'Sắp hết hạn' : 'Còn hạn')),
+        ])->filters([
+            \Filament\Tables\Filters\Filter::make('expired')->label('Đã hết hạn')->query(fn ($query) => $query->where('expiry_date', '<', \App\Services\InventoryAlerts::today())),
+            \Filament\Tables\Filters\Filter::make('expiring')->label('Sắp hết hạn')->query(fn ($query) => $query->whereBetween('expiry_date', [\App\Services\InventoryAlerts::today(), now('Asia/Ho_Chi_Minh')->addDays($days)->toDateString()])),
+            \Filament\Tables\Filters\Filter::make('positive')->label('Còn tồn')->query(fn ($query) => $query->where('quantity', '>', 0)),
+        ])->recordActions([\Filament\Actions\EditAction::make()->label('Sửa')->databaseTransaction()
             ->using(fn (InventoryBatch $record, array $data, $livewire) => \App\Filament\Support\ActionValidation::run($livewire,
                 fn () => app(\App\Services\InventoryService::class)->updateMetadata($record, $data, auth()->id()))), self::movementAction()])->toolbarActions([])
             ->defaultSort('created_at', 'desc');

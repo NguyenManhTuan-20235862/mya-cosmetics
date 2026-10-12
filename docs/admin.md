@@ -6,6 +6,9 @@ Mở http://localhost:8080/admin. Tài khoản dev ban đầu là ADMIN_EMAIL/AD
 
 | Menu | Chức năng |
 |---|---|
+| Cảnh báo kho | Staff/admin xem SKU tồn thấp, lô sắp/đã hết hạn; không giá vốn |
+| Cài đặt | Admin lưu ngưỡng kho/hạn có audit, không chỉnh secrets hoặc bật coupon/điểm |
+| Nhập sản phẩm CSV | Admin xem trước, nhập nhóm hợp lệ tạo mới, tải lỗi; xem catalog.md |
 | Đơn hàng | Tạo nội bộ, xem liên hệ/lịch sử, xác nhận FEFO, đóng/giao/hủy/nhận hoàn, in phiếu; admin điều chỉnh new |
 | Thương hiệu | Thêm/sửa tên, slug, logo, quốc gia, trạng thái |
 | Danh mục sản phẩm | Thêm/sửa danh mục cha, thứ tự; chặn cây danh mục tạo vòng lặp |

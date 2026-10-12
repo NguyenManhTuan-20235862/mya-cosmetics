@@ -99,6 +99,15 @@ try {
     check($response->getStatusCode() === 200 && $response->headers->get('Content-Type') === 'image/png', 'Media response failed');
     ob_start(); $response->sendContent(); $bytes = ob_get_clean();
     check($bytes === Storage::disk('s3')->get($image->storage_path), 'Media stream mismatch');
+    $mediaStaff = clone $admin; $mediaStaff->role = 'staff';
+    $mediaRequest->setUserResolver(fn () => $mediaStaff);
+    $staffResponse = $controller($mediaRequest);
+    check($staffResponse->getStatusCode() === 200, 'Staff catalog image access denied');
+    ob_start(); $staffResponse->sendContent(); ob_end_clean();
+    $privateMedia = \Illuminate\Http\Request::create('/admin/media', 'GET', ['path' => 'posts/private.png']);
+    $privateMedia->setUserResolver(fn () => $mediaStaff);
+    try { $controller($privateMedia); throw new RuntimeException('Staff opened private content media'); }
+    catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) { check($e->getStatusCode() === 403, 'Private media status'); }
     $mediaRequest->setUserResolver(fn () => null);
     try { $controller($mediaRequest); throw new RuntimeException('Guest media access'); }
     catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) { check($e->getStatusCode() === 403, 'Guest media status'); }

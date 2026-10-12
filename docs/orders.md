@@ -26,6 +26,8 @@ Cập nhật 12/10/2026. Trang dùng ngay: http://localhost:8080/admin/orders. A
 
 Migration mới duy nhất: `2026_10_12_000000_add_inventory_operation_key.php` thêm `inventory_movements.operation_key VARCHAR(160) UNIQUE NOT NULL`, backfill cũ bằng `legacy:inventory:<id>`. Không thay đổi lượng tồn/delta cũ, không thêm bảng. DB vẫn **28 bảng, 1 view**, tổng **11 migration**. Bản sao lưu trước giai đoạn này nằm ở `.local-backups/pre-orders-20261012.dump`, không commit.
 
+Đây là số liệu cuối giai đoạn 2. Giai đoạn 3 đã thêm shop_settings: hiện 29 bảng/1 view và 12 migration; xem catalog.md.
+
 OrderService tạo/sửa/điều chỉnh; OrderStatusService chuyển trạng thái; InventoryService ghi movement và tồn cùng transaction. Tạo có idempotency UUID, serialize cùng key trước insert; chuyển có expectedStatus và row lock. Các command trừ/hoàn kho dùng operation_key ổn định. Form kho giữ key cho retry; nhập lô mới từ UI yêu cầu số lượng tối thiểu 1.
 
 Khóa lô theo ID ổn định rồi mới chọn FEFO; không dùng float tính tiền. Snapshot ảnh dùng endpoint có quyền theo đơn/item, không phát credentials hay URL MinIO nội bộ. Phiếu và chi tiết escape nội dung. Audit ghi thay đổi tài chính before/after và field liên hệ, không log PII hoặc mật khẩu.

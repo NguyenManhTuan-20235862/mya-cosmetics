@@ -15,6 +15,13 @@ class Category extends Model
     public function parent(): BelongsTo { return $this->belongsTo(self::class, 'parent_id'); }
     public function children(): HasMany { return $this->hasMany(self::class, 'parent_id')->orderBy('sort_order'); }
     public function products(): HasMany { return $this->hasMany(Product::class); }
+    public function pathLabel(): string {
+        $names = []; $seen = []; $node = $this;
+        while ($node && !isset($seen[$node->id])) {
+            $seen[$node->id] = true; array_unshift($names, $node->name); $node = $node->parent;
+        }
+        return implode(' › ', $names);
+    }
 
     protected static function booted(): void
     {

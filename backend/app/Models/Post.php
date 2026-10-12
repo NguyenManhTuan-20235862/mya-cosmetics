@@ -18,6 +18,10 @@ class Post extends Model
     protected static function booted(): void
     {
         static::saving(function (self $post) {
+            if ($post->author_id && (!$post->exists || $post->isDirty('author_id')) &&
+                !User::whereKey($post->author_id)->whereIn('role', ['admin', 'staff'])->where('is_active', true)->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['author_id' => 'Tác giả mới phải là admin/staff đang hoạt động.']);
+            }
             if ($post->is_published) { $post->published_at ??= now(); }
         });
     }

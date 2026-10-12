@@ -58,14 +58,23 @@ Quyền chỉ đọc ở trên là kết quả giai đoạn 1. Giai đoạn 2 đ
 - Staff nhập/xuất/hỏng kho, không adjust hoặc return/sale tự do; lô phát sinh khóa ngày/mã lô để bảo vệ lịch sử, action đối soát metadata làm khi hoàn thiện kho. Coupon/points vẫn OFF, chưa có checkout công khai hoặc payment/Zalo.
 - Smoke đơn, resource cũ, nền quyền và audit DB thật đã PASS; build PHP production PASS. Migration up/down/reapply và constraints đã qua kiểm chứng DB tạm. Hai process xác nhận cùng tranh 5 hàng đã thực sự chờ lock đồng thời: một thành công, một bị từ chối, không oversell hoặc ghi dở dang; audit DB tạm 14 nhóm đều 0, DB tạm đã được xóa. Không để lại đơn mẫu trên DB thật.
 
+## Giai đoạn 3 — catalog, cảnh báo và CSV
+
+Đã triển khai Cài đặt (`/admin/shop-settings`), Cảnh báo kho (`/admin/stock-alerts`), Nhập CSV (`/admin/import-products`) và staff view sản phẩm/SKU/ảnh. Xem [hướng dẫn](catalog.md).
+
+- SettingsService whitelist ngưỡng 5/30 mặc định, audit before/after, cache invalidation sau commit. Migration MS thêm shop_settings, nay **29 bảng/1 view, 12 migration**; backup `.local-backups/pre-catalog-20261012.dump`.
+- CatalogService dùng chung UI/CSV, product không thiếu SKU, khóa mã SKU có lịch sử và tắt product khi tắt SKU cuối. Catalog thêm giá/tồn/lọc/tìm SKU; lô có cảnh báo và bộ lọc HSD; media staff chỉ catalog.
+- CSV UTF-8 2 MB/1000 dòng/200 nhóm, preview riêng tư, chỉ tạo mới, transaction từng nhóm, validate lại khi ghi, lỗi theo nhóm/download, audit counts, chống formula CSV; không package hoặc bảng imports mới.
+- Smoke catalog mới, resource cũ và luồng đơn đều PASS; migration up/down/reapply và hai đơn tranh hàng trên DB tạm PASS, audit 14 nhóm đều 0 và DB tạm đã dọn. PHP production build PASS. Không viết checkout hoặc bật coupon/points.
+
 ## Phần tiếp theo
 
 | Giai đoạn | Trạng thái |
 |---|---|
 | 2. Đơn hàng + kho theo đơn | Đã hoàn thành và kiểm chứng; coupon/điểm tắt |
-| 3. Hoàn thiện catalog/kho | Quyền đọc đã làm sớm; CSV, cảnh báo và Cài đặt MS chưa làm |
+| 3. Hoàn thiện catalog/kho | Đã triển khai và kiểm chứng; xem catalog.md |
 | 4. Coupon, review, tư vấn | Chưa làm phần bổ sung; tư vấn hiện có vẫn admin xử lý |
 | 5. Điểm, Dashboard, báo cáo | Chưa làm; M2/điểm/tỷ lệ chưa bật |
 | 6. Phụ trợ | Hoãn; M3/M4, OAuth, schema, retry UI theo nhu cầu |
 
-Tiếp theo là giai đoạn 3: cảnh báo tồn/hạn, Cài đặt và CSV. Checkout Next.js chưa được viết trong giai đoạn 2.
+Tiếp theo là giai đoạn 4: coupon, review và tư vấn. Checkout Next.js chưa được viết.
