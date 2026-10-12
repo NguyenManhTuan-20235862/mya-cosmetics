@@ -35,8 +35,13 @@ try {
     $report=app(ReportService::class)->dashboard($admin,$filters);
     reportCheck((int)$report['finance']['count']===1 && (int)$report['finance']['total']===210000,'Delivered net/order total wrong.');
     reportCheck((int)$report['top'][0]->quantity===2 && (int)$report['returns']===1,'FEFO top or returned history wrong.');
+    reportCheck(array_sum(array_column($report['delivery_trend']['points'],'value'))===210000,'Delivered chart does not match report total.');
+    $flow=$report['order_flow']['points'];
+    reportCheck(array_sum(array_column($flow,'new'))>=2 && array_sum(array_column($flow,'returned'))>=1,'Order history chart missed transitions.');
+    reportCheck($report['stock_chart']['expired']+$report['stock_chart']['expiring']===$report['expiry'],'Expiry chart does not match alert total.');
     $staffReport=app(ReportService::class)->dashboard($staff,$filters);
-    reportCheck(!isset($staffReport['finance']) && !isset($staffReport['top']) && !isset($staffReport['daily']),'Staff financial DTO leaked.');
+    reportCheck(!isset($staffReport['finance']) && !isset($staffReport['top']) && !isset($staffReport['daily']) && !isset($staffReport['delivery_trend']),'Staff financial DTO leaked.');
+    reportCheck(isset($staffReport['order_flow'],$staffReport['stock_chart']),'Staff operational charts missing.');
     $service=app(ReportExportService::class);
     reportReject(fn()=>$service->request($staff,'orders',$filters));
     reportReject(fn()=>$service->request($admin,'contacts',$filters,'short','wrong'));
@@ -55,7 +60,7 @@ try {
     reportCheck(str_contains($inventoryCsv,$sku->sku) && !str_contains($inventoryCsv,'12345'),'Staff inventory CSV wrong or cost leaked.');
     $panel=\Filament\Facades\Filament::getPanel('admin');\Filament\Facades\Filament::setCurrentPanel($panel);\Filament\Facades\Filament::bootCurrentPanel();
     $dashboard=Livewire::actingAs($admin)->test(\App\Filament\Pages\Dashboard::class);
-    reportCheck(str_contains($dashboard->html(),'Giá trị đơn đã giao'),'Admin dashboard did not render finance.');
+    reportCheck(str_contains($dashboard->html(),'Giá trị đơn đã giao') && str_contains($dashboard->html(),'Diễn biến đơn hàng') && str_contains($dashboard->html(),'SKU tồn thấp nhất'),'Admin dashboard charts did not render.');
     $future=now('Asia/Ho_Chi_Minh')->addDays(10)->toDateString();
     $dashboard->set('from',$future)->set('to',$future)->call('apply');
     reportCheck(str_contains($dashboard->html(),'Chưa có đơn đã giao trong kỳ.'),'Dashboard date filter did not apply.');
