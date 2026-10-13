@@ -5,6 +5,7 @@ use Filament\PanelProvider;
 class AdminPanelProvider extends PanelProvider {
     public function panel(Panel $panel): Panel {
         return $panel->default()->id('admin')->path('admin')->login()->databaseTransactions()
+            ->multiFactorAuthentication([\Filament\Auth\MultiFactor\App\AppAuthentication::make()->recoverable()->brandName('Mya Cosmetics')->codeWindow(1)])
             ->sidebarCollapsibleOnDesktop()
             ->brandName('Mya Cosmetics')->profile(\App\Filament\Pages\EditProfile::class, isSimple: false)
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')

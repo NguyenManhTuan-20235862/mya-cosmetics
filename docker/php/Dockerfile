@@ -15,4 +15,5 @@ COPY backend/ ./
 RUN composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader \
     && php artisan filament:assets \
     && chown -R www-data:www-data storage bootstrap/cache
+USER www-data
 CMD ["php-fpm"]

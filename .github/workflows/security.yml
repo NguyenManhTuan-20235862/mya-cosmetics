@@ -1,0 +1,50 @@
+name: Security and build checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.20.0'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: python3 tools/scan-secrets.py
+      - run: npm ci && npm audit --omit=dev --audit-level=moderate && npm run lint && npx tsc --noEmit && npm run build
+        working-directory: frontend
+      - name: Report development dependency advisories (including unpatched braces)
+        run: npm audit --audit-level=moderate
+        working-directory: frontend
+        continue-on-error: true
+      - run: docker build --target dev -t mya-security-php -f docker/php/Dockerfile .
+      - run: docker run --rm -v "$PWD/backend:/var/www/html" mya-security-php sh -c 'composer install --no-interaction --prefer-dist && composer audit --no-interaction && find app tools config routes -name "*.php" -exec php -l {} \;'
+      - name: Generate isolated test credentials
+        run: |
+          python3 - <<'PY'
+          import pathlib, secrets
+          values = {key: secrets.token_hex(24) for key in ['DB_PASSWORD', 'REDIS_PASSWORD', 'MINIO_ROOT_PASSWORD', 'ADMIN_PASSWORD']}
+          values['MINIO_ROOT_USER'] = 'ci_storage'
+          for folder in ['', 'backend/']:
+              source = pathlib.Path(folder + '.env.example').read_text()
+              for key, value in values.items():
+                  source = source.replace(key + '=\n', key + '=' + value + '\n')
+              pathlib.Path(folder + '.env').write_text(source)
+          PY
+      - name: Run security integration checks with disposable data
+        run: |
+          docker compose up -d --build postgres redis minio php nginx
+          docker compose exec -T php composer install --no-interaction --prefer-dist
+          docker compose exec -T php php artisan key:generate
+          docker compose exec -T php php artisan migrate --force
+          docker compose exec -T php php artisan db:seed --force
+          docker compose exec -T php php artisan storage:initialize
+          docker compose exec -T php php tools/storefront-http-smoke.php
+          docker compose exec -T php php tools/security-smoke.php
+          docker compose exec -T php php tools/foundation-smoke.php
+      - name: Stop isolated services
+        if: always()
+        run: docker compose down --volumes
+      # No deployment credentials and no privileged pull_request_target workflow.

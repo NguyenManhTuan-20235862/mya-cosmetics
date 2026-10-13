@@ -10,11 +10,11 @@ class StorefrontImage
 {
     public function store(UploadedFile $file,string $directory):string
     {
-        if(!in_array($directory,['products','banners','posts'],true))throw new \LogicException('Only public media can use this pipeline.');
+        if(!in_array($directory,['products','banners','posts','brands'],true))throw new \LogicException('Invalid image directory.');
         $bytes=method_exists($file,'get') ? $file->get() : file_get_contents($file->getRealPath());
         $result=$this->optimize($bytes);
         $path=$directory.'/'.Str::uuid().'.'.$result['extension'];
-        Storage::disk('s3')->put($path,$result['bytes'],['visibility'=>'private','ContentType'=>$result['mime'],'CacheControl'=>'public,max-age=31536000,immutable']);
+        Storage::disk('s3')->put($path,$result['bytes'],['visibility'=>'private','ContentType'=>$result['mime'],'CacheControl'=>$directory==='brands' ? 'private,no-store' : 'public,max-age=31536000,immutable']);
         return $path;
     }
 
@@ -24,9 +24,10 @@ class StorefrontImage
         if(!$info || strlen($bytes)>5*1024*1024 || $info[0]*$info[1]>16000000)throw ValidationException::withMessages(['image'=>'Ảnh không hợp lệ hoặc quá lớn. Giới hạn 5 MB và 16 triệu pixel.']);
         $extensions=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp','image/gif'=>'gif','image/avif'=>'avif'];
         $mime=$info['mime'];if(!isset($extensions[$mime]))throw ValidationException::withMessages(['image'=>'Định dạng ảnh không được hỗ trợ.']);
-        $original=['bytes'=>$bytes,'extension'=>$extensions[$mime],'mime'=>$mime];
-        // Preserve GIF animation and already-compressed formats unsupported by the installed GD build.
-        if(!in_array($mime,['image/jpeg','image/png'],true))return $original;
+        // Decode and re-encode every accepted format; never publish original uploaded bytes.
+        // GIF becomes a static PNG. Unsupported GD codecs are rejected rather than passed through.
+        if($mime==='image/gif')$mime='image/png';
+        if(($mime==='image/avif' && !function_exists('imageavif')) || ($mime==='image/webp' && !function_exists('imagewebp')))throw ValidationException::withMessages(['image'=>'Máy chủ chưa hỗ trợ giải mã định dạng này.']);
         $image=@imagecreatefromstring($bytes);if(!$image)throw ValidationException::withMessages(['image'=>'Không thể đọc ảnh.']);
         $orientation=$mime==='image/jpeg' ? $this->orientation($bytes):1;
         try{
@@ -35,8 +36,9 @@ class StorefrontImage
             if($angle){$rotated=imagerotate($image,$angle,0);if(!$rotated)throw new \RuntimeException('Image rotation failed.');imagedestroy($image);$image=$rotated;}
             $width=imagesx($image);$height=imagesy($image);$scale=min(1,2000/max($width,$height));
             if($scale<1){$target=imagecreatetruecolor((int)round($width*$scale),(int)round($height*$scale));imagealphablending($target,false);imagesavealpha($target,true);imagecopyresampled($target,$image,0,0,0,0,imagesx($target),imagesy($target),$width,$height);imagedestroy($image);$image=$target;}
-            ob_start();try{if($mime==='image/png'){imagesavealpha($image,true);imagepng($image,null,7);}else imagejpeg($image,null,82);$encoded=ob_get_contents();}finally{ob_end_clean();}
-            return $scale===1 && $orientation===1 && strlen($encoded)>=strlen($bytes) ? $original:['bytes'=>$encoded,'extension'=>$extensions[$mime],'mime'=>$mime];
+            ob_start();try{imagesavealpha($image,true);$ok=match($mime){'image/png'=>imagepng($image,null,7),'image/webp'=>imagewebp($image,null,82),'image/avif'=>imageavif($image,null,65),default=>imagejpeg($image,null,82)};$encoded=ob_get_contents();}finally{ob_end_clean();}
+            if(!$ok || !$encoded)throw new \RuntimeException('Image encoding failed.');
+            return ['bytes'=>$encoded,'extension'=>$extensions[$mime],'mime'=>$mime];
         }finally{imagedestroy($image);}
     }
 

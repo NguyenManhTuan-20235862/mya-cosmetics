@@ -128,3 +128,6 @@ Giai đoạn 4 đã bật coupon (customer, tiêu lượt confirmed), duyệt đ
 Giai đoạn 3 đã có Cài đặt, cảnh báo tồn/hạn và nhập CSV tạo mới, staff xem chi tiết catalog/SKU/ảnh. Xem [hướng dẫn catalog](docs/catalog.md). DB thêm shop_settings, hiện 29 bảng/1 view và 12 migration. Giai đoạn 4 đã bật coupon và thêm review/tư vấn; điểm thưởng hiện tạm hoãn.
 
 DB đã bổ sung địa chỉ, giỏ hàng, đơn hàng/chi tiết/lịch sử, coupon/lượt dùng, wishlist, review, điểm thưởng và OAuth theo file SQL gốc; xem [đối chiếu và thiết kế](docs/commerce.md). Không có phương thức hoặc giao dịch thanh toán, không tích hợp Zalo. Checkout/API và giao diện đã nối dữ liệu thật; xem [hướng dẫn tích hợp](docs/fe-be-integration.md) và [admin hiện có](docs/admin.md). Thêm Meilisearch/Scout khi được duyệt; cấu hình domain, HTTPS, backup PostgreSQL/R2 và CI trước deploy VPS.
+# Bảo mật
+
+Các thay đổi bảo mật, biến production mới và thứ tự cấp quyền DB/migration được ghi trong [docs/security.md](docs/security.md). Production cần `DB_APP_USERNAME` và `DB_APP_PASSWORD` riêng; không dùng tài khoản owner cho ứng dụng.

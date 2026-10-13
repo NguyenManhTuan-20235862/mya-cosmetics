@@ -1,6 +1,10 @@
 # Standalone file: do NOT merge with the development compose file.
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "10m", max-file: "3"}
 services:
   php:
+    logging: *logging
     image: mya-php:prod
     build: {context: ., dockerfile: docker/php/Dockerfile, target: prod}
     env_file: ./backend/.env
@@ -8,15 +12,44 @@ services:
       APP_ENV: production
       APP_DEBUG: "false"
       DB_DATABASE: ${DB_DATABASE}
-      DB_USERNAME: ${DB_USERNAME}
-      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      DB_USERNAME: ${DB_APP_USERNAME:?Set a distinct DB_APP_USERNAME}
+      DB_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD}
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+      REDIS_USERNAME: app
+      REDIS_PREFIX: mya_
       SESSION_SECURE_COOKIE: "true"
     restart: unless-stopped
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
+  db-provision:
+    profiles: ["tools"]
+    image: mya-php:prod
+    env_file: ./backend/.env
+    environment:
+      DB_HOST: postgres
+      DB_DATABASE: ${DB_DATABASE}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      DB_APP_USERNAME: ${DB_APP_USERNAME:?Set DB_APP_USERNAME}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD}
+    command: ["php", "tools/provision-db-role.php"]
+    depends_on:
+      postgres: {condition: service_healthy}
+  migrate:
+    profiles: ["tools"]
+    image: mya-php:prod
+    env_file: ./backend/.env
+    environment:
+      <<: *env
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    command: ["php", "artisan", "migrate", "--force"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
   nginx:
+    logging: *logging
     image: mya-nginx:prod
     build:
       context: .
@@ -26,6 +59,7 @@ services:
     restart: unless-stopped
     depends_on: [php]
   horizon:
+    logging: *logging
     image: mya-php:prod
     env_file: ./backend/.env
     environment: *env
@@ -37,6 +71,7 @@ services:
       redis: {condition: service_healthy}
       postgres: {condition: service_healthy}
   scheduler:
+    logging: *logging
     image: mya-php:prod
     env_file: ./backend/.env
     environment: *env
@@ -44,6 +79,7 @@ services:
     restart: unless-stopped
     depends_on: [php]
   frontend:
+    logging: *logging
     image: mya-frontend:prod
     build:
       context: .
@@ -60,6 +96,7 @@ services:
     restart: unless-stopped
     depends_on: [nginx]
   postgres:
+    logging: *logging
     image: postgres:16.10-alpine
     environment:
       POSTGRES_DB: ${DB_DATABASE}
@@ -73,13 +110,14 @@ services:
       timeout: 5s
       retries: 20
   redis:
-    image: redis:7.4.6-alpine
+    logging: *logging
+    image: mya-redis:7.4.6
+    build: {context: ., dockerfile: docker/redis/Dockerfile}
     environment: {REDIS_PASSWORD: "${REDIS_PASSWORD:?Set REDIS_PASSWORD}"}
-    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
     volumes: ["redisdata:/data"]
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli --user app ping | grep -q PONG"]
       interval: 5s
       timeout: 5s
       retries: 20

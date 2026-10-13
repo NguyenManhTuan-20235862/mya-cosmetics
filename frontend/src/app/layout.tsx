@@ -1,4 +1,5 @@
 import './globals.css';
+export const dynamic = 'force-dynamic'; // Fresh CSP nonce for every HTML render.
 import type { Metadata } from 'next';
 import { Be_Vietnam_Pro, Playfair_Display } from 'next/font/google';
 import { CartProvider } from '@/components/features/cart/cart-context';

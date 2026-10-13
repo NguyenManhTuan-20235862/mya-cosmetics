@@ -40,6 +40,7 @@ class AuditLogResource extends AdminResource
                 'created' => 'Tạo', 'updated' => 'Cập nhật', 'deleted' => 'Gỡ',
                 'account.created' => 'Tạo tài khoản', 'account.updated' => 'Sửa tài khoản',
                 'account.login' => 'Đăng nhập', 'account.password_changed' => 'Đổi mật khẩu',
+                'account.password_reset' => 'Đặt lại mật khẩu', 'account.mfa_enabled' => 'Bật xác thực hai bước', 'account.mfa_disabled' => 'Tắt xác thực hai bước',
                 'contact.contact_viewed' => 'Xem thông tin liên hệ',
                 'order.created' => 'Tạo đơn', 'order.contact_viewed' => 'Xem liên hệ đơn',
                 'order.contact_updated' => 'Sửa liên hệ đơn', 'order.adjusted' => 'Điều chỉnh đơn mới',
