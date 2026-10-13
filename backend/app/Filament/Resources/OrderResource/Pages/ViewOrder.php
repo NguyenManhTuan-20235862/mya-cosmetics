@@ -69,7 +69,7 @@ class ViewOrder extends \Filament\Resources\Pages\ViewRecord
 
     private function adjustAction(): Action
     {
-        return Action::make('adjust')->label('Điều chỉnh đơn mới')->visible(fn () => auth()->user()?->isAdmin() && $this->getRecord()->status === 'new')
+        return Action::make('adjust')->label('Điều chỉnh / chốt phí giao')->visible(fn () => auth()->user()?->isAdmin() && $this->getRecord()->status === 'new')
             ->authorize(fn () => auth()->user()?->isAdmin())->schema([
                 F\Hidden::make('expected_revision'),
                 ...OrderResource::itemFields(), F\Textarea::make('reason')->label('Lý do điều chỉnh')->required()->maxLength(2000),

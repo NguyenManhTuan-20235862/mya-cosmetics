@@ -1,0 +1,110 @@
+# Frontend ↔ backend: triển khai local
+
+Ngày cập nhật: 13/10/2026. Website mặc định đọc và ghi dữ liệu thật. Không thêm dependency, payment, Zalo, điểm thưởng, OAuth hoặc tìm kiếm Meilisearch.
+
+## Những phần đã nối
+
+| Nhóm | Hoạt động |
+|---|---|
+| G0 | Fetch theo URL browser/server, Sanctum cookie + CSRF, lỗi JSON, timeout và 204 |
+| G1 | Trang chủ, danh mục, danh sách, tìm kiếm không dấu, lọc cùng SKU, chi tiết/ảnh/tồn còn hạn từ DB |
+| G2 | Quote server 10 phút, checkout guest/customer, snapshot đơn, phí giao pending, kết quả và quyền đọc đơn |
+| G3 | Đăng ký/login/logout, hồ sơ, đổi/quên/reset mật khẩu, địa chỉ mặc định, lịch sử/chi tiết đơn của chính khách |
+| G4 | Giỏ DB, hợp nhất guest một lần khi login, wishlist theo customer, coupon customer và consume khi confirmed |
+| G5 | Bài đã xuất bản, form tư vấn lưu Filament, review text/rating từ đơn đã giao và chờ duyệt |
+| G6 | Build/TypeScript/lint, kiểm tra transaction/quyền/session/CSRF và hồi quy admin; scheduler dọn quyền guest/giỏ hết hạn |
+
+Chưa nghiệm thu tương tác toàn bộ website ở mobile/tablet/desktop trong lượt triển khai này: công cụ browser không kết nối localhost sau khi container khởi động lại. Kiểm tra HTTP/SSR và API chạy được. Chưa deploy hoặc xác nhận cấu hình domain/HTTPS/SMTP/R2 của VPS.
+
+DB local hiện chưa có catalog thật; trạng thái trống là đúng. Không tự seed hàng mẫu hoặc lấy fixture khi API lỗi. Nhập sản phẩm, SKU, ảnh và lô còn hạn trong admin để thử mua hàng trên website. `storage:initialize` local chỉ công khai GetObject cho products/, banners/, posts/; không công khai ảnh review hoặc CSV.
+
+## Chạy và kiểm tra
+
+```powershell
+docker compose up -d
+docker compose exec -T php php artisan migrate --force
+docker compose exec -T php php artisan schedule:list
+docker compose exec -T php php artisan storage:initialize
+```
+
+URL: shop `http://localhost:3000`, API health `http://localhost:8080/api/v1/health`, admin `http://localhost:8080/admin`, Horizon `http://localhost:8080/horizon`, MinIO console `http://localhost:9001`.
+
+`STOREFRONT_MODE=live` ở env gốc (Compose) và frontend. `preview` là chế độ duyệt fixture tách riêng; không chuyển ID/giỏ/tài khoản DEMO vào DB. Đổi chế độ bằng `docker compose up -d --force-recreate frontend`. Môi trường production cố định live. SSR dùng `API_URL=http://nginx/api/v1`; browser dùng `NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1`.
+
+Admin và customer cùng dùng web session trong v1. Mở shop bằng trình duyệt/profile khác với admin để thử customer/guest. Endpoint customer không biến admin thành customer hoặc tự logout admin. Không lưu password/token/địa chỉ/order snapshot vào localStorage trong live mode. SessionStorage chỉ giữ request UUID và hash của checkout chưa rõ kết quả.
+
+## Luồng đơn website
+
+1. Thêm SKU → giỏ lưu DB. Giỏ guest theo cookie opaque HttpOnly; customer theo user đã xác thực.
+2. Nhập người nhận → **Kiểm tra đơn hàng**. Server đọc giá/tồn/coupon thật, không tin giá và user ID từ trình duyệt.
+3. Xem số tiền và phí giao **chưa xác định** → **Xác nhận đặt hàng**.
+4. Đơn `new` xuất hiện trong **Bán hàng → Đơn hàng**. Chưa trừ kho hoặc tiêu lượt coupon.
+5. Chủ shop mở đơn → **Điều chỉnh / chốt phí giao** → nhập phí, lý do, xem tổng mới rồi lưu. Phí 0 chỉ là miễn phí sau bước chốt này.
+6. Staff/admin xác nhận → FEFO trừ kho và coupon consume cùng transaction. Chưa chốt phí hoặc hết kho/lượt mã thì giữ đơn mới, báo lỗi.
+7. Khách xem trạng thái ở đơn thành công/lịch sử. Các dòng bị tách theo lô được gộp khi hiển thị. Sau `delivered`, customer gửi đánh giá; staff duyệt ở admin.
+
+Guest không dùng coupon/điểm. Tài khoản mới không tự nhận đơn guest cũ. Đơn guest đọc được bằng cookie đã đặt trong tối đa 30 ngày; mất cookie không thể lấy lại chỉ bằng mã/SĐT. Đây là giới hạn kỹ thuật của v1, chưa có luồng xác minh số điện thoại.
+
+Khóa checkout unique theo chủ + UUID; cùng key/nội dung trả lại đơn đã lưu kể cả quote hết hạn, khác nội dung trả 409. Khi timeout/500, giữ giỏ và cùng key, không tuyên bố chắc chắn thất bại. Khi tải lại checkout, API tra cứu kết quả theo key và chủ. Sau thành công chỉ trừ các lượng đã duyệt khỏi giỏ, giữ lượng thêm sau đó.
+
+Không sửa tiền/tồn/điểm bằng CRUD công khai. Tổng của đơn pending là dự kiến chưa gồm phí giao; trang admin, phiếu in và CSV ghi rõ trạng thái phí. Nội dung chính sách và thông tin cửa hàng vẫn cần chủ shop duyệt trước public.
+
+## API chính
+
+Tất cả path bên dưới nằm trong `/api/v1`.
+
+| Method | Path | Quyền |
+|---|---|---|
+| GET | storefront, navigation, categories, brands, products, products/{slug} | Public, DTO cache Redis 30 giây, invalidation sau commit |
+| POST | catalog/hydrate | Chỉ đọc SKU công khai, giới hạn 100 IDs |
+| GET / PUT / DELETE | cart; cart/items/{variant} | Session guest/customer, PUT số lượng tuyệt đối |
+| POST | checkout/quote; checkout | Session, CSRF, rate limit, kiểm tra chủ/giỏ/quote |
+| GET | orders/{uuid}; checkout/requests/{key} | Chính customer hoặc guest có cookie quyền |
+| POST | customer/register, login, logout, forgot, reset | Cookie/CSRF; role customer do server đặt |
+| GET / PATCH | customer/me | Chính customer |
+| PUT | customer/password | Mật khẩu hiện tại + confirmation |
+| GET / POST | customer/addresses | Chính customer |
+| PUT / DELETE | customer/addresses/{id} | Scope chủ trước khi thao tác |
+| PUT | customer/addresses/{id}/default | Transaction + khóa user, một default |
+| GET | customer/orders; customer/wishlist | Chính customer |
+| PUT / DELETE | customer/wishlist/{product} | Chính customer |
+| GET | posts; posts/{slug}; products/{slug}/reviews | Chỉ bài đã xuất bản đúng thời điểm/review đã duyệt |
+| POST | contact | CSRF, rate limit, key chống gửi trùng |
+| POST | customer/orders/{id}/reviews | Chủ đơn đã giao, sản phẩm thuộc đơn, một review/product/order |
+
+Response single `{data}`; danh sách paginated `{data,meta}`. Tiền VND nguyên; ID JSON là string. Không trả giá vốn/lô hàng, ghi chú nội bộ, identity staff, khóa request hoặc model dump. `401/403/404/409/419/422/429` có ý nghĩa riêng; lỗi 5xx không đưa stack trace ra FE.
+
+Giỏ và wishlist hỗ trợ `?summary=1` để đọc ID/số lượng, không tải toàn bộ thông tin sản phẩm cho header. Wishlist đầy đủ phân trang 12 sản phẩm; hồ sơ có số đếm địa chỉ/yêu thích. API cá nhân và checkout không cache công khai. Chi tiết thay đổi, giới hạn và kiểm tra hiệu năng: [performance.md](performance.md).
+
+## DB và bảo trì
+
+Ba migration mới: `unaccent`; `orders.shipping_fee_status`, `checkout_requests`, `guest_order_access`, `contact_requests`; FK/index phục vụ kết quả tư vấn và cleanup. Đơn cũ backfill `final` qua default, không thay đổi tiền hay trạng thái. Không tạo lại bảng nghiệp vụ hiện có.
+
+Bước hiệu năng bổ sung migration `2026_10_13_000400_index_normalized_search.php`: cột tìm kiếm chuẩn hóa bằng trigger và GIN trigram indexes. Đã áp dụng local; giữ nguyên cấu trúc nghiệp vụ.
+
+Scheduler chạy `storefront:cleanup` lúc 02:00 giờ Việt Nam: chỉ xóa quyền guest hết hạn và giỏ guest không hoạt động 30 ngày. Không xóa đơn, giỏ customer, request idempotency hoặc dữ liệu tư vấn. Quote tự hết hạn ở Redis sau 10 phút. Không rollback/drop các bảng có request/order live khi triển khai.
+
+## Kiểm tra đã thực hiện
+
+```powershell
+docker compose exec -T php php tools/storefront-smoke.php
+docker compose exec -T php php tools/storefront-http-smoke.php
+docker compose exec -T php php tools/storefront-media-smoke.php
+docker compose exec -T php php tools/order-smoke.php
+docker compose exec -T php php tools/promotions-smoke.php
+docker compose exec -T php php tools/reports-smoke.php
+cd frontend
+npx tsc --noEmit
+npm run lint
+npm run build
+```
+
+Script storefront kiểm tra search/filter, DTO không lộ dữ liệu, giá/tồn, replay/ownership, fee gate/FEFO, cart/merge, địa chỉ/wishlist, contact, bài/review; script HTTP đi qua Sanctum, Redis session và CSRF thật; script media kiểm tra GetObject công khai đúng prefix và chặn ảnh review/CSV. Fixture DB được rollback; không giữ tài khoản/đơn kiểm tra. Các script chỉ cho chạy local.
+
+## Trước khi lên VPS
+
+- Domain frontend/API cùng parent domain, HTTPS, `SESSION_DOMAIN=.your-domain`, secure cookie, Sanctum hosts, CORS origin cụ thể. Chuyển tiếp Host/protocol và chỉ tin proxy thực.
+- Cấu hình SMTP (`MAIL_MAILER=smtp`, host/port/credentials/from) và `FRONTEND_URL` để link reset đúng shop. Local mail dùng log; chưa gửi mail ra dịch vụ bên ngoài.
+- R2/public ảnh và bucket riêng private cho CSV/ảnh review; không gắn public domain cho bucket có ảnh review riêng tư; endpoint/public URL/browser remotePatterns đúng domain. Backup PostgreSQL, thử migration trên bản sao, kiểm tra Horizon/scheduler.
+- Chủ shop nhập catalog thật, duyệt chính sách/địa chỉ/kênh liên hệ. Nghiệm thu browser với tài khoản customer và admin riêng, kiểm tra layout mobile và tình huống mất mạng.
+- Giữ robots noindex đến khi duyệt phát hành. Chưa nâng cấp SEO/cache/notifications/payment ngoài phạm vi.

@@ -36,6 +36,13 @@ services:
       php: {condition: service_started}
       redis: {condition: service_healthy}
       postgres: {condition: service_healthy}
+  scheduler:
+    image: mya-php:prod
+    env_file: ./backend/.env
+    environment: *env
+    command: ["php", "artisan", "schedule:work"]
+    restart: unless-stopped
+    depends_on: [php]
   frontend:
     image: mya-frontend:prod
     build:
@@ -47,6 +54,7 @@ services:
         NEXT_PUBLIC_STORAGE_URL: ${NEXT_PUBLIC_STORAGE_URL}
     environment:
       API_URL: http://nginx/api/v1
+      STOREFRONT_MODE: live
       NEXT_PUBLIC_STORAGE_URL: ${NEXT_PUBLIC_STORAGE_URL}
     ports: ["127.0.0.1:3000:3000"]
     restart: unless-stopped

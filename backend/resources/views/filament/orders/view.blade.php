@@ -25,8 +25,8 @@
                 <td>{{ number_format((int) $row['unit_price']) }} đ</td><td>{{ $row['quantity'] }}</td><td>{{ number_format($row['line_total']) }} đ</td>
             </tr>@endforeach</tbody>
         </table></div>
-        <p>Tiền hàng {{ number_format((int) $order->subtotal) }} đ · Giảm {{ number_format((int) $order->discount_amount) }} đ · Phí giao {{ number_format((int) $order->shipping_fee) }} đ</p>
-        <p><strong>Tổng: {{ number_format((int) $order->total) }} đ</strong></p>
+        <p>Tiền hàng {{ number_format((int) $order->subtotal) }} đ · Giảm {{ number_format((int) $order->discount_amount) }} đ · Phí giao {{ $order->shipping_fee_status === 'pending' ? 'Chưa chốt' : number_format((int) $order->shipping_fee).' đ' }}</p>
+        <p><strong>{{ $order->shipping_fee_status === 'pending' ? 'Tổng dự kiến (chưa gồm phí giao)' : 'Tổng' }}: {{ number_format((int) $order->total) }} đ</strong></p>
     </x-filament::section>
     <x-filament::section heading="Phân bổ kho theo lô" collapsible>
         @foreach ($order->items()->with('batch')->get() as $item)

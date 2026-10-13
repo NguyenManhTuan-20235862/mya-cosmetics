@@ -13,7 +13,7 @@ install:
 	$(DC) exec php php artisan storage:initialize
 	$(DC) exec php sh -c 'chown -R www-data:www-data storage bootstrap/cache && touch storage/framework/installed'
 	$(DC) exec frontend npm ci
-	$(DC) up -d --force-recreate php horizon frontend
+	$(DC) up -d --force-recreate php horizon scheduler frontend
 migrate:
 	$(DC) exec php php artisan migrate
 seed:

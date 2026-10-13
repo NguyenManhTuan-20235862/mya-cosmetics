@@ -8,9 +8,10 @@ class SettingsService
     public const DEFAULTS = ['low_stock_threshold' => 5, 'expiry_warning_days' => 30];
     private const CACHE_KEY = 'shop:inventory-settings:v1';
     public function read(): array {
-        return Cache::remember(self::CACHE_KEY, 60, fn () => array_replace(self::DEFAULTS,
-            ShopSetting::whereIn('key', array_keys(self::DEFAULTS))->pluck('value', 'key')->map(fn ($value) => (int) $value)->all()));
+        $read=fn()=>array_replace(self::DEFAULTS,ShopSetting::whereIn('key',array_keys(self::DEFAULTS))->pluck('value','key')->map(fn($value)=>(int)$value)->all());
+        return DB::transactionLevel()>0 ? $read() : Cache::remember(self::CACHE_KEY,60,$read);
     }
+    public function forget():void {Cache::forget(self::CACHE_KEY);}
     public function save(User $actor, array $input): void {
         abort_unless(User::find($actor->id)?->isAdmin(), 403);
         if (array_diff(array_keys($input), array_keys(self::DEFAULTS))) {

@@ -1,0 +1,1 @@
+export default function Loading() { return <main className="container catalog-page" aria-busy="true"><p role="status">Đang tải sản phẩm…</p><div className="product-grid catalog-skeleton">{[0, 1, 2, 3].map(n => <div key={n} />)}</div></main>; }

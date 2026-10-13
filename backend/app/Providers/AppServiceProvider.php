@@ -4,6 +4,15 @@ use Illuminate\Support\ServiceProvider;
 class AppServiceProvider extends ServiceProvider {
     public function register(): void {}
     public function boot(): void {
+        foreach([\App\Models\Product::class,\App\Models\ProductVariant::class,\App\Models\ProductImage::class,
+            \App\Models\Brand::class,\App\Models\Category::class,\App\Models\InventoryBatch::class,
+            \App\Models\Review::class,\App\Models\Banner::class,\App\Models\Post::class,\App\Models\ShopSetting::class] as $model) {
+            $model::observe(\App\Observers\PublicContentObserver::class);
+        }
+        foreach(['catalog'=>120,'storefront'=>60,'checkout-quote'=>15,'checkout-submit'=>5,'customer-auth'=>5,'storefront-contact'=>5] as $name=>$maximum) {
+            \Illuminate\Support\Facades\RateLimiter::for($name,fn($request)=>\Illuminate\Cache\RateLimiting\Limit::perMinute($maximum)->by($request->ip()));
+        }
+        \Illuminate\Auth\Notifications\ResetPassword::createUrlUsing(fn ($user, string $token) => rtrim(config('app.frontend_url'),'/').'/tai-khoan/dat-lai-mat-khau?token='.urlencode($token).'&email='.urlencode($user->email));
         foreach ([\App\Models\User::class, \App\Models\ContactMessage::class, \App\Models\Banner::class,
             \App\Models\Post::class, \App\Models\AuditLog::class, \App\Models\Order::class,
             \App\Models\Coupon::class, \App\Models\Review::class, \App\Models\Address::class,

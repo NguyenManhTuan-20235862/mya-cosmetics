@@ -51,10 +51,10 @@ class OrderService
                 'ward' => $data['ward'], 'street' => $data['street']], 'customer_note' => $data['customer_note'] ?? null];
     }
 
-    private function quote(User $actor, array $input, ?Order $existing = null): array
+    public function quote(?User $actor, array $input, ?Order $existing = null): array
     {
         $this->assertNoPromotions($input, $existing);
-        if (!$actor->isAdmin() && array_key_exists('discount_amount', $input)) {
+        if (!$actor?->isAdmin() && array_key_exists('discount_amount', $input)) {
             $this->invalid('Chỉ chủ shop được nhập giảm giá tay.', 'discount_amount');
         }
         $data = Validator::make($input, [
@@ -124,22 +124,28 @@ class OrderService
                     $this->invalid('Khách hàng không tồn tại hoặc bị khóa.', 'user_id');
                 }
             }
-            $order = (new Order())->forceFill($contact + collect($quote)->except('rows')->all() + [
-                'user_id' => $userId ?: null, 'status' => 'new', 'coupon_id' => null, 'coupon_code' => null, 'points_used' => 0,
-                'idempotency_key' => $input['idempotency_key'], 'order_code' => 'MYA-' . strtoupper(bin2hex(random_bytes(12))),
-            ]);
-            $order->save();
-            foreach ($quote['rows'] as $row) { (new OrderItem())->forceFill($row + ['order_id' => $order->id])->save(); }
-            $this->history($order, $actor, 'Tạo đơn nội bộ');
+            $order = $this->createQuoted($actor,$contact,$quote,$userId ?: null,'final',$input['idempotency_key'],'Tạo đơn nội bộ');
             app(AuditService::class)->record($actor, 'order.created', $order, ['status' => 'new'] + $order->only(['subtotal', 'discount_amount', 'shipping_fee', 'total']));
             return $order->refresh();
         }, 3);
     }
 
-    public function history(Order $order, User $actor, ?string $note): void
+    /** Internal persistence core. Call only after actor/ownership validation, inside a transaction. */
+    public function createQuoted(?User $actor,array $contact,array $quote,?int $userId,string $shippingStatus,string $key,string $note): Order
+    {
+        if (DB::transactionLevel()===0) throw new \LogicException('Order creation requires a transaction.');
+        $order=(new Order())->forceFill($contact+collect($quote)->except('rows')->all()+[
+            'user_id'=>$userId,'status'=>'new','points_used'=>0,'shipping_fee_status'=>$shippingStatus,
+            'idempotency_key'=>$key,'order_code'=>'MYA-'.strtoupper(bin2hex(random_bytes(12))),
+        ]);$order->save();
+        foreach($quote['rows'] as $row)(new OrderItem())->forceFill($row+['order_id'=>$order->id])->save();
+        $this->history($order,$actor,$note);return $order->refresh();
+    }
+
+    public function history(Order $order, ?User $actor, ?string $note): void
     {
         (new OrderStatusHistory())->forceFill(['order_id' => $order->id, 'status' => $order->status,
-            'changed_by' => $actor->id, 'note' => $note])->save();
+            'changed_by' => $actor?->id, 'note' => $note])->save();
     }
 
     public function locked(string $id, string $expected): Order
@@ -183,7 +189,7 @@ class OrderService
             $before = $order->only(['subtotal', 'discount_amount', 'shipping_fee', 'total']);
             $order->items()->delete();
             foreach ($quote['rows'] as $row) { (new OrderItem())->forceFill($row + ['order_id' => $id])->save(); }
-            $order->forceFill(collect($quote)->except('rows')->all())->save();
+            $order->forceFill(collect($quote)->except('rows')->all() + ['shipping_fee_status'=>'final'])->save();
             $this->history($order, $actor, 'Điều chỉnh: ' . $input['reason']);
             $changes = ['fields' => ['items', 'shipping_fee', 'discount_amount', 'total']];
             foreach ($before as $field => $value) { $changes[$field] = ['before' => $value, 'after' => $order->$field]; }
@@ -215,7 +221,7 @@ class OrderService
     public function revision(Order $order): string
     {
         return hash('sha256', json_encode([$order->only(['status', 'receiver_name', 'receiver_phone', 'receiver_email',
-            'shipping_address', 'customer_note', 'subtotal', 'shipping_fee', 'discount_amount', 'coupon_id', 'coupon_code']),
+            'shipping_address', 'customer_note', 'subtotal', 'shipping_fee', 'shipping_fee_status', 'discount_amount', 'coupon_id', 'coupon_code']),
             $order->items()->orderBy('id')->get(['id', 'variant_id', 'quantity', 'unit_price'])->toArray()]));
     }
 

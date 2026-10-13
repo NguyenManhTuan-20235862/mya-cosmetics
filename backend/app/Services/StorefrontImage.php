@@ -1,0 +1,55 @@
+<?php
+namespace App\Services;
+
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class StorefrontImage
+{
+    public function store(UploadedFile $file,string $directory):string
+    {
+        if(!in_array($directory,['products','banners','posts'],true))throw new \LogicException('Only public media can use this pipeline.');
+        $bytes=method_exists($file,'get') ? $file->get() : file_get_contents($file->getRealPath());
+        $result=$this->optimize($bytes);
+        $path=$directory.'/'.Str::uuid().'.'.$result['extension'];
+        Storage::disk('s3')->put($path,$result['bytes'],['visibility'=>'private','ContentType'=>$result['mime'],'CacheControl'=>'public,max-age=31536000,immutable']);
+        return $path;
+    }
+
+    public function optimize(string $bytes):array
+    {
+        $info=@getimagesizefromstring($bytes);
+        if(!$info || strlen($bytes)>5*1024*1024 || $info[0]*$info[1]>16000000)throw ValidationException::withMessages(['image'=>'Ảnh không hợp lệ hoặc quá lớn. Giới hạn 5 MB và 16 triệu pixel.']);
+        $extensions=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp','image/gif'=>'gif','image/avif'=>'avif'];
+        $mime=$info['mime'];if(!isset($extensions[$mime]))throw ValidationException::withMessages(['image'=>'Định dạng ảnh không được hỗ trợ.']);
+        $original=['bytes'=>$bytes,'extension'=>$extensions[$mime],'mime'=>$mime];
+        // Preserve GIF animation and already-compressed formats unsupported by the installed GD build.
+        if(!in_array($mime,['image/jpeg','image/png'],true))return $original;
+        $image=@imagecreatefromstring($bytes);if(!$image)throw ValidationException::withMessages(['image'=>'Không thể đọc ảnh.']);
+        $orientation=$mime==='image/jpeg' ? $this->orientation($bytes):1;
+        try{
+            if(in_array($orientation,[2,4,5,7],true))imageflip($image,in_array($orientation,[4,5],true) ? IMG_FLIP_VERTICAL:IMG_FLIP_HORIZONTAL);
+            $angle=match($orientation){3=>180,5,6,7=>-90,8=>90,default=>0};
+            if($angle){$rotated=imagerotate($image,$angle,0);if(!$rotated)throw new \RuntimeException('Image rotation failed.');imagedestroy($image);$image=$rotated;}
+            $width=imagesx($image);$height=imagesy($image);$scale=min(1,2000/max($width,$height));
+            if($scale<1){$target=imagecreatetruecolor((int)round($width*$scale),(int)round($height*$scale));imagealphablending($target,false);imagesavealpha($target,true);imagecopyresampled($target,$image,0,0,0,0,imagesx($target),imagesy($target),$width,$height);imagedestroy($image);$image=$target;}
+            ob_start();try{if($mime==='image/png'){imagesavealpha($image,true);imagepng($image,null,7);}else imagejpeg($image,null,82);$encoded=ob_get_contents();}finally{ob_end_clean();}
+            return $scale===1 && $orientation===1 && strlen($encoded)>=strlen($bytes) ? $original:['bytes'=>$encoded,'extension'=>$extensions[$mime],'mime'=>$mime];
+        }finally{imagedestroy($image);}
+    }
+
+    private function orientation(string $jpeg):int
+    {
+        // Read the small EXIF orientation field without requiring another PHP extension.
+        $offset=2;$length=strlen($jpeg);
+        while($offset+4<$length && ord($jpeg[$offset])===255){$marker=ord($jpeg[$offset+1]);if(in_array($marker,[218,217],true))break;$size=unpack('n',substr($jpeg,$offset+2,2))[1];if($size<2 || $offset+2+$size>$length)break;
+            $segment=substr($jpeg,$offset+4,$size-2);$offset+=2+$size;
+            if($marker!==225 || !str_starts_with($segment,"Exif\0\0"))continue;
+            $tiff=substr($segment,6);$little=str_starts_with($tiff,'II');if(strlen($tiff)<8 || (!$little && !str_starts_with($tiff,'MM')))return 1;
+            $word=fn($s)=>unpack($little?'v':'n',$s)[1];$long=fn($s)=>unpack($little?'V':'N',$s)[1];$ifd=$long(substr($tiff,4,4));if($ifd+2>strlen($tiff))return 1;
+            $count=$word(substr($tiff,$ifd,2));for($i=0;$i<$count;$i++){$at=$ifd+2+12*$i;if($at+12>strlen($tiff))break;if($word(substr($tiff,$at,2))===274 && $word(substr($tiff,$at+2,2))===3 && $long(substr($tiff,$at+4,4))===1){$value=$word(substr($tiff,$at+8,2));return $value>=1 && $value<=8 ? $value:1;}}
+        }return 1;
+    }
+}

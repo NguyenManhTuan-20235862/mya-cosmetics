@@ -1,0 +1,49 @@
+<?php
+// Real Laravel middleware, Redis session and CSRF; all DB fixtures rolled back.
+require __DIR__.'/../vendor/autoload.php';$app=require __DIR__.'/../bootstrap/app.php';$kernel=$app->make(\Illuminate\Contracts\Http\Kernel::class);$kernel->bootstrap();
+if(!app()->environment('local'))throw new RuntimeException('Local only.');
+use Illuminate\Support\Facades\{Auth,DB};
+use Illuminate\Http\Request;
+$cookies=[];
+function httpCall(string $method,string $path,array $data=[],bool $csrf=true){global $cookies,$kernel;
+    Auth::forgetGuards();$server=['HTTP_ACCEPT'=>'application/json','HTTP_ORIGIN'=>'http://localhost:3000','CONTENT_TYPE'=>'application/json','REMOTE_ADDR'=>'127.0.0.99'];
+    if($csrf && isset($cookies['XSRF-TOKEN']))$server['HTTP_X_XSRF_TOKEN']=$cookies['XSRF-TOKEN'];
+    $r=Request::create('http://localhost:8080'.$path,$method,[],$cookies,[],$server,json_encode($data));
+    $response=$kernel->handle($r);foreach($response->headers->getCookies() as $cookie)$cookies[$cookie->getName()]=$cookie->getValue();$kernel->terminate($r,$response);return $response;
+}
+function httpExpect($response,int $status){if($response->getStatusCode()!==$status)throw new RuntimeException('Expected '.$status.', got '.$response->getStatusCode().': '.$response->getContent());}
+DB::beginTransaction();
+$quoteId=null;
+try{
+    httpExpect(httpCall('GET','/sanctum/csrf-cookie'),204);
+    httpExpect(httpCall('POST','/api/v1/customer/login',['email'=>'nobody@example.test','password'=>'unused'],false),419);
+    $admin=\App\Models\User::where('role','admin')->where('is_active',true)->firstOrFail();$suffix=bin2hex(random_bytes(5));
+    $product=\App\Models\Product::create(['name'=>'HTTP product','slug'=>'http-'.$suffix,'is_active'=>true]);$variant=$product->variants()->create(['sku'=>'HTTP-'.$suffix,'name'=>'Default','price'=>150000,'is_active'=>true]);
+    app(\App\Services\InventoryService::class)->receive(['variant_id'=>$variant->id,'batch_code'=>'HTTP-'.$suffix,'expiry_date'=>now()->addYear()->toDateString()],5,$admin->id);
+    httpExpect(httpCall('GET','/api/v1/cart'),200);httpExpect(httpCall('PUT','/api/v1/cart/items/'.$variant->id,['quantity'=>2]),200);
+    $summary=httpCall('GET','/api/v1/cart?summary=1');httpExpect($summary,200);$summaryData=json_decode($summary->getContent(),true)['data'];
+    if($summaryData['detailed'] || $summaryData['products']!==[] || $summaryData['entries'][0]['quantity']!==2)throw new RuntimeException('Cart summary incorrect.');
+    $input=['receiver_name'=>'HTTP fixture','receiver_phone'=>'0900000001','province'=>'Test','ward'=>'Test','street'=>'Test','items'=>[['variant_id'=>$variant->id,'quantity'=>1]],'coupon_code'=>null];
+    $quote=httpCall('POST','/api/v1/checkout/quote',$input);httpExpect($quote,200);$quoteId=json_decode($quote->getContent(),true)['data']['quote_id'];$key=(string)\Illuminate\Support\Str::uuid();
+    $checkout=httpCall('POST','/api/v1/checkout',$input+['request_key'=>$key,'quote_id'=>$quoteId]);httpExpect($checkout,201);$orderId=json_decode($checkout->getContent(),true)['data']['id'];
+    httpExpect(httpCall('GET','/api/v1/orders/'.$orderId),200);httpExpect(httpCall('POST','/api/v1/checkout',$input+['request_key'=>$key,'quote_id'=>$quoteId]),201);
+    httpExpect(httpCall('GET','/api/v1/checkout/requests/'.$key),200);$original=$cookies;$cookies=[];httpExpect(httpCall('GET','/api/v1/orders/'.$orderId),404);$cookies=$original;
+    $email='http-'.bin2hex(random_bytes(5)).'@example.test';$password=bin2hex(random_bytes(20));
+    httpExpect(httpCall('POST','/api/v1/customer/register',['name'=>'HTTP smoke','email'=>$email,'password'=>$password,'password_confirmation'=>$password,'role'=>'admin']),201);
+    $me=httpCall('GET','/api/v1/customer/me');httpExpect($me,200);
+    $profile=json_decode($me->getContent(),true)['data'];if($profile['addresses_count']!==0 || $profile['wishlist_count']!==0)throw new RuntimeException('Profile counts incorrect.');
+    $saved=httpCall('PUT','/api/v1/customer/wishlist/'.$product->id.'?summary=1');httpExpect($saved,200);$savedData=json_decode($saved->getContent(),true)['data'];
+    if($savedData['products']!==[] || $savedData['ids']!==[$product->id])throw new RuntimeException('Wishlist summary incorrect.');
+    $saved=httpCall('GET','/api/v1/customer/wishlist');httpExpect($saved,200);$savedData=json_decode($saved->getContent(),true);
+    if($savedData['meta']['total']!==1 || count($savedData['data']['products'])!==1 || isset($savedData['data']['products'][0]['description']))throw new RuntimeException('Wishlist compact pagination incorrect.');
+    $u=\App\Models\User::where('email',$email)->firstOrFail();if($u->role!=='customer')throw new RuntimeException('Role injection');
+    httpExpect(httpCall('GET','/api/v1/orders/'.$orderId),404);
+    $cart=httpCall('GET','/api/v1/cart');httpExpect($cart,200);if(json_decode($cart->getContent(),true)['data']['entries'][0]['quantity']!==1)throw new RuntimeException('HTTP guest merge failed');
+    httpExpect(httpCall('GET','/api/v1/cart'),200);httpExpect(httpCall('GET','/api/v1/customer/addresses'),200);
+    httpExpect(httpCall('POST','/api/v1/customer/logout'),204);httpExpect(httpCall('GET','/api/v1/customer/me'),401);
+    httpExpect(httpCall('GET','/sanctum/csrf-cookie'),204);httpExpect(httpCall('POST','/api/v1/customer/login',['email'=>$email,'password'=>$password]),200);
+    httpExpect(httpCall('GET','/api/v1/customer/me'),200);httpExpect(httpCall('POST','/api/v1/customer/logout'),204);
+    $admin=\App\Models\User::where('role','admin')->firstOrFail();httpExpect(httpCall('GET','/sanctum/csrf-cookie'),204);
+    httpExpect(httpCall('POST','/api/v1/customer/login',['email'=>$admin->email,'password'=>'not-admin-password']),422);
+    echo "PASS: HTTP guest cart/quote/checkout/replay/cookie isolation, customer merge without claiming guest order, CSRF 419, customer role/session/login/logout, address middleware, admin endpoint rejection; DB rolled back\n";
+}finally{DB::rollBack();Auth::forgetGuards();app('session')->driver()->invalidate();if($quoteId)\Illuminate\Support\Facades\Cache::forget('checkout:quote:'.$quoteId);}

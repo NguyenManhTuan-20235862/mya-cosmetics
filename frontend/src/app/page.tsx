@@ -1,9 +1,14 @@
-import { api } from '@/lib/api';
-import type { Health } from '@/types/health';
-export const dynamic = 'force-dynamic';
+import { getHomepageData } from '@/services/homepage';
+import { StorefrontProvider } from '@/components/features/storefront/storefront-context';
+import { Header } from '@/components/features/storefront/header';
+import { Footer } from '@/components/features/storefront/footer';
+import { Hero } from '@/components/features/homepage/hero';
+import { Categories } from '@/components/features/homepage/categories';
+import { Editorial } from '@/components/features/homepage/editorial';
+import { ProductExplorer, Offers } from '@/components/features/products/product-explorer';
+import { LazyQuickView as QuickView } from '@/components/features/products/lazy-quick-view';
+
 export default async function Home() {
-  let health: Health | null = null;
-  let error = '';
-  try { health = await api<Health>('/health'); } catch (e) { error = e instanceof Error ? e.message : 'API unavailable'; }
-  return <main className="mx-auto max-w-2xl p-10"><h1 className="text-3xl font-semibold">Mya Cosmetics</h1><p className="mt-3 text-gray-600">Khung catalog và quản trị đã sẵn sàng.</p><section className="mt-8 rounded-xl border p-6"><h2 className="text-xl font-medium">Kết nối hạ tầng</h2>{health ? <ul className="mt-4 space-y-2"><li>API: {health.status}</li><li>PostgreSQL: {health.database}</li><li>Redis: {health.redis}</li></ul> : <p className="mt-4 text-red-700">{error}</p>}</section></main>;
+  const data = await getHomepageData();
+  return <StorefrontProvider data={data}><div id="top" /><a className="skip-link" href="#main-content">Bỏ qua điều hướng</a><Header /><main id="main-content">{data.source==='preview' && <div className="preview-notice"><span aria-hidden="true" />Bản xem trước <span className="notice-divider">/</span> Sản phẩm, ảnh & giá minh họa</div>}<Hero hero={data.hero} /><Categories /><ProductExplorer /><Editorial /><Offers /></main><Footer /><QuickView /></StorefrontProvider>;
 }

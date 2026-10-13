@@ -85,6 +85,7 @@ class OrderResource extends AdminResource
             T\TextColumn::make('shipping_address.ward')->label('Phường / xã'),
             T\TextColumn::make('items_sum_quantity')->label('Số món'),
             T\TextColumn::make('total')->label('Tổng tiền')->money('VND')->sortable(),
+            T\TextColumn::make('shipping_fee_status')->label('Phí giao')->badge()->formatStateUsing(fn($state)=>$state==='pending' ? 'Chưa chốt (tổng dự kiến)' : 'Đã chốt'),
             T\TextColumn::make('tracking_code')->label('Vận đơn')->searchable()->toggleable(isToggledHiddenByDefault: true),
         ])->filters([
             Filters\SelectFilter::make('status')->label('Trạng thái')->options(OrderService::STATUSES),

@@ -1,6 +1,16 @@
 <?php
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\{DB,Schedule};
+Artisan::command('storefront:cleanup',function(){
+    $expired=DB::table('guest_order_access')->where('expires_at','<=',now())->delete();
+    $count=0;
+    \App\Models\Cart::whereNotNull('session_id')->where('updated_at','<',now()->subDays(30))->select('id')->chunkById(100,function($rows)use(&$count){
+        foreach($rows as $row)DB::transaction(function()use($row,&$count){$cart=\App\Models\Cart::whereKey($row->id)->lockForUpdate()->first();if($cart && $cart->session_id && $cart->updated_at->lt(now()->subDays(30))){$cart->delete();++$count;}});
+    });
+    $this->info("Expired access: $expired; inactive guest carts: $count. Orders and durable request keys retained.");
+})->purpose('Remove expired guest access and inactive guest carts; retain all orders');
+Schedule::command('storefront:cleanup')->dailyAt('02:00')->timezone('Asia/Ho_Chi_Minh')->withoutOverlapping();
 Artisan::command('storage:initialize', function () {
     if (!app()->environment('local') || parse_url(config('filesystems.disks.s3.endpoint'), PHP_URL_HOST) !== 'minio') {
         throw new RuntimeException('This command initializes local MinIO only.');
@@ -11,5 +21,10 @@ Artisan::command('storage:initialize', function () {
     $exports = config('filesystems.disks.private_exports.bucket');
     if ($exports === $bucket) { throw new RuntimeException('Export bucket must differ from catalog image bucket.'); }
     if (!$client->doesBucketExistV2($exports)) { $client->createBucket(['Bucket' => $exports]); }
+    // Public storefront media only. Keep legacy review photos and all exports private.
+    $client->putBucketPolicy(['Bucket'=>$bucket,'Policy'=>json_encode([
+        'Version'=>'2012-10-17','Statement'=>[['Effect'=>'Allow','Principal'=>'*','Action'=>['s3:GetObject'],
+            'Resource'=>array_map(fn($prefix)=>"arn:aws:s3:::$bucket/$prefix/*",['products','banners','posts'])]],
+    ],JSON_UNESCAPED_SLASHES)]);
     $this->info('Local image and private export buckets are ready.');
 })->purpose('Initialize the local MinIO bucket');

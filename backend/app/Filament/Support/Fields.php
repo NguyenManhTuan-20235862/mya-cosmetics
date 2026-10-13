@@ -35,6 +35,7 @@ class Fields
         return FileUpload::make($name)->label($label)->disk('s3')->directory($directory)->visibility('private')
             ->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'])
             ->maxSize(5120)->maxFiles(1)
+            ->saveUploadedFileUsing(fn(\Livewire\Features\SupportFileUploads\TemporaryUploadedFile $file)=>app(\App\Services\StorefrontImage::class)->store($file,$directory))
             ->getUploadedFileUsing(function (string $file): ?array {
                 $disk = Storage::disk('s3');
                 if (!$disk->exists($file)) { return null; }

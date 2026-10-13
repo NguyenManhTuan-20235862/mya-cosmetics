@@ -71,13 +71,13 @@ class ReportExportService
     {
         $f=app(ReportService::class)->filters($input);
         if (in_array($type,['orders','contacts','delivered'],true)) {
-            $columns=['id','order_code','status','subtotal','discount_amount','shipping_fee','total','coupon_code','created_at','delivered_at'];
+            $columns=['id','order_code','status','subtotal','discount_amount','shipping_fee','shipping_fee_status','total','coupon_code','created_at','delivered_at'];
             if ($type==='contacts') { $columns=array_merge($columns,['receiver_name','receiver_phone','receiver_email','shipping_address']); }
             $q=DB::table('orders')->select($columns); $date=$type==='delivered'?'delivered_at':'created_at';
             if ($type==='delivered') { $q->where('status','delivered'); }
             if ($type!=='delivered' && $f['status']) { $q->where('status',$f['status']); }
             if ($f['sku']) { $q->whereExists(fn($q)=>$q->selectRaw('1')->from('order_items')->whereColumn('order_id','orders.id')->where('sku',$f['sku'])); }
-            yield $type==='contacts' ? ['Mã đơn','Trạng thái','Tiền hàng','Giảm giá','Phí giao','Tổng','Coupon','Tạo lúc','Giao lúc','Người nhận','Điện thoại','Email','Địa chỉ'] : ['Mã đơn','Trạng thái','Tiền hàng','Giảm giá','Phí giao','Tổng','Coupon','Tạo lúc','Giao lúc'];
+            yield $type==='contacts' ? ['Mã đơn','Trạng thái','Tiền hàng','Giảm giá','Phí giao','Trạng thái phí giao','Tổng (dự kiến nếu chưa chốt phí)','Coupon','Tạo lúc','Giao lúc','Người nhận','Điện thoại','Email','Địa chỉ'] : ['Mã đơn','Trạng thái','Tiền hàng','Giảm giá','Phí giao','Trạng thái phí giao','Tổng (dự kiến nếu chưa chốt phí)','Coupon','Tạo lúc','Giao lúc'];
         } elseif ($type==='inventory') {
             $q=DB::table('inventory_movements as m')->join('inventory_batches as b','b.id','=','m.batch_id')->join('product_variants as v','v.id','=','b.variant_id')
                 ->select(['m.id','v.sku','b.batch_code','m.change_qty','m.reason','m.order_id','m.created_at']); $date='m.created_at';
@@ -101,7 +101,7 @@ class ReportExportService
         foreach ($q->orderBy($key)->lazy(500) as $row) {
             if (++$count > self::MAX_ROWS) { throw new \RuntimeException('Export row limit exceeded.'); }
             if (in_array($type,['orders','contacts','delivered'],true)) {
-                $cells=[$row->order_code,ReportService::STATUSES[$row->status],(int)$row->subtotal,(int)$row->discount_amount,(int)$row->shipping_fee,(int)$row->total,$row->coupon_code,$this->date($row->created_at),$this->date($row->delivered_at)];
+                $cells=[$row->order_code,ReportService::STATUSES[$row->status],(int)$row->subtotal,(int)$row->discount_amount,($row->shipping_fee_status==='pending' ? '' : (int)$row->shipping_fee),($row->shipping_fee_status==='pending' ? 'Chưa chốt' : 'Đã chốt'),(int)$row->total,$row->coupon_code,$this->date($row->created_at),$this->date($row->delivered_at)];
                 if ($type==='contacts') { $address=json_decode($row->shipping_address,true);$cells=array_merge($cells,[$row->receiver_name,$row->receiver_phone,$row->receiver_email,implode(', ',array_filter([$address['street']??null,$address['ward']??null,$address['district']??null,$address['province']??null]))]); }
             } elseif ($type==='inventory') { $cells=[$row->sku,$row->batch_code,(int)$row->change_qty,$row->reason,$row->order_id,$this->date($row->created_at)]; }
             elseif ($type==='reviews') { $cells=[$row->id,$row->product_id,$row->order_id,(int)$row->rating,$row->content,$row->admin_reply,$row->is_approved?'Có':'Không',$this->date($row->created_at)]; }

@@ -10,6 +10,7 @@ COPY docker/php/php.ini /usr/local/etc/php/conf.d/app.ini
 WORKDIR /var/www/html
 FROM base AS dev
 FROM base AS prod
+COPY docker/php/opcache.prod.ini /usr/local/etc/php/conf.d/zz-production.ini
 COPY backend/ ./
 RUN composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader \
     && php artisan filament:assets \

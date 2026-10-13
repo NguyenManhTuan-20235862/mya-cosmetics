@@ -1,0 +1,19 @@
+export type Category = { id: string; slug: string; name: string; image_index: number | null; is_active: boolean; parent_id?: string | null };
+export type CatalogImage = { url: string; alt_text: string; sprite_index?: number };
+export type ProductVariant = {
+  id: string; sku: string; name: string; option_values: Record<string, string>;
+  price: number; compare_price: number | null; sellable_stock: number | null; is_active: boolean;
+  image: CatalogImage; gallery?: CatalogImage[];
+};
+export type Product = {
+  id: string; slug: string; name: string; short_desc: string;
+  category: Category; brand: { id: string; name: string }; is_active: boolean; is_featured: boolean;
+  variants: ProductVariant[]; gallery?: CatalogImage[]; description?: string;
+  how_to_use?: string; ingredients_raw?: string; attributes?: Record<string, string>;
+  origin_country?: string;
+  rating_count?:number;rating_avg?:number;
+};
+export type HomepageData = {
+  source: 'preview' | 'live'; categories: Category[]; products: Product[];
+  low_stock_threshold: number; hero: { image: string; alt: string };
+};

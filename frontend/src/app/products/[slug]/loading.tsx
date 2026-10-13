@@ -1,0 +1,1 @@
+export default function Loading() { return <main className="container detail-page" aria-busy="true"><p role="status">Đang tải chi tiết sản phẩm…</p><div className="detail-loading"><div /><div /></div></main>; }

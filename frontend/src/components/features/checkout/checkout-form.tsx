@@ -1,0 +1,71 @@
+'use client';
+import '@/styles/checkout.css';
+import { useEffect,useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useCart } from '../cart/cart-context';
+import { useAccountPreview } from '../account/account-context';
+import { cartRow } from '@/lib/cart';
+import { createOrderPreview, persistOrderPreview, validateReceiver, type Receiver, type ReceiverErrors } from '@/lib/checkout';
+import { formatPrice } from '@/lib/catalog';
+import { OrderItems } from './order-items';
+import { api,ApiError } from '@/lib/api';
+import { displayLines,type CheckoutQuote,type StoreOrder } from '@/types/storefront';
+const emptyReceiver: Receiver = { receiver_name: '', receiver_phone: '', province: '', ward: '', street: '', customer_note: '' };
+const fields: { key: keyof Receiver; label: string; placeholder: string; max: number; autocomplete?: string }[] = [
+  { key: 'receiver_name', label: 'Họ và tên người nhận', placeholder: 'Tên người nhận hàng', max: 150, autocomplete: 'shipping name' },
+  { key: 'receiver_phone', label: 'Số điện thoại', placeholder: '090 123 4567', max: 30, autocomplete: 'shipping tel' },
+  { key: 'province', label: 'Tỉnh / thành phố', placeholder: 'Nhập tỉnh hoặc thành phố', max: 100, autocomplete: 'shipping address-level1' },
+  { key: 'ward', label: 'Phường / xã', placeholder: 'Nhập phường hoặc xã', max: 100, autocomplete: 'shipping address-level2' },
+  { key: 'street', label: 'Số nhà, tên đường', placeholder: 'Số nhà, tên đường, tòa nhà…', max: 255, autocomplete: 'shipping street-address' },
+];
+export function CheckoutForm() {
+  const { entries, products, ready, complete,live,refresh } = useCart(); const { demo, addresses } = useAccountPreview();
+  const router = useRouter();
+  useEffect(()=>{if(!live)return;let active=true;try{const pending=JSON.parse(sessionStorage.getItem('mya.checkout.pending.v1') ?? 'null');if(pending?.key)api<{data:StoreOrder}>(`checkout/requests/${encodeURIComponent(pending.key)}`).then(({data})=>{if(active){sessionStorage.removeItem('mya.checkout.pending.v1');router.replace(`/dat-hang-thanh-cong?order=${encodeURIComponent(data.id)}`);}}).catch(()=>{/* Keep the key for an explicit retry; never clear uncertain state. */});}catch{/* Storage unavailable; the form reports this before submitting. */}return()=>{active=false;};},[live,router]);
+  const [receiver, setReceiver] = useState<Receiver>(emptyReceiver);
+  const [errors, setErrors] = useState<ReceiverErrors>({});
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [quote,setQuote]=useState<CheckoutQuote|null>(null);const quoteInput=useRef('');const [coupon,setCoupon]=useState('');
+  const cartSignature=JSON.stringify(entries);const receiverSignature=JSON.stringify(receiver);
+  useEffect(()=>{setQuote(null);},[cartSignature,receiverSignature,coupon]);
+  const locked = useRef(false);
+  const requestKey = useRef<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const rows = entries.map(entry => cartRow(entry, products));
+  const blocked = rows.some(row => row.reason !== null);
+  const items = rows.flatMap(row => row.product && row.variant ? [{ variantId: row.variantId, productName: row.product.name, variantName: row.variant.name, sku: row.variant.sku, quantity: row.quantity, unitPrice: row.variant.price, lineTotal: row.amount, image: row.variant.image }] : []);
+  const total = rows.reduce((sum, row) => sum + row.amount, 0);
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (locked.current) return;
+    const validated = validateReceiver(receiver); setErrors(validated.errors); setError('');
+    if (Object.keys(validated.errors).length) { formRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${Object.keys(validated.errors)[0]}"]`)?.focus(); return; }
+    locked.current = true; setBusy(true);
+    const reviewed = entries.map(row => ({ ...row }));
+    try {
+      if (!ready) throw new Error('Giỏ hàng chưa tải xong.');
+      if(live){
+        const body={...validated.value,items:reviewed.map(i=>({variant_id:i.variantId,quantity:i.quantity})),coupon_code:coupon.trim() || null};
+        const serialized=JSON.stringify(body);
+        if(!quote || quoteInput.current!==serialized){const result=await api<{data:CheckoutQuote}>('checkout/quote',{method:'POST',body:serialized});setQuote(result.data);quoteInput.current=serialized;requestKey.current=crypto.randomUUID();locked.current=false;setBusy(false);return;}
+        requestKey.current ??=crypto.randomUUID();
+        const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(serialized)))).map(b=>b.toString(16).padStart(2,'0')).join('');
+        const saved=sessionStorage.getItem('mya.checkout.pending.v1');if(saved){const pending=JSON.parse(saved);if(pending.fingerprint===fingerprint && typeof pending.key==='string')requestKey.current=pending.key;}
+        sessionStorage.setItem('mya.checkout.pending.v1',JSON.stringify({key:requestKey.current,fingerprint}));
+        const {data}=await api<{data:StoreOrder}>('checkout',{method:'POST',body:JSON.stringify({...body,quote_id:quote.quote_id,request_key:requestKey.current})});
+        sessionStorage.removeItem('mya.checkout.pending.v1');await refresh?.();router.replace(`/dat-hang-thanh-cong?order=${encodeURIComponent(data.id)}`);return;
+      }
+      requestKey.current ??= crypto.randomUUID();
+      const order = createOrderPreview(reviewed, products, validated.value, requestKey.current, Date.now());
+      persistOrderPreview(order, sessionStorage, () => complete(reviewed));
+      router.replace('/dat-hang-thanh-cong');
+    } catch (failure) {
+      if(failure instanceof ApiError){setErrors(Object.fromEntries(Object.entries(failure.errors).map(([k,v])=>[k,v[0]])));if(failure.status===409)setQuote(null);}
+      setError(failure instanceof Error && failure.name !== 'SecurityError' && failure.name !== 'QuotaExceededError' ? failure.message : 'Không thể lưu đơn minh họa trong trình duyệt. Giỏ và thông tin nhập vẫn được giữ.');
+      if(live && (!(failure instanceof ApiError) || failure.status>=500))setError('Chưa rõ đơn đã được lưu hay chưa. Giữ trang này và bấm lại để kiểm tra bằng cùng khóa; không tạo đơn khác.');
+      locked.current = false; setBusy(false);
+    }
+  }
+  return <div className="container checkout-page"><nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/">Trang chủ</Link><span>/</span><Link href="/gio-hang">Giỏ hàng</Link><span>/</span><span aria-current="page">Đặt hàng</span></nav><div className="checkout-heading"><p className="eyebrow">A LITTLE COLOUR, ON ITS WAY</p><h1>Đặt hàng <em>theo cách của bạn.</em></h1><p>Kiểm tra thông tin nhận hàng và các lựa chọn trước khi gửi đơn đến shop.</p></div>{!ready ? <p role="status">Đang tải giỏ hàng…</p> : !entries.length ? <section className="cart-empty"><h2>Chưa có sản phẩm để đặt</h2><p>Hãy thêm lựa chọn yêu thích vào giỏ trước khi nhập thông tin nhận hàng.</p><Link className="button" href="/products">Khám phá sản phẩm ↗</Link></section> : <form ref={formRef} noValidate onSubmit={submit} className="checkout-layout" aria-busy={busy}><section className="receiver-section" aria-labelledby="receiver-title"><p className="eyebrow">01 / THÔNG TIN NHẬN HÀNG</p><h2 id="receiver-title">Gửi đến bạn.</h2><p className="checkout-help">Không cần tài khoản. Các trường có dấu * là bắt buộc.</p><div>{demo && addresses.length > 0 && <div className="checkout-field saved-address-picker"><label htmlFor="saved-address">Điền từ địa chỉ đã lưu</label><select id="saved-address" defaultValue="" disabled={busy} onChange={event => { const address = addresses.find(row => row.id === event.target.value); if (address) { setReceiver({ receiver_name: address.receiver_name, receiver_phone: address.receiver_phone, province: address.province, ward: address.ward, street: address.street, customer_note: receiver.customer_note }); setErrors({}); } }}><option value="">Chọn địa chỉ đã lưu</option>{addresses.map(address => <option key={address.id} value={address.id}>{address.label || address.receiver_name}{address.isDefault ? ' · Mặc định' : ''}</option>)}</select></div>}</div><div className="receiver-fields">{fields.map(field => <div className={`checkout-field field-${field.key}`} key={field.key}><label htmlFor={field.key}>{field.label} <span aria-hidden="true">*</span></label><input id={field.key} name={field.key} required type={field.key === 'receiver_phone' ? 'tel' : 'text'} inputMode={field.key === 'receiver_phone' ? 'tel' : 'text'} autoComplete={field.autocomplete} maxLength={field.max} placeholder={field.placeholder} value={receiver[field.key]} disabled={busy} aria-invalid={!!errors[field.key]} aria-describedby={errors[field.key] ? `${field.key}-error` : undefined} onChange={event => { setReceiver({ ...receiver, [field.key]: event.target.value }); setErrors({ ...errors, [field.key]: undefined }); }} />{errors[field.key] && <p className="field-error" id={`${field.key}-error`}>{errors[field.key]}</p>}</div>)}<div className="checkout-field field-customer_note"><label htmlFor="customer_note">Ghi chú <span>(không bắt buộc)</span></label><textarea id="customer_note" name="customer_note" maxLength={2000} rows={4} placeholder="Lưu ý về địa chỉ hoặc thời gian nhận hàng…" value={receiver.customer_note} disabled={busy} aria-invalid={!!errors.customer_note} aria-describedby={errors.customer_note ? 'customer_note-error' : undefined} onChange={event => { setReceiver({ ...receiver, customer_note: event.target.value }); setErrors({ ...errors, customer_note: undefined }); }} />{errors.customer_note && <p className="field-error" id="customer_note-error">{errors.customer_note}</p>}</div></div><p className="checkout-help">Địa chỉ nhập bằng văn bản. Chưa sử dụng danh sách địa giới hoặc tính phí giao tự động.</p></section><aside className="checkout-summary" aria-labelledby="checkout-summary-title"><p className="eyebrow">02 / KIỂM TRA LỰA CHỌN</p><h2 id="checkout-summary-title">Đơn hàng của bạn</h2><OrderItems items={quote ? displayLines(quote.items) : items} /><Link className="text-link" href="/gio-hang">← Chỉnh sửa giỏ hàng</Link>{blocked && <p className="cart-warning" role="alert">{rows.filter(row => row.reason).map(row => `${row.product?.name ?? 'Sản phẩm'}: ${row.reason}`).join('. ')}. Vui lòng chỉnh sửa giỏ trước khi đặt.</p>}<dl className="checkout-totals"><div><dt>Tạm tính</dt><dd>{formatPrice(quote?.subtotal ?? total)}</dd></div><div><dt>Phí vận chuyển</dt><dd>Chưa xác định</dd></div><div className="checkout-total"><dt>Tổng tiền dự kiến</dt><dd>{formatPrice(quote?.total ?? total)}</dd></div></dl><p className="checkout-help">Chưa bao gồm phí giao hàng. Đơn mới chưa giữ hàng; tồn kho được kiểm tra khi shop xác nhận.</p>{live ? <div className="checkout-field"><label htmlFor="coupon">Mã ưu đãi (chỉ cho tài khoản khách)</label><input id="coupon" value={coupon} maxLength={50} disabled={busy} onChange={e=>{setCoupon(e.target.value);setQuote(null);}}/>{quote && <p role="status">Shop đã tính lại giá. Giảm {formatPrice(quote.discount_amount)}. Kiểm tra thông tin và xác nhận đặt hàng; phí giao chờ shop chốt.</p>}</div> : <div className="checkout-preview">Đây là đơn minh họa, chưa gửi đến shop.</div>}{error && <p className="field-error checkout-error" role="alert">{error}</p>}<button className="button checkout-submit" type="submit" disabled={busy || blocked}>{busy ? 'Đang xử lý…' : live ? (quote ? 'Xác nhận đặt hàng' : 'Kiểm tra đơn hàng') : 'Đặt hàng minh họa'}</button></aside></form>}</div>;
+}

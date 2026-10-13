@@ -8,5 +8,5 @@
 @if ($order->status === 'new')<p>Đơn chưa xác nhận; chưa bảo đảm còn hàng.</p>@endif
 <table><thead><tr><th>Hàng mua</th><th>Đơn giá</th><th>SL</th><th>Thành tiền</th></tr></thead><tbody>
 @foreach ($items as $row)<tr><td>{{ $row['product_name'] }} / {{ $row['variant_name'] }}<br>{{ $row['sku'] }}</td><td>{{ number_format((int) $row['unit_price']) }} đ</td><td>{{ $row['quantity'] }}</td><td>{{ number_format($row['line_total']) }} đ</td></tr>@endforeach
-</tbody></table><p>Tiền hàng: {{ number_format((int) $order->subtotal) }} đ · Giảm: {{ number_format((int) $order->discount_amount) }} đ · Phí giao: {{ number_format((int) $order->shipping_fee) }} đ</p>
-<p><strong>Tổng: {{ number_format((int) $order->total) }} đ</strong></p></body></html>
+</tbody></table><p>Tiền hàng: {{ number_format((int) $order->subtotal) }} đ · Giảm: {{ number_format((int) $order->discount_amount) }} đ · Phí giao: {{ $order->shipping_fee_status === 'pending' ? 'Chưa chốt' : number_format((int) $order->shipping_fee).' đ' }}</p>
+<p><strong>{{ $order->shipping_fee_status === 'pending' ? 'Tổng dự kiến (chưa gồm phí giao)' : 'Tổng' }}: {{ number_format((int) $order->total) }} đ</strong></p></body></html>
