@@ -1,3 +1,5 @@
+> **Tài liệu lịch sử.** Nội dung mô tả thời điểm triển khai cũ, không phải hướng dẫn vận hành hiện tại. Xem [mục lục hiện hành](../../README.md).
+
 # Plan thiết kế trang chủ Mya Cosmetics
 
 Ngày lập: 13/10/2026. Trạng thái: đã triển khai sau khi người dùng duyệt. Xem kết quả và kiểm tra tại [homepage.md](homepage.md).

@@ -1,3 +1,5 @@
+> **Tài liệu lịch sử.** Nội dung mô tả thời điểm triển khai cũ, không phải hướng dẫn vận hành hiện tại. Xem [mục lục hiện hành](../../README.md).
+
 # Khu vực tài khoản khách hàng — bản xem trước
 
 Thiết kế theo thương hiệu Mya Cosmetics, đồng bộ header/footer và giao diện sản phẩm hiện có. Chỉ triển khai frontend để duyệt giao diện; không thay đổi Laravel, database, quyền admin hoặc dependency.
@@ -49,7 +51,7 @@ Các lệnh trên đã PASS. Kiểm tra logic gồm dữ liệu lưu hỏng, đ�
 
 Đã thử trình duyệt: validation đăng ký, mật khẩu xác nhận, vào/thoát demo, thêm/sửa địa chỉ và reload, đánh dấu/bỏ yêu thích, chọn SKU thêm giỏ, chặn SKU hết hàng, điền địa chỉ vào checkout, trạng thái rỗng của danh sách/chi tiết đơn. Kiểm tra bố cục 360–1440 px không tràn ngang; không ghi nhận lỗi/cảnh báo console trong lần kiểm tra. Chưa kiểm chứng xác thực hoặc đặt hàng thật vì chưa có API khách hàng.
 
-Ảnh xem trước: [account-preview.jpg](account-preview.jpg).
+Ảnh xem trước: account-preview.jpg (ảnh lịch sử không còn trong repository).
 
 ## Bước nối backend
 

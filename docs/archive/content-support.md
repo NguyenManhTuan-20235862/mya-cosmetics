@@ -1,3 +1,5 @@
+> **Tài liệu lịch sử.** Nội dung mô tả thời điểm triển khai cũ, không phải hướng dẫn vận hành hiện tại. Xem [mục lục hiện hành](../../README.md).
+
 # Nội dung & hỗ trợ — frontend minh họa
 
 Triển khai cho Mya Cosmetics, đồ trang điểm phân khúc tầm trung. Dùng header, footer, font và màu hiện có. Không thêm dependency, CMS, bảng database hoặc API Laravel.
@@ -49,7 +51,7 @@ Trong `frontend/`: `npm run lint`, `npx tsc --noEmit`, `node tools/check-catalog
 
 Trình duyệt: mở các route trên; thử trang 2 bài viết, mở card, slug không tồn tại, gửi form trống và form chỉ có email; xem lỗi, dữ liệu được giữ và thông báo chưa gửi. Kiểm tra ở mobile 375–390, tablet 768 và desktop 1440; các trang cũ vẫn có thể truy cập từ header/footer. Không kiểm thử tích hợp CMS hoặc nhận yêu cầu thật vì chưa có API.
 
-Đã PASS lint, TypeScript, kiểm tra logic và build production. Đã thử các thao tác trên bằng trình duyệt; bố cục không tràn ngang sau khi trang tải xong. Kiểm tra nhanh `/products`, `/gio-hang`, `/dat-hang`, `/tai-khoan` vẫn hiển thị. Đã sửa cảnh báo ưu tiên ảnh trên cẩm nang, lần kiểm tra mới không ghi nhận lỗi/cảnh báo console. Ảnh xem trước: [content-support-preview.jpg](content-support-preview.jpg).
+Đã PASS lint, TypeScript, kiểm tra logic và build production. Đã thử các thao tác trên bằng trình duyệt; bố cục không tràn ngang sau khi trang tải xong. Kiểm tra nhanh `/products`, `/gio-hang`, `/dat-hang`, `/tai-khoan` vẫn hiển thị. Đã sửa cảnh báo ưu tiên ảnh trên cẩm nang, lần kiểm tra mới không ghi nhận lỗi/cảnh báo console. Ảnh xem trước: content-support-preview.jpg (ảnh lịch sử không còn trong repository).
 
 ## Nối hệ thống thật sau này
 

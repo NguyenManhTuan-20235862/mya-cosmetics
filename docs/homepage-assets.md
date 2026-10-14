@@ -1,6 +1,6 @@
 # Ảnh minh họa trang chủ
 
-Tạo bằng công cụ **image_gen tích hợp**, không dùng CLI/API key. Không có logo, nhãn hiệu thật, chữ giá hoặc tuyên bố thương mại trong ảnh. Chỉ dùng để duyệt bố cục; thay bằng ảnh sản phẩm thật khi nối catalog.
+Tạo bằng công cụ **image_gen tích hợp**, không dùng CLI/API key. Không có logo, nhãn hiệu thật, chữ giá hoặc tuyên bố thương mại trong ảnh. Các ảnh vẫn dùng ở khối editorial/giới thiệu và fixture preview; ảnh sản phẩm live lấy từ API/MinIO. Thay ảnh minh họa khi shop có asset thật được duyệt; không xóa WebP khi mã vẫn tham chiếu.
 
 ## Bộ mô tả tạo ảnh
 

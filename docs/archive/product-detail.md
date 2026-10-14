@@ -1,3 +1,5 @@
+> **Tài liệu lịch sử.** Nội dung mô tả thời điểm triển khai cũ, không phải hướng dẫn vận hành hiện tại. Xem [mục lục hiện hành](../../README.md).
+
 # Chi tiết sản phẩm Mya Cosmetics
 
 Triển khai ngày 13/10/2026. Giao diện tiếp nối trang chủ và catalog trang điểm tông rose, dùng dữ liệu minh họa hiện có. Không thay đổi DB, admin, API hoặc thêm package.

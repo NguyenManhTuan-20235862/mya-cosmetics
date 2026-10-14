@@ -1,3 +1,5 @@
+> **Tài liệu lịch sử.** Nội dung mô tả thời điểm triển khai cũ, không phải hướng dẫn vận hành hiện tại. Xem [mục lục hiện hành](../../README.md).
+
 # Schema đặt hàng không thanh toán
 
 Luồng đúng: chọn sản phẩm → giỏ hàng → nhập người nhận và địa chỉ → đặt hàng → lưu đơn new → shop xử lý. Bước này hoàn thiện database và models; chưa có HTTP checkout hoặc giao diện đặt hàng.
@@ -46,7 +48,7 @@ Một transaction phải kiểm tra chủ giỏ, SKU và số lượng; lấy gi
 
 Khóa coupon khi kiểm tra giới hạn và tăng used_count/ghi usage; per_user_limit áp dụng tài khoản, chính sách guest cần được chốt riêng. Khóa user khi dùng điểm, cập nhật balance và ledger cùng lúc. Số lần dùng coupon hiện được tính theo các bản ghi coupon_usages; chính sách hoàn lượt khi hủy sẽ làm ở bước nghiệp vụ.
 
-Đã chốt và triển khai giai đoạn 2: trừ kho lúc confirmed theo FEFO; new không giữ hàng. OrderStatusService khóa order/lô và ghi sale, hủy/hoàn bằng movement bù cùng transaction. M1 operation_key chống ghi lặp đã áp dụng; xem [quản lý đơn](orders.md). Coupon/điểm vẫn tắt, các quyết định đã chốt nằm trong admin-plan.md; public checkout chưa triển khai.
+Đã chốt và triển khai giai đoạn 2: trừ kho lúc confirmed theo FEFO; new không giữ hàng. OrderStatusService khóa order/lô và ghi sale, hủy/hoàn bằng movement bù cùng transaction. M1 operation_key chống ghi lặp đã áp dụng; xem [quản lý đơn](../orders.md). Coupon/điểm vẫn tắt, các quyết định đã chốt nằm trong admin-plan.md; public checkout chưa triển khai.
 
 DB chưa tự bảo đảm đơn có dòng/subtotal bằng tổng dòng, trạng thái cuối bằng history, used_count bằng usages hoặc loyalty_points bằng ledger. database-audit.php kiểm tra các bất nhất này. Các giới hạn SQL trực tiếp về cây danh mục/tồn kho trong báo cáo cũ vẫn còn; bước này không thêm trigger xử lý toàn bộ nghiệp vụ.
 

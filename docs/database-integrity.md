@@ -1,5 +1,7 @@
 # Kiểm thử tính toàn vẹn database
 
+**Phạm vi lịch sử:** kết quả bên dưới ghi ngày 11/10/2026 và các bước bổ sung sau đó; không phải audit mới sau checkout/search/MFA. Cấu trúc hiện hành theo mã: 32 bảng, 1 view, 17 migration. Xem [database](database.md) và [security](security.md) cho các thay đổi mới.
+
 Kiểm thử chạy trên PostgreSQL 16 trong Docker hiện có. Database ứng dụng chỉ được đọc để đếm bất nhất; các thử nghiệm ghi, rollback và cạnh tranh chạy trên database tạm tên mya_schema_check_<GUID>, tự xóa sau khi hoàn tất.
 
 ## Kết quả catalog ngày 11/10/2026, trước khi bổ sung đặt hàng
@@ -18,7 +20,7 @@ Kiểm thử chạy trên PostgreSQL 16 trong Docker hiện có. Database ứng 
 
 Đây là kết quả với dữ liệu giả lập, không phải kiểm chứng dữ liệu bán hàng thực tế. Các giới hạn SQL trực tiếp bên dưới cũng đã được tái hiện và rollback. Không thay đổi schema hoặc dữ liệu ứng dụng trong lần kiểm thử này.
 
-Phạm vi sau đó đã đổi sang shop có giỏ hàng/đơn hàng không thanh toán. Xem [schema commerce và đối chiếu file gốc](commerce.md). tools/commerce-smoke.php bổ sung kiểm tra đặt hàng, coupon, review, điểm thưởng và snapshots; database-audit.php có thêm kiểm tra tổng dòng đơn, history, lượt coupon và số dư điểm.
+Phạm vi sau đó đã đổi sang shop có giỏ hàng/đơn hàng không thanh toán. Xem [schema commerce và đối chiếu file gốc](database.md). tools/commerce-smoke.php bổ sung kiểm tra đặt hàng, coupon, review, điểm thưởng và snapshots; database-audit.php có thêm kiểm tra tổng dòng đơn, history, lượt coupon và số dư điểm.
 
 ## Chạy lại
 

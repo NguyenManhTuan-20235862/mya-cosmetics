@@ -1,3 +1,5 @@
+> **Tài liệu lịch sử.** Nội dung mô tả thời điểm triển khai cũ, không phải hướng dẫn vận hành hiện tại. Xem [mục lục hiện hành](../../README.md).
+
 # Giỏ hàng frontend Mya Cosmetics
 
 Ngày triển khai: 13/10/2026. URL: http://localhost:3000/gio-hang.

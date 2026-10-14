@@ -1,6 +1,6 @@
 # Frontend ↔ backend: triển khai local
 
-Ngày cập nhật: 13/10/2026. Website mặc định đọc và ghi dữ liệu thật. Không thêm dependency, payment, Zalo, điểm thưởng, OAuth hoặc tìm kiếm Meilisearch.
+Ngày cập nhật tài liệu: 14/10/2026. Website mặc định đọc và ghi dữ liệu thật. Không thêm dependency, payment, Zalo, điểm thưởng, OAuth hoặc tìm kiếm Meilisearch.
 
 ## Những phần đã nối
 
@@ -16,7 +16,7 @@ Ngày cập nhật: 13/10/2026. Website mặc định đọc và ghi dữ liệu
 
 Chưa nghiệm thu tương tác toàn bộ website ở mobile/tablet/desktop trong lượt triển khai này: công cụ browser không kết nối localhost sau khi container khởi động lại. Kiểm tra HTTP/SSR và API chạy được. Chưa deploy hoặc xác nhận cấu hình domain/HTTPS/SMTP/R2 của VPS.
 
-DB local hiện chưa có catalog thật; trạng thái trống là đúng. Không tự seed hàng mẫu hoặc lấy fixture khi API lỗi. Nhập sản phẩm, SKU, ảnh và lô còn hạn trong admin để thử mua hàng trên website. `storage:initialize` local chỉ công khai GetObject cho products/, banners/, posts/; không công khai ảnh review hoặc CSV.
+DB có thể có dữ liệu [demo seed](demo-seeds.md) hoặc catalog shop nhập. Nếu chưa có sản phẩm bán được, trạng thái trống là đúng; API lỗi không tự chuyển sang fixture. Nhập sản phẩm, SKU, ảnh và lô còn hạn trong admin để thử mua hàng thật. `storage:initialize` local chỉ công khai GetObject cho products/, banners/, posts/; không công khai ảnh review hoặc CSV.
 
 ## Chạy và kiểm tra
 
@@ -31,7 +31,7 @@ URL: shop `http://localhost:3000`, API health `http://localhost:8080/api/v1/heal
 
 `STOREFRONT_MODE=live` ở env gốc (Compose) và frontend. `preview` là chế độ duyệt fixture tách riêng; không chuyển ID/giỏ/tài khoản DEMO vào DB. Đổi chế độ bằng `docker compose up -d --force-recreate frontend`. Môi trường production cố định live. SSR dùng `API_URL=http://nginx/api/v1`; browser dùng `NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1`.
 
-Admin và customer cùng dùng web session trong v1. Mở shop bằng trình duyệt/profile khác với admin để thử customer/guest. Endpoint customer không biến admin thành customer hoặc tự logout admin. Không lưu password/token/địa chỉ/order snapshot vào localStorage trong live mode. SessionStorage chỉ giữ request UUID và hash của checkout chưa rõ kết quả.
+Trong mã hiện tại, API/Sanctum dùng cookie session storefront riêng (`<session.cookie>_storefront`), tách khỏi cookie admin. Có thể dùng admin và customer/guest cùng trình duyệt; cần nghiệm thu lại trên cấu hình domain/cookie production. Endpoint customer không biến admin thành customer. Không lưu password/token/địa chỉ/order snapshot vào localStorage trong live mode. SessionStorage chỉ giữ request UUID và hash của checkout chưa rõ kết quả.
 
 ## Luồng đơn website
 
@@ -78,6 +78,8 @@ Giỏ và wishlist hỗ trợ `?summary=1` để đọc ID/số lượng, không
 
 ## DB và bảo trì
 
+Theo mã nguồn: 32 bảng public và 1 view, 17 migration; chi tiết tại [database](database.md). Snapshot schema_catalog.sql cũ không bao gồm checkout/search/MFA. Migration MFA `2026_10_13_000500_admin_mfa.php` thêm hai trường nullable mã hóa trong users; không tự bật MFA cho tài khoản.
+
 Ba migration mới: `unaccent`; `orders.shipping_fee_status`, `checkout_requests`, `guest_order_access`, `contact_requests`; FK/index phục vụ kết quả tư vấn và cleanup. Đơn cũ backfill `final` qua default, không thay đổi tiền hay trạng thái. Không tạo lại bảng nghiệp vụ hiện có.
 
 Bước hiệu năng bổ sung migration `2026_10_13_000400_index_normalized_search.php`: cột tìm kiếm chuẩn hóa bằng trigger và GIN trigram indexes. Đã áp dụng local; giữ nguyên cấu trúc nghiệp vụ.
@@ -107,4 +109,6 @@ Script storefront kiểm tra search/filter, DTO không lộ dữ liệu, giá/t�
 - Cấu hình SMTP (`MAIL_MAILER=smtp`, host/port/credentials/from) và `FRONTEND_URL` để link reset đúng shop. Local mail dùng log; chưa gửi mail ra dịch vụ bên ngoài.
 - R2/public ảnh và bucket riêng private cho CSV/ảnh review; không gắn public domain cho bucket có ảnh review riêng tư; endpoint/public URL/browser remotePatterns đúng domain. Backup PostgreSQL, thử migration trên bản sao, kiểm tra Horizon/scheduler.
 - Chủ shop nhập catalog thật, duyệt chính sách/địa chỉ/kênh liên hệ. Nghiệm thu browser với tài khoản customer và admin riêng, kiểm tra layout mobile và tình huống mất mạng.
-- Giữ robots noindex đến khi duyệt phát hành. Chưa nâng cấp SEO/cache/notifications/payment ngoài phạm vi.
+- Giữ robots noindex đến khi duyệt phát hành. SEO/notifications mở rộng vẫn cần kế hoạch riêng; cache công khai đã có, xem performance.md. Payment ngoài phạm vi.
+
+CSP nonce, cookie/session, role DB runtime và Redis ACL production: [security](security.md). Hướng dẫn theo từng trang: [frontend](frontend.md). Các kết quả kiểm chứng phía trên là lịch sử, không được chạy lại chỉ bởi việc cập nhật tài liệu.
