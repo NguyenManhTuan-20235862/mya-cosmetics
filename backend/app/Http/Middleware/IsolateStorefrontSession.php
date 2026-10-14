@@ -1,0 +1,22 @@
+<?php
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+
+class IsolateStorefrontSession
+{
+    public function handle(Request $request, Closure $next)
+    {
+        // Run before either Sanctum or web starts a session. Cookie ports do not isolate sessions.
+        if (!$request->is('api/*', 'sanctum/csrf-cookie')) return $next($request);
+        $cookie = config('session.cookie');
+        $csrf = config('sanctum.middleware.validate_csrf_token');
+        config(['session.cookie' => $cookie.'_storefront', 'sanctum.middleware.validate_csrf_token' => StorefrontCsrfToken::class]);
+        try {
+            return $next($request);
+        } finally {
+            config(['session.cookie' => $cookie, 'sanctum.middleware.validate_csrf_token' => $csrf]);
+        }
+    }
+}
