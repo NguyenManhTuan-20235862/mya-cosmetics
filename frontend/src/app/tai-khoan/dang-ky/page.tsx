@@ -1,3 +1,3 @@
 import { AuthPreview } from '@/components/features/account/auth-preview';
-export const metadata = { title: 'Đăng ký — Bản xem trước Mya' };
+export const metadata = { title: 'Đăng ký — Mya Cosmetics' };
 export default function Page() { return <AuthPreview register />; }
