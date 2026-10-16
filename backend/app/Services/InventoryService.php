@@ -48,6 +48,19 @@ class InventoryService
         return $this->write($batch, $change, $reason, $note, $actorId, $operationKey);
     }
 
+    public function moveUnits(InventoryBatch $batch,array $input,int $actorId): InventoryMovement
+    {
+        $actor=$this->actor($actorId);
+        $data=\Illuminate\Support\Facades\Validator::make($input,[
+            'reason'=>['required',\Illuminate\Validation\Rule::in($actor->isAdmin()?['import','export','damaged','adjust']:['import','export','damaged'])],
+            'quantity'=>'required|integer|min:1|max:2147483647',
+            'direction'=>[\Illuminate\Validation\Rule::requiredIf(($input['reason']??null)==='adjust'),'nullable',\Illuminate\Validation\Rule::in(['increase','decrease'])],
+            'note'=>'required|string|max:2000','operation_key'=>'required|string|max:160',
+        ])->validate();
+        $decrease=in_array($data['reason'],['export','damaged'],true) || ($data['reason']==='adjust' && $data['direction']==='decrease');
+        return $this->move($batch,($decrease?-1:1)*(int)$data['quantity'],$data['reason'],$data['note'],$actorId,$data['operation_key']);
+    }
+
     private function actor(?int $id): ?\App\Models\User
     {
         if ($id === null && app()->runningInConsole()) { return null; }

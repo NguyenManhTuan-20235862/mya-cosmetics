@@ -39,12 +39,12 @@ class OrderResource extends AdminResource
 
     public static function itemFields(): array
     {
-        return [F\TextInput::make('coupon_code')->label('Mã coupon (khách có tài khoản)')->maxLength(50)
+        return [F\TextInput::make('coupon_code')->label('Mã giảm giá (khách có tài khoản)')->maxLength(50)
             ->visible(fn () => config('shop.coupons_enabled'))->dehydrated(fn () => config('shop.coupons_enabled')),
             F\Repeater::make('items')->label('Hàng mua')->schema([
-            F\Select::make('variant_id')->label('SKU')->searchable()->required()
+            F\Select::make('variant_id')->label('Sản phẩm / màu / mã hàng')->searchable()->allowHtml()->required()
                 ->getSearchResultsUsing(fn (string $search) => self::skuOptions($search))
-                ->getOptionLabelUsing(fn ($value) => ProductVariant::find($value)?->sku),
+                ->getOptionLabelUsing(fn ($value) => \App\Filament\Support\CatalogChoices::selected($value)),
             F\TextInput::make('quantity')->label('Số lượng')->integer()->minValue(1)->maxValue(2147483647)->default(1)->required(),
         ])->columns(2)->minItems(1)->maxItems(100)->defaultItems(1)->columnSpanFull(),
             F\TextInput::make('shipping_fee')->label('Phí giao hàng (VND)')->integer()->minValue(0)->maxValue(OrderService::MAX_MONEY)->default(0)->required(),
@@ -54,9 +54,7 @@ class OrderResource extends AdminResource
 
     public static function skuOptions(string $search): array
     {
-        return ProductVariant::where('is_active', true)->whereHas('product', fn ($q) => $q->where('is_active', true))
-            ->where(fn ($q) => $q->where('sku', 'ilike', '%' . $search . '%')->orWhere('name', 'ilike', '%' . $search . '%'))
-            ->limit(30)->get(['id', 'sku', 'name', 'price'])->mapWithKeys(fn ($v) => [$v->id => "$v->sku — $v->name — " . number_format((int) $v->price) . ' đ'])->all();
+        return \App\Filament\Support\CatalogChoices::search($search,true);
     }
 
     public static function form(Schema $schema): Schema
@@ -88,13 +86,14 @@ class OrderResource extends AdminResource
             T\TextColumn::make('shipping_fee_status')->label('Phí giao')->badge()->formatStateUsing(fn($state)=>$state==='pending' ? 'Chưa chốt (tổng dự kiến)' : 'Đã chốt'),
             T\TextColumn::make('tracking_code')->label('Vận đơn')->searchable()->toggleable(isToggledHiddenByDefault: true),
         ])->filters([
+            Filters\Filter::make('pending_shipping')->label('Đơn mới cần chốt phí giao')->query(fn(Builder $query)=>$query->where('status','new')->where('shipping_fee_status','pending')),
             Filters\SelectFilter::make('status')->label('Trạng thái')->options(OrderService::STATUSES),
             Filters\TernaryFilter::make('guest')->label('Khách vãng lai')->queries(
                 true: fn (Builder $query) => $query->whereNull('user_id'), false: fn (Builder $query) => $query->whereNotNull('user_id'), blank: fn (Builder $query) => $query),
             Filters\Filter::make('dates')->schema([F\DatePicker::make('from')->label('Từ ngày'), F\DatePicker::make('to')->label('Đến ngày')])
                 ->query(fn (Builder $query, array $data) => $query->when($data['from'] ?? null, fn ($q, $day) => $q->whereDate('created_at', '>=', $day))
                     ->when($data['to'] ?? null, fn ($q, $day) => $q->whereDate('created_at', '<=', $day))),
-            Filters\Filter::make('sku')->schema([F\TextInput::make('sku')->label('SKU')])
+            Filters\Filter::make('sku')->schema([F\TextInput::make('sku')->label('Mã hàng (SKU)')])
                 ->query(fn (Builder $query, array $data) => $query->when($data['sku'] ?? null, fn ($q, $sku) => $q->whereHas('items', fn ($i) => $i->where('sku', 'ilike', '%' . $sku . '%')))),
         ])->recordUrl(fn (Order $record) => self::getUrl('view', ['record' => $record]))
             ->recordActions([ViewAction::make()->label('Chi tiết')->url(fn (Order $record) => self::getUrl('view', ['record' => $record]))])

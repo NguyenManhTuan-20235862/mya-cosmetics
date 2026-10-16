@@ -21,14 +21,14 @@ class ViewOrder extends \Filament\Resources\Pages\ViewRecord
 
     protected function getHeaderActions(): array
     {
-        $actions = [Action::make('print')->label('In phiếu giao')->url(fn () => route('admin.orders.print', $this->getRecord()))->openUrlInNewTab(),
-            Action::make('contact')->label('Sửa liên hệ')->visible(fn () => $this->getRecord()->status === 'new')
+        $actions = [Action::make('print')->label('In phiếu giao')->color('gray')->url(fn () => route('admin.orders.print', $this->getRecord()))->openUrlInNewTab(),
+            Action::make('contact')->label('Sửa liên hệ')->color('gray')->visible(fn () => $this->getRecord()->status === 'new')
                 ->schema([F\Hidden::make('expected_revision'), ...OrderResource::contactFields()])->fillForm(fn () => $this->contactData())
-                ->action(fn (array $data, $livewire) => $this->execute($livewire, fn () => app(OrderService::class)->updateContact(auth()->user(), $this->getRecord()->id, $data))),
-            Action::make('note')->label('Ghi chú nội bộ')->schema([F\Textarea::make('internal_note')->label('Ghi chú')->maxLength(2000)])
+                ->action(fn (array $data, $livewire) => $this->execute($livewire, fn () => app(OrderService::class)->updateContact(auth()->user(), $this->getRecord()->id, $data),'Đã cập nhật thông tin liên hệ')),
+            Action::make('note')->label('Ghi chú nội bộ')->color('gray')->schema([F\Textarea::make('internal_note')->label('Ghi chú')->maxLength(2000)])
                 ->fillForm(fn () => ['internal_note' => $this->getRecord()->internal_note])
-                ->action(fn (array $data, $livewire) => $this->execute($livewire, fn () => app(OrderService::class)->note(auth()->user(), $this->getRecord()->id, $data['internal_note'] ?? null))),
-            $this->adjustAction()];
+                ->action(fn (array $data, $livewire) => $this->execute($livewire, fn () => app(OrderService::class)->note(auth()->user(), $this->getRecord()->id, $data['internal_note'] ?? null),'Đã lưu ghi chú nội bộ')),
+            $this->shippingAction(), $this->adjustAction()];
         foreach (array_keys(OrderService::STATUSES) as $next) {
             if ($next === 'new') { continue; }
             $fields = [F\Hidden::make('expected_status')];
@@ -42,7 +42,14 @@ class ViewOrder extends \Filament\Resources\Pages\ViewRecord
                     F\TextInput::make('quantity')->label('Số hỏng')->integer()->minValue(0)->required(),
                 ])->defaultItems(0)->helperText('Nhập số không bán lại của từng lô. Hàng hết hạn được tự loại khỏi tồn bán được. V1 chỉ nhận hoàn toàn bộ đơn.') ;
             }
-            $actions[] = Action::make($next)->label(OrderService::STATUSES[$next])->requiresConfirmation()->schema($fields)
+            $labels=['confirmed'=>'Xác nhận đơn','packing'=>'Bắt đầu đóng gói','shipping'=>'Đã gửi hàng','delivered'=>'Đã giao thành công','cancelled'=>'Hủy đơn','returned'=>'Nhận hoàn toàn bộ đơn'];
+            $messages=['confirmed'=>'Xác nhận sẽ trừ hàng còn hạn và tiêu lượt mã giảm giá. Đơn mới chưa giữ hàng.',
+                'cancelled'=>$this->getRecord()->status==='new'?'Đơn mới chưa trừ kho. Hủy đơn không phát sinh hoàn kho.':'Hàng đã trừ sẽ được hoàn theo lô; lượt mã giảm giá đã dùng không được hoàn.',
+                'returned'=>'Chỉ xác nhận khi đã nhận đủ hàng về shop. Khai báo hàng đã mở/hỏng; lượt mã giảm giá đã dùng không được hoàn.'];
+            $actions[] = Action::make($next)->label($labels[$next])->color(in_array($next,['cancelled','returned'])?'danger':'primary')
+                ->modalHeading($labels[$next])->modalDescription($messages[$next]??'Kiểm tra thông tin trước khi cập nhật trạng thái đơn.')
+                ->modalSubmitActionLabel($labels[$next])->requiresConfirmation()->schema($fields)
+                ->disabled(fn()=> $next==='confirmed' && $this->getRecord()->shipping_fee_status==='pending')
                 ->visible(fn () => in_array($next, OrderStatusService::NEXT[$this->getRecord()->status] ?? [], true))
                 ->fillForm(fn () => ['expected_status' => $this->getRecord()->status])
                 ->action(fn (array $data, $livewire) => $this->execute($livewire, fn () => app(OrderStatusService::class)->transition(
@@ -51,12 +58,12 @@ class ViewOrder extends \Filament\Resources\Pages\ViewRecord
         return $actions;
     }
 
-    private function execute($livewire, callable $operation): mixed
+    private function execute($livewire, callable $operation,?string $message=null): mixed
     {
         abort_unless(auth()->user()?->isBackoffice(), 403);
         $result = ActionValidation::run($livewire, $operation);
         $this->getRecord()->refresh();
-        \Filament\Notifications\Notification::make()->title('Đã lưu thao tác đơn hàng')->success()->send();
+        \Filament\Notifications\Notification::make()->title($message??'Đơn hàng: '.OrderService::STATUSES[$this->getRecord()->status])->success()->send();
         return $result;
     }
 
@@ -67,9 +74,24 @@ class ViewOrder extends \Filament\Resources\Pages\ViewRecord
             ['expected_revision' => app(OrderService::class)->revision($order)];
     }
 
+    private function shippingAction(): Action
+    {
+        return Action::make('settleShipping')->label('Chốt phí giao hàng')->color(fn()=>$this->getRecord()->shipping_fee_status==='pending'?'primary':'gray')
+            ->visible(fn()=>auth()->user()?->isAdmin() && $this->getRecord()->status==='new')
+            ->authorize(fn()=>auth()->user()?->isAdmin())->modalDescription('Chỉ cập nhật phí giao; giữ nguyên sản phẩm, đơn giá và mức giảm của đơn.')
+            ->schema([F\Hidden::make('expected_revision'),
+                F\TextInput::make('shipping_fee')->label('Phí giao hàng')->suffix('₫')->integer()->minValue(0)->maxValue(OrderService::MAX_MONEY)->required()->live(onBlur:true)
+                    ->helperText('Nhập 0 nếu shop xác nhận miễn phí giao hàng.'),
+                F\Placeholder::make('shipping_total')->label('Tổng sau khi chốt phí')->content(fn(Get $get)=>number_format((int)$this->getRecord()->subtotal-(int)$this->getRecord()->discount_amount+(int)$get('shipping_fee')).' ₫'),
+                F\Textarea::make('reason')->label('Ghi chú chốt phí')->required()->maxLength(2000),])
+            ->fillForm(fn()=>['shipping_fee'=>$this->getRecord()->shipping_fee,'expected_revision'=>app(OrderService::class)->revision($this->getRecord())])
+            ->modalSubmitActionLabel('Lưu phí giao hàng')
+            ->action(fn(array $data,$livewire)=>$this->execute($livewire,fn()=>app(OrderService::class)->settleShipping(auth()->user(),$this->getRecord()->id,$data),'Đã chốt phí giao hàng'));
+    }
+
     private function adjustAction(): Action
     {
-        return Action::make('adjust')->label('Điều chỉnh / chốt phí giao')->visible(fn () => auth()->user()?->isAdmin() && $this->getRecord()->status === 'new')
+        return Action::make('adjust')->label('Điều chỉnh đơn')->color('gray')->modalDescription('Thay đổi hàng mua có thể áp dụng giá bán hiện tại. Bấm xem tổng và đối chiếu trước khi lưu.')->visible(fn () => auth()->user()?->isAdmin() && $this->getRecord()->status === 'new')
             ->authorize(fn () => auth()->user()?->isAdmin())->schema([
                 F\Hidden::make('expected_revision'),
                 ...OrderResource::itemFields(), F\Textarea::make('reason')->label('Lý do điều chỉnh')->required()->maxLength(2000),
@@ -84,6 +106,6 @@ class ViewOrder extends \Filament\Resources\Pages\ViewRecord
                 'shipping_fee' => $this->getRecord()->shipping_fee, 'discount_amount' => $this->getRecord()->coupon_id ? 0 : $this->getRecord()->discount_amount,
                 'coupon_code' => $this->getRecord()->coupon_code,
                 'expected_revision' => app(OrderService::class)->revision($this->getRecord())])
-            ->action(fn (array $data, $livewire) => $this->execute($livewire, fn () => app(OrderService::class)->adjust(auth()->user(), $this->getRecord()->id, $data)));
+            ->action(fn (array $data, $livewire) => $this->execute($livewire, fn () => app(OrderService::class)->adjust(auth()->user(), $this->getRecord()->id, $data),'Đã điều chỉnh đơn hàng'));
     }
 }

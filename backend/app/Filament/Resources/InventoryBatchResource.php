@@ -34,7 +34,13 @@ class InventoryBatchResource extends AdminResource
     {
         return $form->components([
             F\Hidden::make('operation_key')->default(fn () => 'stock:' . \Illuminate\Support\Str::uuid()),
-            F\Select::make('variant_id')->label('SKU')->relationship('variant', 'sku')->searchable()->preload()
+            F\Select::make('variant_id')->label('Sản phẩm / màu / mã hàng')->relationship('variant', 'sku')->searchable()->allowHtml()
+                ->getSearchResultsUsing(fn(string $search)=>\App\Filament\Support\CatalogChoices::search($search,false,request()->query('product')))
+                ->getOptionLabelUsing(fn($value)=>\App\Filament\Support\CatalogChoices::selected($value))
+                ->default(function(){
+                    $variant=request()->query('variant');if(is_string($variant) && \Illuminate\Support\Str::isUuid($variant))return $variant;
+                    $product=request()->query('product');return is_string($product) && \Illuminate\Support\Str::isUuid($product) ? \App\Models\ProductVariant::where('product_id',$product)->orderBy('sku')->value('id'):null;
+                })
                 ->required()->disabledOn('edit'),
             F\TextInput::make('batch_code')->label('Mã lô')->maxLength(80)->required()
                 ->disabled(fn (?InventoryBatch $record) => $record?->movements()->exists() ?? false)
@@ -57,7 +63,7 @@ class InventoryBatchResource extends AdminResource
     {
         $days = app(\App\Services\SettingsService::class)->read()['expiry_warning_days'];
         return $table->columns([
-            T\TextColumn::make('variant.sku')->label('SKU')->searchable(),
+            T\TextColumn::make('variant.sku')->label('Mã hàng (SKU)')->searchable(),
             T\TextColumn::make('variant.product.name')->label('Sản phẩm')->searchable(),
             T\TextColumn::make('batch_code')->label('Mã lô')->searchable(),
             T\TextColumn::make('quantity')->label('Tồn')->sortable(),
@@ -85,22 +91,30 @@ class InventoryBatchResource extends AdminResource
         return \Filament\Actions\Action::make('move')->label('Nhập / xuất')->icon('heroicon-o-arrows-right-left')
             ->authorize(fn () => auth()->user()?->isBackoffice() ?? false)->schema([
                 F\Hidden::make('operation_key')->default(fn () => 'stock:' . \Illuminate\Support\Str::uuid()),
-                F\Select::make('reason')->label('Loại thao tác')->options(fn () => array_intersect_key(\App\Services\InventoryService::REASONS,
-                    array_flip(auth()->user()?->isAdmin() ? ['import', 'export', 'damaged', 'adjust'] : ['import', 'export', 'damaged'])))->required(),
-                F\TextInput::make('change_qty')->label('Số lượng thay đổi')->integer()->required()
-                    ->minValue(-2147483647)->maxValue(2147483647)
-                    ->helperText('Nhập: số dương. Xuất/hỏng: số âm. Hoàn hàng gắn đơn được thực hiện ở trang đơn.'),
+                F\Placeholder::make('batch_context')->label('Lô đang thao tác')->content(fn(InventoryBatch $record)=>($record->variant->product->name??'').' — '.$record->variant->name.' · '.$record->batch_code.' · HSD '.$record->expiry_date->format('d/m/Y')),
+                F\Select::make('reason')->label('Loại thao tác')->options(fn () => array_intersect_key(['import'=>'Nhập thêm hàng','export'=>'Xuất ngoài đơn','damaged'=>'Hàng hỏng','adjust'=>'Điều chỉnh tăng / giảm'],
+                    array_flip(auth()->user()?->isAdmin() ? ['import', 'export', 'damaged', 'adjust'] : ['import', 'export', 'damaged'])))->required()->live(),
+                F\Select::make('direction')->label('Điều chỉnh')->options(['increase'=>'Tăng tồn','decrease'=>'Giảm tồn'])->default('increase')
+                    ->visible(fn(Get $get)=>$get('reason')==='adjust')->required(fn(Get $get)=>$get('reason')==='adjust')->live(),
+                F\TextInput::make('quantity')->label('Số lượng')->integer()->required()->minValue(1)->maxValue(2147483647)->live(onBlur:true)
+                    ->helperText('Luôn nhập số dương. Bán hàng theo đơn đã tự trừ kho; không xuất tay lần nữa.'),
+                F\Placeholder::make('stock_preview')->label('Tồn trước / sau dự kiến')->content(function(Get $get,InventoryBatch $record){
+                    if(!$get('reason') || !$get('quantity'))return 'Chọn loại thao tác và nhập số lượng để xem tồn dự kiến.';
+                    $before=(int)$record->fresh()->quantity;$amount=max(0,(int)$get('quantity'));
+                    $negative=in_array($get('reason'),['export','damaged']) || ($get('reason')==='adjust' && $get('direction')==='decrease');
+                    return $before.' → '.($before+($negative?-$amount:$amount)).' (hệ thống kiểm tra lại khi lưu)';
+                }),
                 F\Textarea::make('note')->label('Ghi chú')->required()->maxLength(2000),
             ])->action(function (\App\Models\InventoryBatch $record, array $data, $livewire) {
                 try {
-                    app(\App\Services\InventoryService::class)->move($record, (int) $data['change_qty'], $data['reason'], $data['note'], auth()->id(), $data['operation_key']);
+                    $movement=app(\App\Services\InventoryService::class)->moveUnits($record,$data,auth()->id());
                 } catch (\Illuminate\Validation\ValidationException $exception) {
                     $path = 'mountedActions.' . array_key_last($livewire->mountedActions) . '.data';
                     throw \Illuminate\Validation\ValidationException::withMessages([
-                        $path . '.change_qty' => \Illuminate\Support\Arr::flatten($exception->errors()),
+                        $path . '.quantity' => \Illuminate\Support\Arr::flatten($exception->errors()),
                     ]);
                 }
-                \Filament\Notifications\Notification::make()->title('Đã cập nhật kho')->success()->send();
+                \Filament\Notifications\Notification::make()->title('Đã cập nhật kho — tồn lô hiện tại: '.(int)$movement->batch->fresh()->quantity)->success()->send();
             })->databaseTransaction();
     }
 }

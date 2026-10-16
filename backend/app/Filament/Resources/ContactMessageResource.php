@@ -39,7 +39,7 @@ class ContactMessageResource extends AdminResource
             F\TextInput::make('phone')->label('Điện thoại')->disabled()->dehydrated(false),
             F\TextInput::make('email')->label('Email')->disabled()->dehydrated(false),
             F\Select::make('product_id')->label('Sản phẩm')->relationship('product', 'name')->disabled()->dehydrated(false),
-            F\Select::make('variant_id')->label('SKU')->relationship('variant', 'sku')->disabled()->dehydrated(false),
+            F\Select::make('variant_id')->label('Mã hàng (SKU)')->relationship('variant', 'sku')->disabled()->dehydrated(false),
             F\TextInput::make('source')->label('Nguồn')->disabled()->dehydrated(false),
             F\Textarea::make('message')->label('Nội dung khách gửi')->disabled()->dehydrated(false)->columnSpanFull(),
             F\Select::make('status')->label('Trạng thái')->options(self::STATUSES)->required(),
@@ -69,7 +69,7 @@ class ContactMessageResource extends AdminResource
                 ->authorize(fn (ContactMessage $record) => auth()->user()?->isBackoffice() && $record->assigned_to === null && $record->status === 'new')
                 ->action(fn (ContactMessage $record, $livewire) => \App\Filament\Support\ActionValidation::run($livewire,
                     fn () => app(\App\Services\ConsultationService::class)->claim(auth()->user(), $record->id))),
-            \Filament\Actions\EditAction::make()->label('Sửa')->databaseTransaction()
+            \Filament\Actions\EditAction::make()->label('Xem và xử lý')->databaseTransaction()
                 ->fillForm(fn (ContactMessage $record) => app(\App\Services\ConsultationService::class)->details(auth()->user(), $record->id))
                 ->using(fn (ContactMessage $record, array $data, $livewire) => \App\Filament\Support\ActionValidation::run($livewire,
                     fn () => app(\App\Services\ConsultationService::class)->update(auth()->user(), $record->id, $data))),

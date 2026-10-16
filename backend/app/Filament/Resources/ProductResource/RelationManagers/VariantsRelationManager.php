@@ -24,7 +24,7 @@ class VariantsRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table->recordTitleAttribute('sku')->columns([
-            T\TextColumn::make('sku')->label('SKU')->searchable(),
+            T\TextColumn::make('sku')->label('Mã hàng (SKU)')->searchable(),
             T\TextColumn::make('name')->label('Phiên bản'),
             T\TextColumn::make('price')->label('Giá bán')->money('VND'),
             T\TextColumn::make('batches_sum_quantity')->sum(['batches' => fn ($query) => \App\Services\InventoryAlerts::available($query)], 'quantity')->label('Tồn còn hạn'),

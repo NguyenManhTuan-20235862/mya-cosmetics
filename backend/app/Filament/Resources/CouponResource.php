@@ -10,12 +10,17 @@ class CouponResource extends AdminResource
     protected static ?string $model = Coupon::class;
     protected static \BackedEnum|string|null $navigationIcon = 'heroicon-o-ticket';
     protected static \UnitEnum|string|null $navigationGroup = 'Bán hàng';
-    protected static ?string $modelLabel = 'Coupon'; protected static ?string $pluralModelLabel = 'Coupon';
+    protected static ?string $modelLabel = 'Mã giảm giá'; protected static ?string $pluralModelLabel = 'Mã giảm giá';
     public static function form(Schema $schema): Schema { return $schema->components([
         F\TextInput::make('code')->label('Mã')->required()->maxLength(50),
-        F\Select::make('type')->label('Loại')->options(['percent' => 'Phần trăm', 'fixed' => 'VND cố định'])->required(),
-        F\TextInput::make('value')->label('Mức giảm')->numeric()->required()->minValue(0.01)->helperText('Phần trăm tối đa 100, 2 số lẻ; VND cố định phải nguyên.'),
-        F\TextInput::make('max_discount')->label('Trần giảm VND')->integer()->minValue(0),
+        F\Select::make('type')->label('Cách giảm')->options(['percent' => 'Giảm theo phần trăm (%)', 'fixed' => 'Giảm số tiền (₫)'])->required()->live(),
+        F\TextInput::make('value')->label(fn(\Filament\Schemas\Components\Utilities\Get $get)=>$get('type')==='percent'?'Phần trăm giảm (%)':'Số tiền giảm (₫)')->numeric()->required()->minValue(0.01)->live(onBlur:true)->helperText('Ví dụ: 10 nghĩa là 10% khi chọn phần trăm; 30000 nghĩa là 30.000 ₫ khi chọn số tiền.'),
+        F\TextInput::make('max_discount')->label('Giảm tối đa (₫)')->integer()->minValue(0)->live(onBlur:true)->helperText('Ví dụ: giảm 10%, nhưng không quá 30.000 ₫.'),
+        F\Placeholder::make('discount_example')->label('Ví dụ với đơn 200.000 ₫')->content(function(\Filament\Schemas\Components\Utilities\Get $get){
+            $value=max(0,min(999999999999,(float)$get('value')));$discount=$get('type')==='percent'?floor(200000*min(100,$value)/100):$value;
+            if($get('max_discount')!==null && $get('max_discount')!=='')$discount=min($discount,max(0,(float)$get('max_discount')));
+            return 'Giảm minh họa '.number_format(min(200000,$discount)).' ₫. Thực tế còn kiểm tra đơn tối thiểu, thời hạn và lượt dùng.';
+        }),
         F\TextInput::make('min_order')->label('Đơn tối thiểu VND')->integer()->minValue(0)->default(0)->required(),
         F\TextInput::make('usage_limit')->label('Hạn mức tổng (trống = không giới hạn)')->integer()->minValue(1),
         F\TextInput::make('per_user_limit')->label('Hạn mức từng tài khoản')->integer()->minValue(1)->default(1)->required(),

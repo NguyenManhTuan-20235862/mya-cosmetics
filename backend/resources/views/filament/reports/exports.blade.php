@@ -8,10 +8,16 @@
                     <h1>Báo cáo &amp; xuất CSV</h1>
                     <p>Chọn dữ liệu cần xem, giới hạn khoảng ngày rồi tải file riêng tư khi hệ thống xử lý xong.</p>
                 </div>
-                <a class="mya-reports__hero-link" href="{{ \App\Filament\Pages\Dashboard::getUrl() }}">← Về Dashboard</a>
+                <a class="mya-reports__hero-link" href="{{ \App\Filament\Pages\Dashboard::getUrl() }}">← Về Tổng quan</a>
             </div>
         </header>
 
+        <div class="flex flex-wrap gap-2" aria-label="Chọn nhanh khoảng ngày">
+    <x-filament::button type="button" color="gray" wire:click="dateRange('today')" wire:loading.attr="disabled">Hôm nay</x-filament::button>
+    <x-filament::button type="button" color="gray" wire:click="dateRange('week')" wire:loading.attr="disabled">7 ngày gần đây</x-filament::button>
+    <x-filament::button type="button" color="gray" wire:click="dateRange('month')" wire:loading.attr="disabled">Tháng này</x-filament::button>
+</div>
+        <p>File CSV có thể mở bằng Excel. File được tạo ở phía sau; chỉ báo sẵn sàng khi đã tạo xong.</p>
         <div class="mya-reports__form-grid">
             <form wire:submit="createExport" class="mya-reports__panel mya-reports__form">
                 <div class="mya-reports__form-step">
@@ -33,7 +39,7 @@
                         </label>
                     @endif
                     @if(in_array($data['type'],['orders','contacts','delivered','inventory']))
-                        <label class="mya-reports__field">SKU chính xác <span class="mya-reports__hint">Để trống nếu cần tất cả SKU</span><input wire:model="data.sku" maxlength="80" placeholder="Ví dụ: SERUM-30ML"></label>
+                        <label class="mya-reports__field">Mã hàng chính xác <span class="mya-reports__hint">Để trống nếu cần tất cả SKU</span><input wire:model="data.sku" maxlength="80" placeholder="Ví dụ: SERUM-30ML"></label>
                     @endif
                 </div>
                 @if($data['type']==='contacts')
@@ -46,14 +52,14 @@
                     </div>
                 @endif
                 @if($errors->any())<div class="mya-reports__error" role="alert">@foreach($errors->all() as $message)<p>{{ $message }}</p>@endforeach</div>@endif
-                <div><x-filament::button type="submit" wire:loading.attr="disabled" wire:target="createExport">Tạo file CSV</x-filament::button></div>
+                <div><x-filament::button type="submit" wire:loading.attr="disabled" wire:target="createExport">Tải báo cáo CSV</x-filament::button></div>
             </form>
 
             <aside class="mya-reports__panel mya-reports__aside" aria-label="Lưu ý khi xuất dữ liệu">
                 <span class="mya-reports__eyebrow" style="color:var(--mya-rose)">File của bạn</span>
                 <h2 class="mya-reports__card-title" style="margin-top:.55rem">Riêng tư &amp; có thời hạn</h2>
                 <ul>
-                    <li>Horizon xử lý file và danh sách bên dưới tự cập nhật.</li>
+                    <li>Hệ thống đang tạo file; bạn có thể tiếp tục làm việc. Danh sách bên dưới tự cập nhật.</li>
                     <li>Chỉ tài khoản yêu cầu còn quyền mới tải được.</li>
                     <li>File hết hạn sau 30 phút kể từ khi tạo xong.</li>
                     <li>Tối đa 50.000 dòng hoặc 50 MiB trong 366 ngày.</li>
@@ -75,11 +81,11 @@
                         </div>
                         @if($file['state']==='ready')
                             <a class="mya-reports__download" href="{{ route('admin.reports.download',['export'=>$id]) }}">Tải {{ number_format((int) $file['rows'],0,',','.') }} dòng CSV <span aria-hidden="true">↓</span></a>
-                        @elseif($file['state']==='failed')<span class="mya-reports__pill mya-reports__pill--error" role="alert">Xuất thất bại · thử khoảng ngày ngắn hơn</span>
+                        @elseif($file['state']==='failed')<span class="mya-reports__pill mya-reports__pill--error" role="alert">Chưa tạo được file. Chọn lại loại báo cáo/khoảng ngày rồi bấm tải báo cáo để tạo yêu cầu mới; xuất liên hệ vẫn cần xác nhận mật khẩu.</span>
                         @else<span class="mya-reports__pill">Đang xử lý…</span>@endif
                     </div>
                 @empty
-                    <div class="mya-reports__empty">Chưa có file nào trong phiên này. Chọn loại dữ liệu và bấm “Tạo file CSV” để bắt đầu.</div>
+                    <div class="mya-reports__empty">Chưa có file nào trong phiên này. Chọn loại dữ liệu và bấm “Tải báo cáo CSV” để bắt đầu.</div>
                 @endforelse
             </div>
         </section>

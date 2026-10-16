@@ -5,7 +5,7 @@ class CouponUsageResource extends AdminResource {
     protected static ?string $model = \App\Models\CouponUsage::class;
     protected static \BackedEnum|string|null $navigationIcon = 'heroicon-o-clock';
     protected static \UnitEnum|string|null $navigationGroup = 'Bán hàng';
-    protected static ?string $modelLabel = 'Lượt coupon'; protected static ?string $pluralModelLabel = 'Lượt coupon';
+    protected static ?string $modelLabel = 'Lịch sử sử dụng mã'; protected static ?string $pluralModelLabel = 'Lịch sử sử dụng mã';
     public static function table(\Filament\Tables\Table $table): \Filament\Tables\Table { return $table->columns([
         T\TextColumn::make('coupon.code')->label('Mã')->searchable(), T\TextColumn::make('order.order_code')->label('Đơn')->searchable()
             ->url(fn ($record) => OrderResource::getUrl('view', ['record' => $record->order_id])),
