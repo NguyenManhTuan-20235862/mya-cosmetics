@@ -21,7 +21,7 @@ Mở http://localhost:8080/admin. Tài khoản dev ban đầu là ADMIN_EMAIL/AD
 | Lô hàng | Nhập lô mới, sửa thông tin lô, thực hiện nhập/xuất/hoàn/hỏng/điều chỉnh |
 | Lịch sử kho | Xem nhật ký, người thực hiện, lọc loại thay đổi; không sửa/xóa |
 | Yêu cầu tư vấn | Xem thông tin khách, phân công admin/staff đang hoạt động, đổi trạng thái, ghi chú nội bộ |
-| Banner | Upload ảnh, vị trí, URL đích, thứ tự, lịch hiển thị, trạng thái |
+| Banner | Upload ảnh desktop/mobile, chọn từng danh mục hoặc vị trí, URL đích, bật/tắt thủ công; tự thay banner cũ cùng vị trí. Xem [hướng dẫn banner](banner-management.md). |
 | Bài viết | Tiêu đề, slug, nội dung văn bản, ảnh, tác giả, trạng thái và ngày xuất bản |
 | Nhật ký quản trị | Xem thao tác tạo/sửa và gỡ ảnh, các trường thay đổi; không sửa/xóa |
 | Tài khoản quản trị | Admin tạo/sửa staff hoặc admin, khóa/mở, cần mật khẩu hiện tại; chặn hạ/khóa admin cuối cùng |

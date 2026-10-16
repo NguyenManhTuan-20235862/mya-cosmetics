@@ -15,7 +15,7 @@ const config: NextConfig = {
   async rewrites(){
     if(storage.hostname!=='localhost' && storage.hostname!=='127.0.0.1')return [];
     const origin=(process.env.STORAGE_INTERNAL_URL || storage.toString()).replace(/\/$/,'');
-    return ['products','banners','posts'].map(prefix=>({source:`/media/${prefix}/:path*`,destination:`${origin}/${prefix}/:path*`}));
+    return ['products','banners','posts','categories'].map(prefix=>({source:`/media/${prefix}/:path*`,destination:`${origin}/${prefix}/:path*`}));
   },
 };
 export default config;

@@ -24,7 +24,7 @@ Artisan::command('storage:initialize', function () {
     // Public storefront media only. Keep legacy review photos and all exports private.
     $client->putBucketPolicy(['Bucket'=>$bucket,'Policy'=>json_encode([
         'Version'=>'2012-10-17','Statement'=>[['Effect'=>'Allow','Principal'=>'*','Action'=>['s3:GetObject'],
-            'Resource'=>array_map(fn($prefix)=>"arn:aws:s3:::$bucket/$prefix/*",['products','banners','posts'])]],
+            'Resource'=>array_map(fn($prefix)=>"arn:aws:s3:::$bucket/$prefix/*",['products','banners','posts','categories'])]],
     ],JSON_UNESCAPED_SLASHES)]);
     $this->info('Local image and private export buckets are ready.');
 })->purpose('Initialize the local MinIO bucket');

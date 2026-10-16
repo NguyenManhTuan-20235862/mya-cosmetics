@@ -11,6 +11,7 @@ import { ProductImage } from '../products/product-image';
 import { useStorefront } from './storefront-context';
 import { useCart } from '../cart/cart-context';
 import { CategoryNavigation } from './category-navigation';
+import { MobileCategories } from './mobile-categories';
 
 export function Header() {
   const { entries, ready } = useCart();
@@ -40,6 +41,6 @@ export function Header() {
         </div>}
       </form><Link className="header-account" href="/tai-khoan" aria-label="Tài khoản khách hàng"><Icon name="user" /><span>Tài khoản</span></Link><Link className="header-cart" href="/gio-hang" aria-label={`Giỏ hàng${ready ? `, ${cartCount} sản phẩm` : ''}`}><Icon name="bag" /><span>Giỏ hàng</span>{ready && cartCount > 0 && <small>{cartCount}</small>}</Link>
     </div><CategoryNavigation /></header>
-    {menu && <Modal titleId="menu-title" onClose={() => setMenu(false)} className="mobile-menu"><h2 id="menu-title">Khám phá Mya</h2><nav aria-label="Danh mục trên điện thoại"><Link href="/products" onClick={() => setMenu(false)}>Tất cả sản phẩm <Icon name="arrow" /></Link>{data.categories.filter(c => c.is_active).map(c => <Link key={c.id} href={`/categories/${c.slug}`} onClick={() => setMenu(false)}>{c.name}<Icon name="arrow" /></Link>)}<Link href="/products?sale=1" onClick={() => setMenu(false)}>Giá ưu đãi <Icon name="arrow" /></Link></nav></Modal>}
+    {menu && <Modal titleId="menu-title" onClose={() => setMenu(false)} className="mobile-menu"><h2 id="menu-title">Khám phá Mya</h2><nav aria-label="Danh mục trên điện thoại"><Link href="/products" onClick={() => setMenu(false)}>Tất cả sản phẩm <Icon name="arrow" /></Link><MobileCategories categories={data.categories} onNavigate={() => setMenu(false)} /><Link href="/products?sale=1" onClick={() => setMenu(false)}>Giá ưu đãi <Icon name="arrow" /></Link></nav></Modal>}
   </>;
 }

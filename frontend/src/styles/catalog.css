@@ -1,4 +1,7 @@
 @layer shop-catalog {
+  .catalog-child-categories { margin: 24px 0 32px; }
+  .catalog-child-categories .category-grid > a { min-width: 0; }
+  .catalog-child-categories .category-grid > a > span { display: flex; justify-content: space-between; gap: 12px; padding-top: 12px; font-size: 13px; }
 /* Product discovery: shared across listing, category and search routes. */
 .desktop-nav a { color: var(--ink); }
 .desktop-nav a:last-child, .desktop-nav a[aria-current=page] { color: var(--rose); }

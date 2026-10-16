@@ -1,5 +1,6 @@
-export type Category = { id: string; slug: string; name: string; image_index: number | null; is_active: boolean; parent_id?: string | null };
+export type Category = { id: string; slug: string; name: string; image_index: number | null; is_active: boolean; parent_id?: string | null; image?: CatalogImage };
 export type CatalogImage = { url: string; alt_text: string; sprite_index?: number };
+export type StoreBanner = { id?: string; image: string; mobile_image?: string | null; alt: string; link_url?: string | null };
 export type ProductVariant = {
   id: string; sku: string; name: string; option_values: Record<string, string>;
   price: number; compare_price: number | null; sellable_stock: number | null; is_active: boolean;
@@ -15,5 +16,5 @@ export type Product = {
 };
 export type HomepageData = {
   source: 'preview' | 'live'; categories: Category[]; products: Product[];
-  low_stock_threshold: number; hero: { image: string; alt: string };
+  low_stock_threshold: number; hero: StoreBanner;
 };
