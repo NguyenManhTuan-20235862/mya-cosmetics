@@ -1,0 +1,202 @@
+[
+  {
+    "customer": "customer-1",
+    "product": "product-1"
+  },
+  {
+    "customer": "customer-1",
+    "product": "product-2"
+  },
+  {
+    "customer": "customer-1",
+    "product": "product-3"
+  },
+  {
+    "customer": "customer-1",
+    "product": "product-4"
+  },
+  {
+    "customer": "customer-1",
+    "product": "product-5"
+  },
+  {
+    "customer": "customer-1",
+    "product": "product-6"
+  },
+  {
+    "customer": "customer-1",
+    "product": "product-7"
+  },
+  {
+    "customer": "customer-1",
+    "product": "product-8"
+  },
+  {
+    "customer": "customer-1",
+    "product": "product-9"
+  },
+  {
+    "customer": "customer-1",
+    "product": "product-10"
+  },
+  {
+    "customer": "customer-1",
+    "product": "product-11"
+  },
+  {
+    "customer": "customer-1",
+    "product": "product-12"
+  },
+  {
+    "customer": "customer-1",
+    "product": "product-13"
+  },
+  {
+    "customer": "customer-1",
+    "product": "product-14"
+  },
+  {
+    "customer": "customer-1",
+    "product": "product-15"
+  },
+  {
+    "customer": "customer-2",
+    "product": "product-1"
+  },
+  {
+    "customer": "customer-2",
+    "product": "product-2"
+  },
+  {
+    "customer": "customer-2",
+    "product": "product-3"
+  },
+  {
+    "customer": "customer-2",
+    "product": "product-4"
+  },
+  {
+    "customer": "customer-2",
+    "product": "product-5"
+  },
+  {
+    "customer": "customer-3",
+    "product": "product-6"
+  },
+  {
+    "customer": "customer-3",
+    "product": "product-7"
+  },
+  {
+    "customer": "customer-3",
+    "product": "product-8"
+  },
+  {
+    "customer": "customer-3",
+    "product": "product-9"
+  },
+  {
+    "customer": "customer-3",
+    "product": "product-10"
+  },
+  {
+    "customer": "customer-4",
+    "product": "product-11"
+  },
+  {
+    "customer": "customer-4",
+    "product": "product-12"
+  },
+  {
+    "customer": "customer-4",
+    "product": "product-13"
+  },
+  {
+    "customer": "customer-4",
+    "product": "product-14"
+  },
+  {
+    "customer": "customer-4",
+    "product": "product-15"
+  },
+  {
+    "customer": "customer-5",
+    "product": "product-16"
+  },
+  {
+    "customer": "customer-5",
+    "product": "product-17"
+  },
+  {
+    "customer": "customer-5",
+    "product": "product-18"
+  },
+  {
+    "customer": "customer-5",
+    "product": "product-19"
+  },
+  {
+    "customer": "customer-5",
+    "product": "product-20"
+  },
+  {
+    "customer": "customer-6",
+    "product": "product-21"
+  },
+  {
+    "customer": "customer-6",
+    "product": "product-22"
+  },
+  {
+    "customer": "customer-6",
+    "product": "product-23"
+  },
+  {
+    "customer": "customer-6",
+    "product": "product-24"
+  },
+  {
+    "customer": "customer-6",
+    "product": "product-25"
+  },
+  {
+    "customer": "customer-7",
+    "product": "product-26"
+  },
+  {
+    "customer": "customer-7",
+    "product": "product-27"
+  },
+  {
+    "customer": "customer-7",
+    "product": "product-28"
+  },
+  {
+    "customer": "customer-7",
+    "product": "product-29"
+  },
+  {
+    "customer": "customer-7",
+    "product": "product-30"
+  },
+  {
+    "customer": "customer-8",
+    "product": "product-1"
+  },
+  {
+    "customer": "customer-8",
+    "product": "product-2"
+  },
+  {
+    "customer": "customer-8",
+    "product": "product-3"
+  },
+  {
+    "customer": "customer-8",
+    "product": "product-4"
+  },
+  {
+    "customer": "customer-8",
+    "product": "product-5"
+  }
+]

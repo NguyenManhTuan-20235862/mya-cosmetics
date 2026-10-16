@@ -1,0 +1,167 @@
+[
+  {
+    "key": "post-1",
+    "slug": "demo-article-1",
+    "title": "[DEMO] Chọn son theo sắc độ",
+    "excerpt": "Bài viết minh họa để thử danh sách, chi tiết và quản trị nội dung.",
+    "content": "Đây là nội dung demo của Mya Cosmetics, không phải tư vấn chuyên môn.\n\nBạn có thể chỉnh bài và ảnh trong trang quản trị.\n\nKhi có sản phẩm thật, thay nội dung bằng hướng dẫn và thông tin đã kiểm chứng.",
+    "image": "makeup-0.jpg",
+    "is_published": true,
+    "publish_days": -1,
+    "author": null
+  },
+  {
+    "key": "post-2",
+    "slug": "demo-article-2",
+    "title": "[DEMO] Lớp nền cho mỗi ngày",
+    "excerpt": "Bài viết minh họa để thử danh sách, chi tiết và quản trị nội dung.",
+    "content": "Đây là nội dung demo của Mya Cosmetics, không phải tư vấn chuyên môn.\n\nBạn có thể chỉnh bài và ảnh trong trang quản trị.\n\nKhi có sản phẩm thật, thay nội dung bằng hướng dẫn và thông tin đã kiểm chứng.",
+    "image": "makeup-1.jpg",
+    "is_published": true,
+    "publish_days": -2,
+    "author": "staff-1"
+  },
+  {
+    "key": "post-3",
+    "slug": "demo-article-3",
+    "title": "[DEMO] Cách chọn phấn má",
+    "excerpt": "Bài viết minh họa để thử danh sách, chi tiết và quản trị nội dung.",
+    "content": "Đây là nội dung demo của Mya Cosmetics, không phải tư vấn chuyên môn.\n\nBạn có thể chỉnh bài và ảnh trong trang quản trị.\n\nKhi có sản phẩm thật, thay nội dung bằng hướng dẫn và thông tin đã kiểm chứng.",
+    "image": "makeup-2.jpg",
+    "is_published": true,
+    "publish_days": -3,
+    "author": null
+  },
+  {
+    "key": "post-4",
+    "slug": "demo-article-4",
+    "title": "[DEMO] Cọ trang điểm cơ bản",
+    "excerpt": "Bài viết minh họa để thử danh sách, chi tiết và quản trị nội dung.",
+    "content": "Đây là nội dung demo của Mya Cosmetics, không phải tư vấn chuyên môn.\n\nBạn có thể chỉnh bài và ảnh trong trang quản trị.\n\nKhi có sản phẩm thật, thay nội dung bằng hướng dẫn và thông tin đã kiểm chứng.",
+    "image": "makeup-3.jpg",
+    "is_published": true,
+    "publish_days": -4,
+    "author": "staff-1"
+  },
+  {
+    "key": "post-5",
+    "slug": "demo-article-5",
+    "title": "[DEMO] Phối màu mắt nhẹ nhàng",
+    "excerpt": "Bài viết minh họa để thử danh sách, chi tiết và quản trị nội dung.",
+    "content": "Đây là nội dung demo của Mya Cosmetics, không phải tư vấn chuyên môn.\n\nBạn có thể chỉnh bài và ảnh trong trang quản trị.\n\nKhi có sản phẩm thật, thay nội dung bằng hướng dẫn và thông tin đã kiểm chứng.",
+    "image": "makeup-4.jpg",
+    "is_published": true,
+    "publish_days": -5,
+    "author": null
+  },
+  {
+    "key": "post-6",
+    "slug": "demo-article-6",
+    "title": "[DEMO] Làm sạch dụng cụ",
+    "excerpt": "Bài viết minh họa để thử danh sách, chi tiết và quản trị nội dung.",
+    "content": "Đây là nội dung demo của Mya Cosmetics, không phải tư vấn chuyên môn.\n\nBạn có thể chỉnh bài và ảnh trong trang quản trị.\n\nKhi có sản phẩm thật, thay nội dung bằng hướng dẫn và thông tin đã kiểm chứng.",
+    "image": "makeup-5.jpg",
+    "is_published": true,
+    "publish_days": -6,
+    "author": "staff-1"
+  },
+  {
+    "key": "post-7",
+    "slug": "demo-article-7",
+    "title": "[DEMO] Hiểu về phấn phủ",
+    "excerpt": "Bài viết minh họa để thử danh sách, chi tiết và quản trị nội dung.",
+    "content": "Đây là nội dung demo của Mya Cosmetics, không phải tư vấn chuyên môn.\n\nBạn có thể chỉnh bài và ảnh trong trang quản trị.\n\nKhi có sản phẩm thật, thay nội dung bằng hướng dẫn và thông tin đã kiểm chứng.",
+    "image": "makeup-0.jpg",
+    "is_published": true,
+    "publish_days": -7,
+    "author": null
+  },
+  {
+    "key": "post-8",
+    "slug": "demo-article-8",
+    "title": "[DEMO] Chọn màu cushion",
+    "excerpt": "Bài viết minh họa để thử danh sách, chi tiết và quản trị nội dung.",
+    "content": "Đây là nội dung demo của Mya Cosmetics, không phải tư vấn chuyên môn.\n\nBạn có thể chỉnh bài và ảnh trong trang quản trị.\n\nKhi có sản phẩm thật, thay nội dung bằng hướng dẫn và thông tin đã kiểm chứng.",
+    "image": "makeup-1.jpg",
+    "is_published": true,
+    "publish_days": -8,
+    "author": "staff-1"
+  },
+  {
+    "key": "post-9",
+    "slug": "demo-article-9",
+    "title": "[DEMO] Mascara và eyeliner",
+    "excerpt": "Bài viết minh họa để thử danh sách, chi tiết và quản trị nội dung.",
+    "content": "Đây là nội dung demo của Mya Cosmetics, không phải tư vấn chuyên môn.\n\nBạn có thể chỉnh bài và ảnh trong trang quản trị.\n\nKhi có sản phẩm thật, thay nội dung bằng hướng dẫn và thông tin đã kiểm chứng.",
+    "image": "makeup-2.jpg",
+    "is_published": true,
+    "publish_days": -9,
+    "author": null
+  },
+  {
+    "key": "post-10",
+    "slug": "demo-article-10",
+    "title": "[DEMO] Trang điểm đi làm",
+    "excerpt": "Bài viết minh họa để thử danh sách, chi tiết và quản trị nội dung.",
+    "content": "Đây là nội dung demo của Mya Cosmetics, không phải tư vấn chuyên môn.\n\nBạn có thể chỉnh bài và ảnh trong trang quản trị.\n\nKhi có sản phẩm thật, thay nội dung bằng hướng dẫn và thông tin đã kiểm chứng.",
+    "image": "makeup-3.jpg",
+    "is_published": true,
+    "publish_days": -10,
+    "author": "staff-1"
+  },
+  {
+    "key": "post-11",
+    "slug": "demo-article-11",
+    "title": "[DEMO] Bảo quản mỹ phẩm",
+    "excerpt": "Bài viết minh họa để thử danh sách, chi tiết và quản trị nội dung.",
+    "content": "Đây là nội dung demo của Mya Cosmetics, không phải tư vấn chuyên môn.\n\nBạn có thể chỉnh bài và ảnh trong trang quản trị.\n\nKhi có sản phẩm thật, thay nội dung bằng hướng dẫn và thông tin đã kiểm chứng.",
+    "image": "makeup-4.jpg",
+    "is_published": true,
+    "publish_days": -11,
+    "author": null
+  },
+  {
+    "key": "post-12",
+    "slug": "demo-article-12",
+    "title": "[DEMO] Đọc hạn sử dụng",
+    "excerpt": "Bài viết minh họa để thử danh sách, chi tiết và quản trị nội dung.",
+    "content": "Đây là nội dung demo của Mya Cosmetics, không phải tư vấn chuyên môn.\n\nBạn có thể chỉnh bài và ảnh trong trang quản trị.\n\nKhi có sản phẩm thật, thay nội dung bằng hướng dẫn và thông tin đã kiểm chứng.",
+    "image": "makeup-5.jpg",
+    "is_published": true,
+    "publish_days": -12,
+    "author": "staff-1"
+  },
+  {
+    "key": "post-13",
+    "slug": "demo-article-13",
+    "title": "[DEMO] Bản nháp bộ sưu tập",
+    "excerpt": "Bài viết minh họa để thử danh sách, chi tiết và quản trị nội dung.",
+    "content": "Đây là nội dung demo của Mya Cosmetics, không phải tư vấn chuyên môn.\n\nBạn có thể chỉnh bài và ảnh trong trang quản trị.\n\nKhi có sản phẩm thật, thay nội dung bằng hướng dẫn và thông tin đã kiểm chứng.",
+    "image": "makeup-0.jpg",
+    "is_published": false,
+    "publish_days": -13,
+    "author": null
+  },
+  {
+    "key": "post-14",
+    "slug": "demo-article-14",
+    "title": "[DEMO] Bản nháp hướng dẫn",
+    "excerpt": "Bài viết minh họa để thử danh sách, chi tiết và quản trị nội dung.",
+    "content": "Đây là nội dung demo của Mya Cosmetics, không phải tư vấn chuyên môn.\n\nBạn có thể chỉnh bài và ảnh trong trang quản trị.\n\nKhi có sản phẩm thật, thay nội dung bằng hướng dẫn và thông tin đã kiểm chứng.",
+    "image": "makeup-1.jpg",
+    "is_published": false,
+    "publish_days": -14,
+    "author": "staff-1"
+  },
+  {
+    "key": "post-15",
+    "slug": "demo-article-15",
+    "title": "[DEMO] Bài viết hẹn lịch",
+    "excerpt": "Bài viết minh họa để thử danh sách, chi tiết và quản trị nội dung.",
+    "content": "Đây là nội dung demo của Mya Cosmetics, không phải tư vấn chuyên môn.\n\nBạn có thể chỉnh bài và ảnh trong trang quản trị.\n\nKhi có sản phẩm thật, thay nội dung bằng hướng dẫn và thông tin đã kiểm chứng.",
+    "image": "makeup-2.jpg",
+    "is_published": true,
+    "publish_days": 7,
+    "author": null
+  }
+]

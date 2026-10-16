@@ -1,0 +1,98 @@
+[
+  {
+    "code": "DEMO10",
+    "type": "percent",
+    "value": 10,
+    "min_order": 0,
+    "max_discount": 100000,
+    "usage_limit": 100,
+    "per_user_limit": 10,
+    "start_days": -150,
+    "end_days": 90,
+    "is_active": true
+  },
+  {
+    "code": "DEMO30K",
+    "type": "fixed",
+    "value": 30000,
+    "min_order": 200000,
+    "max_discount": null,
+    "usage_limit": 100,
+    "per_user_limit": 10,
+    "start_days": -150,
+    "end_days": 90,
+    "is_active": true
+  },
+  {
+    "code": "DEMO-VIP",
+    "type": "percent",
+    "value": 15,
+    "min_order": 800000,
+    "max_discount": 120000,
+    "usage_limit": 20,
+    "per_user_limit": 1,
+    "start_days": -150,
+    "end_days": 60,
+    "is_active": true
+  },
+  {
+    "code": "DEMO-EXPIRED",
+    "type": "fixed",
+    "value": 20000,
+    "min_order": 0,
+    "max_discount": null,
+    "usage_limit": 20,
+    "per_user_limit": 1,
+    "start_days": -150,
+    "end_days": -2,
+    "is_active": true
+  },
+  {
+    "code": "DEMO-FUTURE",
+    "type": "percent",
+    "value": 5,
+    "min_order": 0,
+    "max_discount": 50000,
+    "usage_limit": 20,
+    "per_user_limit": 1,
+    "start_days": 10,
+    "end_days": 40,
+    "is_active": true
+  },
+  {
+    "code": "DEMO-OFF",
+    "type": "fixed",
+    "value": 15000,
+    "min_order": 0,
+    "max_discount": null,
+    "usage_limit": 20,
+    "per_user_limit": 1,
+    "start_days": -150,
+    "end_days": 90,
+    "is_active": false
+  },
+  {
+    "code": "DEMO-LIMIT",
+    "type": "percent",
+    "value": 5,
+    "min_order": 0,
+    "max_discount": 50000,
+    "usage_limit": 3,
+    "per_user_limit": 1,
+    "start_days": -150,
+    "end_days": 90,
+    "is_active": true
+  },
+  {
+    "code": "DEMO-ONE",
+    "type": "fixed",
+    "value": 10000,
+    "min_order": 0,
+    "max_discount": null,
+    "usage_limit": 100,
+    "per_user_limit": 1,
+    "start_days": -150,
+    "end_days": 90,
+    "is_active": true
+  }
+]
