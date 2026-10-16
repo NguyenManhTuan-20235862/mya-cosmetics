@@ -6,7 +6,7 @@ import { adaptProduct, type PublicProduct } from '@/lib/live-catalog';
 import type { Product } from '@/types/catalog';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
-export type Customer={id:string;name:string;email:string;phone:string|null;addresses_count?:number;wishlist_count?:number};
+export type Customer={id:string;name:string;email:string;phone:string|null;orders_count?:number;addresses_count?:number;wishlist_count?:number};
 type State = AccountPreview & { ready: boolean; message: string; enterDemo: () => void; exitDemo: () => void; toggleWishlist: (id: string) => void; saveAddress: (address: PreviewAddress) => boolean | Promise<boolean>; removeAddress: (id: string) => void; setDefault: (id: string) => void; live?:boolean;user?:Customer|null;wishlistProducts?:Product[];refresh?:()=>Promise<void> };
 export const AccountContext = createContext<State | null>(null);
 const Context=AccountContext;

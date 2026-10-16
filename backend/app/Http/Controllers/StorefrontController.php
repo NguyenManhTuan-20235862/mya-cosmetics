@@ -10,7 +10,7 @@ class StorefrontController extends Controller {
     private function session(): StorefrontSession{return app(StorefrontSession::class);}
     private function user(Request $r): User{return $this->session()->customer($r,true);}
     private function profile(User $u): array {return ['id'=>(string)$u->id,'name'=>$u->name,'email'=>$u->email,'phone'=>$u->phone];}
-    public function me(Request $r){$u=$this->session()->customer($r);if(!$u)return ['data'=>null];$u->loadCount(['addresses','wishlistProducts']);return ['data'=>$this->profile($u)+['addresses_count'=>(int)$u->addresses_count,'wishlist_count'=>(int)$u->wishlist_products_count]];}
+    public function me(Request $r){$u=$this->session()->customer($r);if(!$u)return ['data'=>null];$u->loadCount(['orders','addresses','wishlistProducts']);return ['data'=>$this->profile($u)+['orders_count'=>(int)$u->orders_count,'addresses_count'=>(int)$u->addresses_count,'wishlist_count'=>(int)$u->wishlist_products_count]];}
     public function register(Request $r){
         abort_if($r->user(),409,'Hãy đăng xuất trước khi tạo tài khoản khác.');
         $v=$r->validate(['name'=>'required|string|max:150','email'=>'required|email|max:255|unique:users,email','password'=>'required|string|min:12|max:72|confirmed']);
