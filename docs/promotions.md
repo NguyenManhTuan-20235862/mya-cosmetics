@@ -1,6 +1,6 @@
 # Coupon, đánh giá và tư vấn — giai đoạn 4
 
-Triển khai 12/10/2026, không thêm package hoặc migration. DB giữ **29 bảng + 1 view, 12 migration**. Backup trước bước này: `.local-backups/pre-promotions-20261012.dump`, không commit. Coupon đã bật trong config/shop.php; điểm thưởng và thưởng review vẫn tắt. Chưa có checkout/đăng nhập/đăng đánh giá công khai cho khách trên Next.js.
+Cập nhật hướng dẫn 14/10/2026. Coupon bật, điểm/thưởng review tắt. Customer đặt đơn, gửi review và form tư vấn qua API website; admin/staff xử lý theo quyền. Cấu trúc hiện hành: [database](database.md); không coi số liệu giai đoạn 4 là tổng DB mới.
 
 | Trang | URL | Quyền |
 |---|---|---|

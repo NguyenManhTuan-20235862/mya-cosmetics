@@ -1,6 +1,8 @@
+> **Tài liệu lịch sử.** Nội dung mô tả thời điểm triển khai cũ, không phải hướng dẫn vận hành hiện tại. Xem [mục lục hiện hành](../../README.md).
+
 # Kế hoạch quản trị Mya Cosmetics — bản điều chỉnh
 
-Cập nhật **11/10/2026** theo phản hồi và 6 quyết định đã chốt. Đây là tài liệu thiết kế; trạng thái triển khai ghi riêng ở [admin-progress.md](<D:/Web Mya Cosmetics/docs/admin-progress.md>). Nguồn cấu trúc: [database-complete.md](<D:/Web Mya Cosmetics/docs/database-complete.md>), 28 bảng và 1 view hiện có.
+Cập nhật **11/10/2026** theo phản hồi và 6 quyết định đã chốt. Đây là tài liệu thiết kế; trạng thái triển khai ghi riêng ở [admin-progress.md](admin-progress.md). Nguồn cấu trúc: [database-complete.md](../database-complete.md), 28 bảng và 1 view hiện có.
 
 ## 1. Tổng quan và tóm tắt để duyệt
 
@@ -34,7 +36,7 @@ Giữ transaction, khóa dòng, `expectedStatus`, FEFO, kiểm quyền phía ser
 
 ### 1.1. Phiên bản đã kiểm tra và kế hoạch nâng
 
-Baseline trước nâng (commit `9bf6dfe`): Laravel **11.57.0**, Filament **3.3.56**, Livewire **3.8.10**, PHP **8.3.26**. Hiện [composer.lock](<D:/Web Mya Cosmetics/backend/composer.lock>) đã khóa Laravel **13.35.0**, Filament **5.10.1**, Livewire **4.4.7**, Horizon **5.50.0**, Sanctum **4.3.3**; Docker PHP **8.3.35**, Composer **2.10.3**. Chi tiết nghiệm thu ở tài liệu tiến độ.
+Baseline trước nâng (commit `9bf6dfe`): Laravel **11.57.0**, Filament **3.3.56**, Livewire **3.8.10**, PHP **8.3.26**. Hiện [composer.lock](../../backend/composer.lock) đã khóa Laravel **13.35.0**, Filament **5.10.1**, Livewire **4.4.7**, Horizon **5.50.0**, Sanctum **4.3.3**; Docker PHP **8.3.35**, Composer **2.10.3**. Chi tiết nghiệm thu ở tài liệu tiến độ.
 
 Laravel 11 hết vá bảo mật **12/03/2026**; Laravel 13 yêu cầu PHP ≥8.3 và được vá bảo mật đến **17/03/2028**. [Lịch chính thức Laravel](https://laravel.com/framework/docs/13.x/releases). Filament 3 còn vá bảo mật đến **01/01/2028**, dù đã hết vá lỗi thông thường; không đánh đồng với Laravel 11. [Lịch Filament](https://filamentphp.com/docs/5.x/introduction/version-support-policy).
 
@@ -529,4 +531,4 @@ Những mặc định triển khai chưa phải một yêu cầu đã được b
 | Review chỉ tài khoản mua đúng product, delivered; không reward review | Khớp DB/trigger. Guest review cần xác minh thiết kế riêng, reward cần M4; hoãn đến nhu cầu thực tế |
 | CSV tạo mới, phiếu HTML, polling đơn mới | Không thêm package, dùng được sớm. XLSX/PDF/notification ngoài chỉ đề xuất khi có nhu cầu và tương thích stack mới |
 
-Giai đoạn 1–4 đã triển khai: nền, đơn/kho, catalog/CSV/Cài đặt, coupon/đánh giá/tư vấn. Giai đoạn 5 đã triển khai **Dashboard, báo cáo và CSV**; theo yêu cầu chủ shop, **tạm hoãn toàn bộ điểm thưởng**, M1 điểm/M2 snapshot/tỷ lệ/thưởng review vẫn tắt/chưa tạo. Kết quả ở [tiến độ](<D:/Web Mya Cosmetics/docs/admin-progress.md>) và [hướng dẫn báo cáo](<D:/Web Mya Cosmetics/docs/reports.md>). Giao diện bán hàng Next.js làm sau trang quản trị. Lô có lịch sử vẫn khóa ngày/mã lô; chỉnh hạn cần action đối soát riêng thay vì CRUD.
+Giai đoạn 1–4 đã triển khai: nền, đơn/kho, catalog/CSV/Cài đặt, coupon/đánh giá/tư vấn. Giai đoạn 5 đã triển khai **Dashboard, báo cáo và CSV**; theo yêu cầu chủ shop, **tạm hoãn toàn bộ điểm thưởng**, M1 điểm/M2 snapshot/tỷ lệ/thưởng review vẫn tắt/chưa tạo. Kết quả ở [tiến độ](admin-progress.md) và [hướng dẫn báo cáo](../reports.md). Giao diện bán hàng Next.js làm sau trang quản trị. Lô có lịch sử vẫn khóa ngày/mã lô; chỉnh hạn cần action đối soát riêng thay vì CRUD.

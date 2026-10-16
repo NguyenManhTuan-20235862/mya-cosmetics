@@ -1,3 +1,5 @@
+> **Tài liệu lịch sử.** Nội dung mô tả thời điểm triển khai cũ, không phải hướng dẫn vận hành hiện tại. Xem [mục lục hiện hành](../../README.md).
+
 # Tiến độ xây trang quản trị Mya Cosmetics
 
 Cập nhật 12/10/2026. Thực hiện theo [admin-plan.md](admin-plan.md), giữ 6 quyết định đã chốt. Dự án đang trên nhánh `upgrade/admin-foundation`; baseline trước nâng là `9bf6dfe`, nền giai đoạn 1 lưu ở `b30cb5f`.
@@ -49,7 +51,7 @@ Quyền chỉ đọc ở trên là kết quả giai đoạn 1. Giai đoạn 2 đ
 
 ## Giai đoạn 2 — đơn hàng và kho theo đơn
 
-Đã hoàn thành tại http://localhost:8080/admin/orders; xem [hướng dẫn sử dụng và giới hạn](orders.md).
+Đã hoàn thành tại http://localhost:8080/admin/orders; xem [hướng dẫn sử dụng và giới hạn](../orders.md).
 
 - OrderService tạo nội bộ, giữ snapshot, chống retry, sửa liên hệ new, admin preview/điều chỉnh new; kiểm revision để không ghi đè đơn người khác vừa sửa.
 - OrderStatusService chuyển theo luồng, expectedStatus/row lock, FEFO confirmed, sale và hủy/hoàn cùng transaction; full return, hàng hỏng/hết hạn không bán lại.
@@ -60,7 +62,7 @@ Quyền chỉ đọc ở trên là kết quả giai đoạn 1. Giai đoạn 2 đ
 
 ## Giai đoạn 3 — catalog, cảnh báo và CSV
 
-Đã triển khai Cài đặt (`/admin/shop-settings`), Cảnh báo kho (`/admin/stock-alerts`), Nhập CSV (`/admin/import-products`) và staff view sản phẩm/SKU/ảnh. Xem [hướng dẫn](catalog.md).
+Đã triển khai Cài đặt (`/admin/shop-settings`), Cảnh báo kho (`/admin/stock-alerts`), Nhập CSV (`/admin/import-products`) và staff view sản phẩm/SKU/ảnh. Xem [hướng dẫn](../catalog.md).
 
 - SettingsService whitelist ngưỡng 5/30 mặc định, audit before/after, cache invalidation sau commit. Migration MS thêm shop_settings, nay **29 bảng/1 view, 12 migration**; backup `.local-backups/pre-catalog-20261012.dump`.
 - CatalogService dùng chung UI/CSV, product không thiếu SKU, khóa mã SKU có lịch sử và tắt product khi tắt SKU cuối. Catalog thêm giá/tồn/lọc/tìm SKU; lô có cảnh báo và bộ lọc HSD; media staff chỉ catalog.
@@ -69,7 +71,7 @@ Quyền chỉ đọc ở trên là kết quả giai đoạn 1. Giai đoạn 2 đ
 
 ## Giai đoạn 4 — coupon, đánh giá và tư vấn
 
-Đã triển khai và bật coupon; hướng dẫn ở [promotions.md](promotions.md). CouponResource/usage chỉ admin, staff nhập mã vào đơn customer. New chỉ quote, confirmed consume cùng transaction kho; quota/điều kiện đổi thì chặn, hủy sau confirmed không hoàn lượt. Guest không coupon; điểm vẫn OFF.
+Đã triển khai và bật coupon; hướng dẫn ở [promotions.md](../promotions.md). CouponResource/usage chỉ admin, staff nhập mã vào đơn customer. New chỉ quote, confirmed consume cùng transaction kho; quota/điều kiện đổi thì chặn, hủy sau confirmed không hoàn lượt. Guest không coupon; điểm vẫn OFF.
 
 ReviewResource cho staff/admin duyệt/ẩn/phản hồi, giữ rating/content/buyer bất biến; ảnh có quyền, rating view hiện ở catalog. Không mở tạo review giả hoặc thưởng điểm. Tư vấn có scope staff của mình/chưa phân công, nhận có lock, detail auto PII audit, service kiểm trạng thái/người phụ trách; admin reassign/mở lại.
 
@@ -77,7 +79,7 @@ Smoke promotion/review/tư vấn, resource cũ và nền quyền đã PASS. Hai 
 
 ## Giai đoạn 5 — Dashboard, báo cáo, CSV; tạm hoãn điểm
 
-Đã làm Dashboard số đếm vận hành cho staff/admin và giá trị đơn đã giao theo ngày/10 SKU/số hoàn/coupon cho admin. CSV `/admin/reports` chạy qua Horizon: admin được xuất đơn/giá trị giao, liên hệ với mục đích+mật khẩu, kho, review, coupon, audit; staff chỉ xuất kho không giá nhập. File riêng tư, kiểm lại quyền khi tải, audit yêu cầu/tải và hết hạn 30 phút. [Hướng dẫn và giới hạn](reports.md).
+Đã làm Dashboard số đếm vận hành cho staff/admin và giá trị đơn đã giao theo ngày/10 SKU/số hoàn/coupon cho admin. CSV `/admin/reports` chạy qua Horizon: admin được xuất đơn/giá trị giao, liên hệ với mục đích+mật khẩu, kho, review, coupon, audit; staff chỉ xuất kho không giá nhập. File riêng tư, kiểm lại quyền khi tải, audit yêu cầu/tải và hết hạn 30 phút. [Hướng dẫn và giới hạn](../reports.md).
 
 Smoke dữ liệu rollback và xóa file thử đã PASS: tài chính/FEFO/hoàn, staff DTO và UI, chống công thức CSV, reauth, chủ file và hết hạn. Không migration/package mới; vẫn 29 bảng/1 view, 12 migration. Theo yêu cầu, điểm thưởng không làm trong giai đoạn này và feature flag vẫn OFF.
 

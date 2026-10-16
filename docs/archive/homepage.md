@@ -1,3 +1,5 @@
+> **Tài liệu lịch sử.** Nội dung mô tả thời điểm triển khai cũ, không phải hướng dẫn vận hành hiện tại. Xem [mục lục hiện hành](../../README.md).
+
 # Trang chủ Mya Cosmetics
 
 Ngày triển khai: 13/10/2026. Phạm vi: trang chủ bán mỹ phẩm trang điểm phân khúc tầm trung, theo [plan đã duyệt](homepage-plan.md).
@@ -61,4 +63,4 @@ Kiểm tra nhanh thủ công: tìm `phan ma`, Enter; xóa lọc; lọc son; mở
 3. Trang danh sách/tìm kiếm và chi tiết đã có; tiếp tục kết nối dữ liệu thật.
 4. Giỏ hàng, địa chỉ và đặt đơn vào hệ thống admin, không có phương thức thanh toán.
 
-Nguồn ảnh và mô tả tạo ảnh: [homepage-assets.md](homepage-assets.md).
+Nguồn ảnh và mô tả tạo ảnh: [homepage-assets.md](../homepage-assets.md).

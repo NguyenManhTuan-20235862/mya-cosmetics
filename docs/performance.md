@@ -7,11 +7,11 @@
 | Nhóm | Thay đổi |
 |---|---|
 | Ảnh | Bật Next Image cho ảnh MinIO local qua proxy nội bộ; WebP, sizes theo vị trí, thumbnail 80px. Banner/ảnh chính ưu tiên tải; ảnh khác lazy theo Next Image. |
-| Upload | JPEG/PNG mới upload qua Filament được giới hạn cạnh dài 2.000px, nén, sửa EXIF orientation, giữ alpha PNG. Giới hạn 5 MB/16 triệu pixel. Tên UUID mới và Cache-Control immutable. |
+| Upload | Ảnh mới upload qua Filament được giới hạn cạnh dài 2.000px, nén, sửa EXIF orientation, giữ alpha PNG. Giới hạn 5 MB/16 triệu pixel. Security cập nhật tái mã hóa mọi định dạng được hỗ trợ; GIF chuyển PNG tĩnh, codec không hỗ trợ bị từ chối. Tên UUID mới và Cache-Control immutable. |
 | Font | next/font phục vụ font từ ứng dụng, display swap. Bỏ weight Playfair không dùng; font trang trí không preload để ưu tiên font nội dung. |
 | JS | Tách provider/dữ liệu preview khỏi đường tải live; Quick View, zoom ảnh và đánh giá thành chunk tải khi cần. |
 | CSS | Tách stylesheet nội dung/catalog/chi tiết/giỏ/checkout/tài khoản. Giữ phần dùng chung ở globals và thứ tự cascade bằng CSS layers. |
-| Server rendering | Root layout không đọc toàn bộ storefront. Trang cần dữ liệu render theo request, API_URL lấy lúc container chạy; build không cần backend đang chạy. |
+| Server rendering | Root layout không đọc toàn bộ storefront; sau security dùng render động để nonce CSP mới theo request. API_URL lấy lúc container chạy; build không cần backend đang chạy. |
 | Cache | Redis lưu DTO công khai 30 giây, khóa chống nhiều request cùng dựng cache. Version key đổi sau commit; đọc trong transaction bỏ qua cache. |
 | Database | Eager load items/history của danh sách đơn; list không đọc mô tả dài, ảnh giới hạn theo sản phẩm/SKU. Thêm cột tìm kiếm chuẩn hóa và GIN trigram indexes. |
 | API | Endpoint navigation nhẹ, giỏ summary, wishlist summary/pagination. Chỉ đọc địa chỉ/wishlist khi trang cần. React cache gộp lần đọc metadata/page trong cùng render. |
@@ -78,3 +78,7 @@ Local hiện đã áp dụng migration, env frontend mới và reload Nginx. Má
 Khi deploy VPS, dùng Compose production riêng, R2/S3/HTTPS và API_URL runtime đúng. Chạy `php artisan optimize` trong PHP container sau khi cấu hình env/migrate và trước khi mở traffic; không tạo config cache chứa env local trong bước build. Source production cần rebuild/recreate khi thay code vì OPcache tắt kiểm timestamp. Không deploy VPS trong lượt này.
 
 Chưa đo Lighthouse/LCP/INP/CLS và chưa nghiệm thu layout trên browser/mobile: công cụ browser trong phiên chưa truy cập được localhost. Cần đo trên bản production với catalog/ảnh thật để quyết định bước tiếp theo; hiện không có bằng chứng để cam kết điểm 100 hoặc tối ưu tuyệt đối. Không cài bundle analyzer, Scout, Meilisearch, CDN hay thư viện mới.
+
+## Bổ sung sau security và session
+
+Cập nhật tài liệu 14/10/2026: root layout render động để CSP nonce mới cho mỗi HTML; HTML/RSC private/no-store, Redis cache dữ liệu công khai vẫn riêng biệt. Không coi số đo trước security là benchmark hiện tại. API wrapper gộp các GET cart/me đang chạy, không lưu cache response đã hoàn tất. Session storefront tách khỏi admin trong mã hiện tại. Chưa có phép đo Lighthouse mới trong lần dọn docs. Xem [security](security.md) và [tích hợp](fe-be-integration.md).

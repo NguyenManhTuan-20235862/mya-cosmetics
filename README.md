@@ -1,6 +1,6 @@
 # Mya Cosmetics scaffold
 
-Laravel 13 / PHP 8.3, Filament 5 / Livewire 4, Sanctum, Horizon; Next.js App Router / TypeScript / Tailwind / ESLint. Có hạ tầng, auth, health check, database và models cho shop có giỏ hàng/đặt hàng nhưng không có phương thức thanh toán. Đã có nền admin/staff, catalog/kho/tư vấn/nội dung và [quản lý đơn nội bộ](docs/orders.md), FEFO, hủy/hoàn/in phiếu. Đã có [trang chủ shop để duyệt thiết kế](docs/homepage.md), dùng dữ liệu minh họa; API catalog và checkout công khai làm sau. Xem [tiến độ admin](docs/admin-progress.md).
+Laravel 13 / PHP 8.3, Filament 5 / Livewire 4, Sanctum, Horizon; Next.js App Router / TypeScript / Tailwind / ESLint. Website có catalog, giỏ hàng, checkout không thanh toán, tài khoản và nội dung dùng API thật. Admin/staff quản lý catalog/kho/đơn/tư vấn, FEFO, hủy/hoàn/in phiếu và báo cáo CSV. Điểm thưởng và OAuth chưa bật. Bắt đầu tại [mục lục tài liệu](docs/README.md), [website](docs/frontend.md) và [quản trị](docs/admin.md).
 
 ## Lần đầu
 
@@ -117,17 +117,24 @@ Laravel được tạo dạng skeleton tối thiểu vì tải archive GitHub kh
 
 File `.env` local hiện đã sinh mật khẩu ngẫu nhiên; admin dev là `admin@example.test`, xem `ADMIN_PASSWORD` trong `backend/.env`. Không copy đè `.env` hiện có nếu muốn giữ credentials. Make không có trên host Windows tạo scaffold; đã chạy các lệnh Docker tương đương. Lần đầu Composer trên bind mount NTFS có thể chậm; source nằm trong filesystem WSL2 thường nhanh hơn. Fetch wrapper cho phép timeout 30 giây để health request đầu tiên chịu được cold bootstrap local.
 
-Ngày 11/10/2026 đã nâng nền lên Laravel 13.35.0, Filament 5.10.1, Livewire 4.4.7; lockfile giữ phiên bản dependency. PHP image pin 8.3.35-fpm-bookworm, Composer 2.10.3. Không sửa migration lịch sử hoặc thêm bảng trong bước nâng. Next.js 15.5.27 giữ nguyên; PostCSS/sharp override trước đó giữ nguyên. Hướng dẫn nâng và kết quả kiểm tra: [tiến độ admin](docs/admin-progress.md).
+Ngày 11/10/2026 đã nâng nền lên Laravel 13.35.0, Filament 5.10.1, Livewire 4.4.7; lockfile giữ phiên bản dependency. PHP image pin 8.3.35-fpm-bookworm, Composer 2.10.3. Không sửa migration lịch sử hoặc thêm bảng trong bước nâng. Next.js 15.5.27 giữ nguyên; PostCSS/sharp override trước đó giữ nguyên. Hướng dẫn nâng và kết quả kiểm tra: [tiến độ admin](docs/archive/admin-progress.md).
 
 ## Tiếp theo
 
-Kế hoạch nối toàn bộ frontend với backend: [fe-be-integration-plan.md](docs/fe-be-integration-plan.md). Lộ trình G0–G6 ưu tiên catalog thật và checkout guest vào admin trước, sau đó tài khoản, giỏ/wishlist/coupon, nội dung/tư vấn/đánh giá và nghiệm thu phát hành. Các nhóm trang và API đã triển khai. Xem [hướng dẫn tích hợp hiện hành](docs/fe-be-integration.md) để chạy live, đặt đơn vào admin và chốt phí giao hàng.
+Bộ dữ liệu demo JSON + PHP đã có: 36 sản phẩm/90 SKU, 120 lô, 61 đơn, 24 review và dữ liệu tài khoản/nội dung/tư vấn. Chạy riêng bằng `make seed-demo` hoặc `docker compose exec -T php php artisan db:seed --class='Database\Seeders\Demo\DemoDatabaseSeeder' --force`. Chỉ local MinIO; chạy lại giữ dữ liệu đã tạo. Tài khoản thử, cách chỉnh JSON và kiểm tra: [demo-seeds.md](docs/demo-seeds.md).
+
+Kế hoạch nối toàn bộ frontend với backend: [fe-be-integration-plan.md](docs/archive/fe-be-integration-plan.md). Lộ trình G0–G6 ưu tiên catalog thật và checkout guest vào admin trước, sau đó tài khoản, giỏ/wishlist/coupon, nội dung/tư vấn/đánh giá và nghiệm thu phát hành. Các nhóm trang và API đã triển khai. Xem [hướng dẫn tích hợp hiện hành](docs/fe-be-integration.md) để chạy live, đặt đơn vào admin và chốt phí giao hàng.
 
 Giai đoạn 4 đã bật coupon (customer, tiêu lượt confirmed), duyệt đánh giá và nhận/phân công tư vấn cho staff; xem [hướng dẫn](docs/promotions.md). Giai đoạn 5 đã có Dashboard tại `/admin` và báo cáo/CSV tại `/admin/reports`; xem [hướng dẫn](docs/reports.md). Điểm thưởng tạm hoãn theo yêu cầu.
 
-Giai đoạn 3 đã có Cài đặt, cảnh báo tồn/hạn và nhập CSV tạo mới, staff xem chi tiết catalog/SKU/ảnh. Xem [hướng dẫn catalog](docs/catalog.md). DB thêm shop_settings, hiện 29 bảng/1 view và 12 migration. Giai đoạn 4 đã bật coupon và thêm review/tư vấn; điểm thưởng hiện tạm hoãn.
+Giai đoạn 3 đã có Cài đặt, cảnh báo tồn/hạn và nhập CSV tạo mới, staff xem chi tiết catalog/SKU/ảnh. Xem [hướng dẫn catalog](docs/catalog.md). DB có 32 bảng/1 view và 17 migration theo mã, gồm checkout/search/MFA; xem [tổng quan DB](docs/database.md). Giai đoạn 4 đã bật coupon và thêm review/tư vấn; điểm thưởng hiện tạm hoãn.
 
-DB đã bổ sung địa chỉ, giỏ hàng, đơn hàng/chi tiết/lịch sử, coupon/lượt dùng, wishlist, review, điểm thưởng và OAuth theo file SQL gốc; xem [đối chiếu và thiết kế](docs/commerce.md). Không có phương thức hoặc giao dịch thanh toán, không tích hợp Zalo. Checkout/API và giao diện đã nối dữ liệu thật; xem [hướng dẫn tích hợp](docs/fe-be-integration.md) và [admin hiện có](docs/admin.md). Thêm Meilisearch/Scout khi được duyệt; cấu hình domain, HTTPS, backup PostgreSQL/R2 và CI trước deploy VPS.
-# Bảo mật
+DB đã bổ sung địa chỉ, giỏ hàng, đơn hàng/chi tiết/lịch sử, coupon/lượt dùng, wishlist, review, điểm thưởng và OAuth theo file SQL gốc; xem [đối chiếu và thiết kế](docs/database.md). Không có phương thức hoặc giao dịch thanh toán, không tích hợp Zalo. Checkout/API và giao diện đã nối dữ liệu thật; xem [hướng dẫn tích hợp](docs/fe-be-integration.md) và [admin hiện có](docs/admin.md). Thêm Meilisearch/Scout khi được duyệt; cấu hình domain, HTTPS, backup PostgreSQL/R2 và CI trước deploy VPS.
+
+## Bảo mật
 
 Các thay đổi bảo mật, biến production mới và thứ tự cấp quyền DB/migration được ghi trong [docs/security.md](docs/security.md). Production cần `DB_APP_USERNAME` và `DB_APP_PASSWORD` riêng; không dùng tài khoản owner cho ứng dụng.
+
+## Tài liệu
+
+Bắt đầu tại [mục lục docs](docs/README.md). Hướng dẫn [website](docs/frontend.md), [DB](docs/database.md) và [admin](docs/admin.md) là tài liệu hiện hành; plan/prototype giữ ở [archive](docs/archive/README.md).

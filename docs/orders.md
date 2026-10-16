@@ -2,7 +2,7 @@
 
 **Cập nhật giai đoạn 4:** coupon đã bật cho customer hoạt động, quote lúc new/consume lúc confirmed; guest không dùng, không cộng giảm tay. Các mô tả coupon OFF dưới đây là trạng thái giai đoạn 2; trạng thái hiện tại xem [promotions.md](promotions.md). Điểm vẫn OFF.
 
-Cập nhật 12/10/2026. Trang dùng ngay: http://localhost:8080/admin/orders. Admin và staff hoạt động đều được vận hành đơn. Đây là form nội bộ của shop; chưa có form checkout/API đặt hàng cho khách trên Next.js. Không có thanh toán hoặc Zalo.
+Cập nhật 12/10/2026. Trang dùng ngay: http://localhost:8080/admin/orders. Admin và staff hoạt động đều được vận hành đơn. Đơn được tạo nội bộ hoặc từ checkout website. Đơn website phải chốt phí giao trước khi xác nhận; xem [tích hợp](fe-be-integration.md). Không có thanh toán hoặc Zalo.
 
 ## Cách dùng
 
@@ -28,15 +28,15 @@ Cập nhật 12/10/2026. Trang dùng ngay: http://localhost:8080/admin/orders. A
 
 Migration mới duy nhất: `2026_10_12_000000_add_inventory_operation_key.php` thêm `inventory_movements.operation_key VARCHAR(160) UNIQUE NOT NULL`, backfill cũ bằng `legacy:inventory:<id>`. Không thay đổi lượng tồn/delta cũ, không thêm bảng. DB vẫn **28 bảng, 1 view**, tổng **11 migration**. Bản sao lưu trước giai đoạn này nằm ở `.local-backups/pre-orders-20261012.dump`, không commit.
 
-Đây là số liệu cuối giai đoạn 2. Giai đoạn 3 đã thêm shop_settings: hiện 29 bảng/1 view và 12 migration; xem catalog.md.
+Các số liệu trên là lịch sử giai đoạn 2; hiện có 32 bảng/1 view và 17 migration theo mã. Xem [database](database.md).
 
 OrderService tạo/sửa/điều chỉnh; OrderStatusService chuyển trạng thái; InventoryService ghi movement và tồn cùng transaction. Tạo có idempotency UUID, serialize cùng key trước insert; chuyển có expectedStatus và row lock. Các command trừ/hoàn kho dùng operation_key ổn định. Form kho giữ key cho retry; nhập lô mới từ UI yêu cầu số lượng tối thiểu 1.
 
 Khóa lô theo ID ổn định rồi mới chọn FEFO; không dùng float tính tiền. Snapshot ảnh dùng endpoint có quyền theo đơn/item, không phát credentials hay URL MinIO nội bộ. Phiếu và chi tiết escape nội dung. Audit ghi thay đổi tài chính before/after và field liên hệ, không log PII hoặc mật khẩu.
 
-`config/shop.php` giữ coupon/points=false. Giai đoạn này chưa có service khuyến mãi: UI ẩn và server từ chối coupon/điểm; đơn legacy đã có coupon/điểm sẽ chặn chuyển để đối soát, không tự bỏ khuyến mãi. Không bật hai cờ thủ công để coi tính năng đã sẵn sàng. Giai đoạn 4/5 mới triển khai tương ứng.
+`config/shop.php` hiện bật coupon và tắt điểm. Coupon chỉ cho customer hoạt động, quote khi new và tiêu lượt khi confirmed; hủy/hoàn sau xác nhận không hoàn lượt. Xem [promotions](promotions.md). Không bật điểm thủ công khi chưa có chương trình điểm.
 
-Thông báo đơn mới hiện là badge/tab và toast khi danh sách đang mở; chưa phải push toàn panel hoặc thông báo ngoài ứng dụng. Số đếm tăng có thể không phát toast nếu đồng thời có đơn khác rời trạng thái Mới; tab Mới vẫn là nguồn kiểm tra. Hoàn từng phần, bảng returns, export hàng loạt và checkout Next.js làm sau theo plan.
+Thông báo đơn mới hiện là badge/tab và toast khi danh sách đang mở; chưa phải push toàn panel hoặc thông báo ngoài ứng dụng. Số đếm tăng có thể không phát toast nếu đồng thời có đơn khác rời trạng thái Mới; tab Mới vẫn là nguồn kiểm tra. Hoàn từng phần/bảng returns vẫn hoãn. Checkout website và [export CSV](reports.md) đã có.
 
 ## Kiểm chứng
 

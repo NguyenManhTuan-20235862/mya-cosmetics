@@ -1,6 +1,8 @@
+> **Tài liệu lịch sử.** Nội dung mô tả thời điểm triển khai cũ, không phải hướng dẫn vận hành hiện tại. Xem [mục lục hiện hành](../../README.md).
+
 # Kế hoạch nối toàn bộ frontend và backend — Mya Cosmetics
 
-Ngày đối chiếu mã nguồn: 13/10/2026. API, migration và các nhóm trang G0–G5 đã triển khai; kiểm tra tự động G6 đã chạy. Tình trạng nghiệm thu browser/VPS và hướng dẫn hiện hành: [fe-be-integration.md](fe-be-integration.md). Các phần dưới giữ lại thiết kế ban đầu để đối chiếu.
+Ngày đối chiếu mã nguồn: 13/10/2026. API, migration và các nhóm trang G0–G5 đã triển khai; kiểm tra tự động G6 đã chạy. Tình trạng nghiệm thu browser/VPS và hướng dẫn hiện hành: [fe-be-integration.md](../fe-be-integration.md). Các phần dưới giữ lại thiết kế ban đầu để đối chiếu.
 
 ## 1. Bản tóm tắt để duyệt
 

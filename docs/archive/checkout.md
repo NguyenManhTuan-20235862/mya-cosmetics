@@ -1,3 +1,5 @@
+> **Tài liệu lịch sử.** Nội dung mô tả thời điểm triển khai cũ, không phải hướng dẫn vận hành hiện tại. Xem [mục lục hiện hành](../../README.md).
+
 # Đặt hàng minh họa Mya Cosmetics
 
 Triển khai ngày 13/10/2026. Hai route:
