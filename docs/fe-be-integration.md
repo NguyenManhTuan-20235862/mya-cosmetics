@@ -76,6 +76,10 @@ Response single `{data}`; danh sách paginated `{data,meta}`. Tiền VND nguyên
 
 Giỏ và wishlist hỗ trợ `?summary=1` để đọc ID/số lượng, không tải toàn bộ thông tin sản phẩm cho header. Wishlist đầy đủ phân trang 12 sản phẩm; hồ sơ có số đếm địa chỉ/yêu thích. API cá nhân và checkout không cache công khai. Chi tiết thay đổi, giới hạn và kiểm tra hiệu năng: [performance.md](performance.md).
 
+Từ đợt tối ưu 16–17/10: GET giỏ chưa tồn tại trả `entries: []`, `products: []`, `detailed` theo chế độ summary/full, không tạo record giỏ hoặc cookie định danh `mya_guest`. DELETE trên giỏ chưa tồn tại cũng trả rỗng. Laravel vẫn có thể ghi session/CSRF cookie theo middleware. Giỏ chỉ được tạo khi thêm hàng; định danh khách lần đầu ổn định theo phiên CSRF để hai request cùng phiên chưa nhận cookie giỏ không tạo hai giỏ khác nhau. Đăng nhập không tạo giỏ tài khoản rỗng nếu không có giỏ guest để hợp nhất. Khóa chống tạo trùng, giỏ cũ và merge khi đăng nhập được giữ.
+
+Chi tiết sản phẩm SSR phần chính trước, sản phẩm liên quan tải độc lập bằng Suspense với tối đa 5 ứng viên để hiển thị 4 món khác. Lỗi ở khối liên quan không chặn sản phẩm chính. Nginx nén JSON của catalog/bài viết công khai; response phiên khách/checkout và HTML chứa nonce vẫn private/no-store.
+
 ## DB và bảo trì
 
 Ba migration mới: `unaccent`; `orders.shipping_fee_status`, `checkout_requests`, `guest_order_access`, `contact_requests`; FK/index phục vụ kết quả tư vấn và cleanup. Đơn cũ backfill `final` qua default, không thay đổi tiền hay trạng thái. Không tạo lại bảng nghiệp vụ hiện có.

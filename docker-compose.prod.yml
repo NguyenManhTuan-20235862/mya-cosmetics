@@ -88,6 +88,7 @@ services:
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
         NEXT_PUBLIC_STORAGE_URL: ${NEXT_PUBLIC_STORAGE_URL}
+        STORAGE_INTERNAL_URL: ${STORAGE_INTERNAL_URL:-}
     environment:
       API_URL: http://nginx/api/v1
       STOREFRONT_MODE: live

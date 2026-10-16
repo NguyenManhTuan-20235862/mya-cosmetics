@@ -21,6 +21,8 @@ make install
 
 `make up` build/start container. Lần đầu cần `make install` để cài Composer, sinh APP_KEY, publish asset Filament, migrate, seed admin và tạo bucket MinIO. Trước khi install, API có thể trả 500; Horizon đợi marker cài đặt. Cuối install, Compose recreate PHP/Horizon để nạp APP_KEY mới từ env_file (restart đơn thuần không nạp lại env). Các lần sau chỉ `make up`. `make install` chạy lại không đổi password của admin đã có. Nếu không có Make, đọc các lệnh `docker compose` tương ứng trong Makefile.
 
+Dependency PHP local nằm trong named volume `phpvendor` dùng chung PHP/Horizon/scheduler để giảm I/O bind mount Windows; source vẫn có hot reload. Khi cập nhật từ bản cũ dùng `backend/vendor`, chạy `make up` rồi `make install-php` để cài đúng lockfile vào volume mới, không migrate/seed. Không cần xóa thư mục vendor cũ hoặc volume dữ liệu. Tương đương PowerShell: `docker compose exec --user root php composer install --prefer-dist --no-interaction`, sau đó `docker compose exec --user root php sh -c 'chown -R www-data:www-data storage bootstrap/cache'`. Khi đổi `composer.lock`, chạy lại `make install-php` rồi `docker compose up -d --force-recreate php horizon scheduler` để các tiến trình dùng dependency mới; Composer/PHP CLI chạy trong container.
+
 PowerShell copy env:
 
 ```powershell
@@ -94,7 +96,7 @@ Compose production là file độc lập, không merge development. Không bind 
 1. Sau install local, commit `backend/composer.lock` và `frontend/package-lock.json` để cố định dependency. Production Composer install dùng lockfile nếu có.
 2. Đặt APP_ENV=production, APP_DEBUG=false, APP_URL HTTPS và APP_KEY riêng trong backend/.env. Đặt CORS_ALLOWED_ORIGINS/SANCTUM_STATEFUL_DOMAINS theo domain thực. LOG_CHANNEL=stderr để không mất log trong container.
 3. Đặt AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY cho R2, AWS_DEFAULT_REGION=auto, AWS_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com, AWS_BUCKET, AWS_URL là custom/public domain, AWS_USE_PATH_STYLE_ENDPOINT=false. Với S3 dùng region/endpoint phù hợp. Đặt NEXT_PUBLIC_STORAGE_URL ở env gốc cùng public URL.
-4. Đặt NEXT_PUBLIC_API_URL ở env gốc bằng URL API công khai HTTPS. Build lại khi đổi URL public. Production không ghi đè credentials R2 bằng credentials MinIO.
+4. Đặt NEXT_PUBLIC_API_URL ở env gốc bằng URL API công khai HTTPS. Build lại khi đổi URL public. Production không ghi đè credentials R2 bằng credentials MinIO. Khi thử production image với MinIO local, `STORAGE_INTERNAL_URL` cần đúng cả lúc build vì rewrite được tạo lúc build; Compose production đã truyền build arg này. Với public domain R2/S3, rewrite MinIO không được tạo.
 
 5. Tạo bucket R2 riêng tư cho CSV quản trị, đặt `AWS_EXPORT_BUCKET` trong `backend/.env` khác `AWS_BUCKET` ảnh. Không gắn public domain cho bucket CSV; hướng dẫn ở [báo cáo](docs/reports.md).
 

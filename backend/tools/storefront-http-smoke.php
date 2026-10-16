@@ -22,7 +22,19 @@ try{
     $admin=\App\Models\User::where('role','admin')->where('is_active',true)->firstOrFail();$suffix=bin2hex(random_bytes(5));
     $product=\App\Models\Product::create(['name'=>'HTTP product','slug'=>'http-'.$suffix,'is_active'=>true]);$variant=$product->variants()->create(['sku'=>'HTTP-'.$suffix,'name'=>'Default','price'=>150000,'is_active'=>true]);
     app(\App\Services\InventoryService::class)->receive(['variant_id'=>$variant->id,'batch_code'=>'HTTP-'.$suffix,'expiry_date'=>now()->addYear()->toDateString()],5,$admin->id);
-    httpExpect(httpCall('GET','/api/v1/cart'),200);httpExpect(httpCall('PUT','/api/v1/cart/items/'.$variant->id,['quantity'=>2]),200);
+    $cartCount=\App\Models\Cart::count();
+    foreach(['/api/v1/cart','/api/v1/cart?summary=1'] as $path){
+        $empty=httpCall('GET',$path);httpExpect($empty,200);$emptyData=json_decode($empty->getContent(),true)['data'];
+        if($emptyData['entries']!==[] || $emptyData['products']!==[] || \App\Models\Cart::count()!==$cartCount || isset($cookies['mya_guest']))throw new RuntimeException('Reading an empty guest cart created a cart/identity or returned products.');
+    }
+    httpExpect(httpCall('DELETE','/api/v1/cart/items/'.$variant->id),200);
+    if(\App\Models\Cart::count()!==$cartCount || isset($cookies['mya_guest']))throw new RuntimeException('Deleting from an empty cart created a cart/identity.');
+    $beforeGuestCookie=$cookies;
+    httpExpect(httpCall('PUT','/api/v1/cart/items/'.$variant->id,['quantity'=>2]),200);
+    $firstGuestCookie=isset($cookies['mya_guest']) ? \Illuminate\Support\Facades\Crypt::decryptString($cookies['mya_guest']) : null;
+    $cookies=$beforeGuestCookie;
+    httpExpect(httpCall('PUT','/api/v1/cart/items/'.$variant->id,['quantity'=>2]),200);
+    if(!$firstGuestCookie || !isset($cookies['mya_guest']) || \Illuminate\Support\Facades\Crypt::decryptString($cookies['mya_guest'])!==$firstGuestCookie || \App\Models\Cart::count()!==$cartCount+1)throw new RuntimeException('First writes from the same CSRF session created different guest identities/carts.');
     $summary=httpCall('GET','/api/v1/cart?summary=1');httpExpect($summary,200);$summaryData=json_decode($summary->getContent(),true)['data'];
     if($summaryData['detailed'] || $summaryData['products']!==[] || $summaryData['entries'][0]['quantity']!==2)throw new RuntimeException('Cart summary incorrect.');
     $input=['receiver_name'=>'HTTP fixture','receiver_phone'=>'0900000001','province'=>'Test','ward'=>'Test','street'=>'Test','items'=>[['variant_id'=>$variant->id,'quantity'=>1]],'coupon_code'=>null];

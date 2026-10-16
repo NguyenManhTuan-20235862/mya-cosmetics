@@ -35,7 +35,7 @@ export function Header() {
         <button className="icon-button search-submit" aria-label="Tìm kiếm"><Icon name="arrow" /></button>
         {suggesting && searchText.trim() && <div className="search-results" aria-label="Gợi ý sản phẩm">
           <p className="eyebrow">GỢI Ý CHO BẠN</p>
-          {suggestions.map(p => <button key={p.id} type="button" onClick={() => { inputRef.current?.focus(); setSuggesting(false); openProduct(p); }}><ProductImage image={p.variants.find(v => v.is_active)!.image} /><span>{p.name}<small>{p.brand.name}</small></span><Icon name="arrow" /></button>)}
+          {suggestions.map(p => <button key={p.id} type="button" onClick={() => { inputRef.current?.focus(); setSuggesting(false); openProduct(p); }}><ProductImage image={p.variants.find(v => v.is_active)!.image} sizes="48px" /><span>{p.name}<small>{p.brand.name}</small></span><Icon name="arrow" /></button>)}
           {searchLoading && <p role="status">Đang tìm…</p>}{searchError && <p role="alert">{searchError}</p>}{!searchLoading && !searchError && !suggestions.length && <p>Chưa tìm thấy. Thử “son” hoặc “phấn má”.</p>}
           <button className="search-all" type="submit">Xem kết quả trong bộ sưu tập <Icon name="arrow" /></button>
         </div>}
