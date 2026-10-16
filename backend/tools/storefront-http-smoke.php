@@ -9,7 +9,7 @@ $httpNetwork='127.'.random_int(1,250).'.'.random_int(1,250).'.';$httpCounter=1;
 function httpCall(string $method,string $path,array $data=[],bool $csrf=true){global $cookies,$kernel;
     global $httpNetwork,$httpCounter;
     Auth::forgetGuards();app('session')->forgetDrivers();app()->forgetInstance('session.store');$server=['HTTP_ACCEPT'=>'application/json','HTTP_ORIGIN'=>'http://localhost:3000','CONTENT_TYPE'=>'application/json','REMOTE_ADDR'=>$httpNetwork.$httpCounter++];
-    if($csrf && isset($cookies['XSRF-TOKEN']))$server['HTTP_X_XSRF_TOKEN']=$cookies['XSRF-TOKEN'];
+    if($csrf && isset($cookies['MYA-XSRF-TOKEN']))$server['HTTP_X_XSRF_TOKEN']=$cookies['MYA-XSRF-TOKEN'];
     $r=Request::create('http://localhost:8080'.$path,$method,[],$cookies,[],$server,json_encode($data));
     $response=$kernel->handle($r);foreach($response->headers->getCookies() as $cookie)$cookies[$cookie->getName()]=$cookie->getValue();$kernel->terminate($r,$response);return $response;
 }
@@ -42,7 +42,7 @@ try{
     httpExpect(httpCall('GET','/api/v1/orders/'.$orderId),404);
     $cart=httpCall('GET','/api/v1/cart');httpExpect($cart,200);if(json_decode($cart->getContent(),true)['data']['entries'][0]['quantity']!==1)throw new RuntimeException('HTTP guest merge failed');
     httpExpect(httpCall('GET','/api/v1/cart'),200);httpExpect(httpCall('GET','/api/v1/customer/addresses'),200);
-    httpExpect(httpCall('POST','/api/v1/customer/logout'),204);httpExpect(httpCall('GET','/api/v1/customer/me'),401);
+    httpExpect(httpCall('POST','/api/v1/customer/logout'),204);$guestMe=httpCall('GET','/api/v1/customer/me');httpExpect($guestMe,200);if(json_decode($guestMe->getContent(),true)['data']!==null)throw new RuntimeException('Guest profile exposed.');
     httpExpect(httpCall('GET','/sanctum/csrf-cookie'),204);httpExpect(httpCall('POST','/api/v1/customer/login',['email'=>$email,'password'=>$password]),200);
     httpExpect(httpCall('GET','/api/v1/customer/me'),200);
     $deviceOne=$cookies;$cookies=[];httpExpect(httpCall('GET','/sanctum/csrf-cookie'),204);
