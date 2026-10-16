@@ -20,7 +20,7 @@ jobs:
         working-directory: frontend
         continue-on-error: true
       - run: docker build --target dev -t mya-security-php -f docker/php/Dockerfile .
-      - run: docker run --rm -v "$PWD/backend:/var/www/html" mya-security-php sh -c 'composer install --no-interaction --prefer-dist && composer audit --no-interaction && find app tools config routes -name "*.php" -exec php -l {} \;'
+      - run: docker run --rm --user root -v "$PWD/backend:/var/www/html" mya-security-php sh -c 'composer install --no-interaction --prefer-dist && composer audit --no-interaction && find app tools config routes -name "*.php" -exec php -l {} \;'
       - name: Generate isolated test credentials
         run: |
           python3 - <<'PY'
@@ -36,14 +36,17 @@ jobs:
       - name: Run security integration checks with disposable data
         run: |
           docker compose up -d --build postgres redis minio php nginx
-          docker compose exec -T php composer install --no-interaction --prefer-dist
-          docker compose exec -T php php artisan key:generate
+          docker compose exec -T --user root php composer install --no-interaction --prefer-dist
+          docker compose exec -T --user root php php artisan key:generate
+          docker compose exec -T --user root php sh -c 'chown -R www-data:www-data storage bootstrap/cache'
+          docker compose up -d --force-recreate php
           docker compose exec -T php php artisan migrate --force
           docker compose exec -T php php artisan db:seed --force
           docker compose exec -T php php artisan storage:initialize
           docker compose exec -T php php tools/storefront-http-smoke.php
           docker compose exec -T php php tools/security-smoke.php
           docker compose exec -T php php tools/foundation-smoke.php
+          docker compose exec -T php php tools/admin-page-smoke.php
       - name: Stop isolated services
         if: always()
         run: docker compose down --volumes

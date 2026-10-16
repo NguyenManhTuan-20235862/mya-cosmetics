@@ -1,0 +1,34 @@
+[
+  {
+    "key": "banner-1",
+    "title": "[DEMO] Sắc màu mỗi ngày",
+    "image": "hero.jpg",
+    "link_url": "/products",
+    "position": "home_hero",
+    "is_active": true
+  },
+  {
+    "key": "banner-2",
+    "title": "[DEMO] Banner tắt",
+    "image": "hero.jpg",
+    "link_url": "/products",
+    "position": "home_hero",
+    "is_active": false
+  },
+  {
+    "key": "banner-3",
+    "title": "[DEMO] Bộ sưu tập dự phòng",
+    "image": "hero.jpg",
+    "link_url": "/products",
+    "position": "home_hero",
+    "is_active": false
+  },
+  {
+    "key": "banner-4",
+    "title": "[DEMO] Ưu đãi dự phòng",
+    "image": "hero.jpg",
+    "link_url": "/products",
+    "position": "home_hero",
+    "is_active": false
+  }
+]

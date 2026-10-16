@@ -198,6 +198,29 @@ class OrderService
         }, 3);
     }
 
+    public function settleShipping(User $actor, string $id, array $input): Order
+    {
+        $actor = $this->actor($actor, true);
+        Validator::make($input, ['shipping_fee'=>'required|integer|min:0|max:'.self::MAX_MONEY,
+            'reason'=>'required|string|max:2000'])->validate();
+        return DB::transaction(function () use ($actor,$id,$input) {
+            $order=$this->locked($id,'new');
+            $this->checkRevision($order,$input);
+            $fee=(int)$input['shipping_fee'];
+            if($order->shipping_fee_status==='final' && (int)$order->shipping_fee===$fee)return $order;
+            $before=$order->only(['shipping_fee','total']);
+            $total=(int)$order->subtotal-(int)$order->discount_amount+$fee;
+            if($total<0 || $total>self::MAX_MONEY)$this->invalid('Tổng tiền vượt giới hạn. Hãy kiểm tra lại phí giao.','shipping_fee');
+            $order->forceFill(['shipping_fee'=>$fee,'shipping_fee_status'=>'final','total'=>$total])->save();
+            $this->history($order,$actor,'Chốt phí giao: '.$input['reason']);
+            app(AuditService::class)->record($actor,'order.shipping_settled',$order,[
+                'fields'=>['shipping_fee','shipping_fee_status','total'],
+                'shipping_fee'=>['before'=>$before['shipping_fee'],'after'=>$fee],
+                'total'=>['before'=>$before['total'],'after'=>$total]]);
+            return $order;
+        },3);
+    }
+
     public function note(User $actor, string $id, ?string $note): void
     {
         $actor = $this->actor($actor);

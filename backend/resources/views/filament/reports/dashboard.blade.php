@@ -56,6 +56,11 @@
                 $periodLabel = ['day' => 'ngày', 'week' => 'tuần', 'month' => 'tháng'][$report['order_flow']['unit']];
             @endphp
             <div class="mya-reports__section-heading"><h2 id="mya-flow-heading">Diễn biến đơn hàng</h2><p>Lượt chuyển trạng thái theo {{ $periodLabel }} · giờ Việt Nam</p></div>
+            <div class="flex flex-wrap gap-2" aria-label="Chọn nhanh khoảng ngày">
+    <x-filament::button type="button" color="gray" wire:click="dateRange('today')" wire:loading.attr="disabled">Hôm nay</x-filament::button>
+    <x-filament::button type="button" color="gray" wire:click="dateRange('week')" wire:loading.attr="disabled">7 ngày gần đây</x-filament::button>
+    <x-filament::button type="button" color="gray" wire:click="dateRange('month')" wire:loading.attr="disabled">Tháng này</x-filament::button>
+</div>
             <form wire:submit="apply" class="mya-reports__filter">
                 <label class="mya-reports__field mya-reports__field--date">Từ ngày<input type="date" wire:model="from" required></label>
                 <label class="mya-reports__field mya-reports__field--date">Đến ngày<input type="date" wire:model="to" required></label>

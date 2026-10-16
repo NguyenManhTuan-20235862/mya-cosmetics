@@ -28,7 +28,9 @@ class ImagesRelationManager extends RelationManager
             Fields::image('storage_path', 'Ảnh', 'products')->required(),
             F\Select::make('variant_id')->label('Chỉ dùng cho phiên bản')->relationship('variant', 'sku',
                 modifyQueryUsing: fn ($query) => $query->where('product_id', $this->getOwnerRecord()->getKey()))
-                ->searchable()->preload()
+                ->searchable()->allowHtml()
+                ->getSearchResultsUsing(fn(string $search)=>\App\Filament\Support\CatalogChoices::search($search,false,$this->getOwnerRecord()->getKey()))
+                ->getOptionLabelUsing(fn($value)=>\App\Filament\Support\CatalogChoices::selected($value))
                 ->exists('product_variants', 'id', modifyRuleUsing: fn ($rule) => $rule->where('product_id', $this->getOwnerRecord()->getKey())),
             F\TextInput::make('alt_text')->label('Mô tả ảnh')->maxLength(255),
             F\TextInput::make('sort_order')->label('Thứ tự')->integer()->minValue(0)->maxValue(2147483647)->default(0)->required(),

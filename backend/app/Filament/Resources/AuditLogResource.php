@@ -43,6 +43,7 @@ class AuditLogResource extends AdminResource
                 'account.password_reset' => 'Đặt lại mật khẩu', 'account.mfa_enabled' => 'Bật xác thực hai bước', 'account.mfa_disabled' => 'Tắt xác thực hai bước',
                 'contact.contact_viewed' => 'Xem thông tin liên hệ',
                 'order.created' => 'Tạo đơn', 'order.contact_viewed' => 'Xem liên hệ đơn',
+                'order.shipping_settled' => 'Chốt phí giao hàng',
                 'order.contact_updated' => 'Sửa liên hệ đơn', 'order.adjusted' => 'Điều chỉnh đơn mới',
                 'order.status_changed' => 'Chuyển trạng thái đơn', 'order.note_updated' => 'Ghi chú đơn',
                 'order.printed' => 'In phiếu giao',

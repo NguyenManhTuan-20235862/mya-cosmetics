@@ -34,7 +34,7 @@ class InventoryMovementResource extends AdminResource
     {
         return $table->columns([
             T\TextColumn::make('created_at')->label('Thời gian')->dateTime('d/m/Y H:i')->sortable(),
-            T\TextColumn::make('batch.variant.sku')->label('SKU')->searchable(),
+            T\TextColumn::make('batch.variant.sku')->label('Mã hàng (SKU)')->searchable(),
             T\TextColumn::make('batch.batch_code')->label('Mã lô')->searchable(),
             T\TextColumn::make('reason')->label('Loại')->formatStateUsing(fn (string $state) => \App\Services\InventoryService::REASONS[$state] ?? $state),
             T\TextColumn::make('change_qty')->label('Thay đổi')->sortable(),

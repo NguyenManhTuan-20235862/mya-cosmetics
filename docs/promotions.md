@@ -1,6 +1,6 @@
 # Coupon, đánh giá và tư vấn — giai đoạn 4
 
-Cập nhật hướng dẫn 14/10/2026. Coupon bật, điểm/thưởng review tắt. Customer đặt đơn, gửi review và form tư vấn qua API website; admin/staff xử lý theo quyền. Cấu trúc hiện hành: [database](database.md); không coi số liệu giai đoạn 4 là tổng DB mới.
+Cập nhật hướng dẫn 14/10/2026. Coupon bật, điểm/thưởng review tắt. Customer đặt đơn, gửi review và form tư vấn qua API website; admin/staff xử lý theo quyền. Cấu trúc hiện hành: [database](database-complete.md); không coi số liệu giai đoạn 4 là tổng DB mới.
 
 | Trang | URL | Quyền |
 |---|---|---|

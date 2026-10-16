@@ -1,6 +1,6 @@
-> **Tài liệu lịch sử.** Nội dung mô tả thời điểm triển khai cũ, không phải hướng dẫn vận hành hiện tại. Xem [mục lục hiện hành](../../README.md).
-
 # Danh sách, danh mục và tìm kiếm sản phẩm
+
+> **Tài liệu lịch sử — không dùng làm hướng dẫn hiện hành.** Nội dung và kết quả kiểm tra bên dưới thuộc mốc triển khai ghi trong tài liệu, không xác nhận trạng thái hiện tại. Xem [mục lục hiện hành](../README.md), [tích hợp FE–BE](../fe-be-integration.md) và [hướng dẫn quản trị](../admin-usability.md).
 
 Triển khai ngày 13/10/2026 cho Mya Cosmetics, ngành hàng trang điểm tầm trung. Đây là frontend minh họa dùng chung bộ dữ liệu và ảnh với trang chủ, không đọc/ghi database.
 

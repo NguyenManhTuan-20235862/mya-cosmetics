@@ -14,6 +14,10 @@ class Reports extends \Filament\Pages\Page
         $this->exports=session('report-exports.'.auth()->id(),[]);
     }
     public function types(): array { return auth()->user()?->isAdmin() ? \App\Services\ReportExportService::TYPES : ['inventory'=>'Lịch sử kho vận hành']; }
+    public function dateRange(string $range): void {
+        $today=now('Asia/Ho_Chi_Minh');$this->data['to']=$today->toDateString();
+        $this->data['from']=match($range){'today'=>$today->toDateString(),'week'=>$today->copy()->subDays(6)->toDateString(),'month'=>$today->copy()->startOfMonth()->toDateString(),default=>throw \Illuminate\Validation\ValidationException::withMessages(['data.from'=>'Khoảng ngày không hợp lệ.'])};
+    }
     public function createExport(): void {
         try {
             $id=app(\App\Services\ReportExportService::class)->request(auth()->user(),$this->data['type']??'', $this->data,$this->data['reason']??null,$this->data['password']??null);

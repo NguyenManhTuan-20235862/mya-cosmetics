@@ -1,6 +1,6 @@
-> **Tài liệu lịch sử.** Nội dung mô tả thời điểm triển khai cũ, không phải hướng dẫn vận hành hiện tại. Xem [mục lục hiện hành](../../README.md).
-
 # Kế hoạch quản trị Mya Cosmetics — bản điều chỉnh
+
+> **Tài liệu lịch sử — không dùng làm hướng dẫn hiện hành.** Nội dung và kết quả kiểm tra bên dưới thuộc mốc triển khai ghi trong tài liệu, không xác nhận trạng thái hiện tại. Xem [mục lục hiện hành](../README.md), [tích hợp FE–BE](../fe-be-integration.md) và [hướng dẫn quản trị](../admin-usability.md).
 
 Cập nhật **11/10/2026** theo phản hồi và 6 quyết định đã chốt. Đây là tài liệu thiết kế; trạng thái triển khai ghi riêng ở [admin-progress.md](admin-progress.md). Nguồn cấu trúc: [database-complete.md](../database-complete.md), 28 bảng và 1 view hiện có.
 

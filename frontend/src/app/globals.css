@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@layer shop-content,shop-base,shop-catalog,shop-detail,shop-cart,shop-checkout,shop-account;
+@layer shop-content,shop-base,shop-catalog,shop-detail,shop-cart,shop-checkout,shop-account,shop-surfaces;
 @layer shop-content {
 
 }

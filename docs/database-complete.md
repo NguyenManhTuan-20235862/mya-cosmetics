@@ -1,8 +1,55 @@
 # Toàn bộ database Mya Cosmetics
 
-Cập nhật tài liệu **14/10/2026** theo **17 migration**, tương ứng **32 bảng public (kể cả migrations) và 1 view** khi áp dụng đầy đủ. Không chứa dữ liệu khách hàng hoặc credentials; lần cập nhật này chỉ đọc mã, không chạy migration/audit DB.
+Cập nhật tài liệu **16/10/2026**, đối chiếu **20 file migration** trong mã nguồn. Sau khi áp dụng đủ migrations, thiết kế có **32 bảng public (kể cả migrations/auth/queue) và 1 view**: 29 bảng ở mốc 12/10 cộng checkout_requests, guest_order_access, contact_requests. Đây là số lượng suy ra từ migrations; lần dọn docs này không kết nối DB hoặc xác nhận migration nào đã chạy trên máy/VPS.
 
-Nguồn chuẩn là [migrations](../backend/database/migrations), models và services. Snapshot [schema_catalog.sql](../backend/database/schema/schema_catalog.sql) xuất đến shop_settings, thiếu checkout/search/MFA; không dùng thay thế migrations hiện hành. Các khối SQL chi tiết dưới đây là snapshot nền 11–12/10; bổ sung cột/bảng/index/trigger mới được mô tả rõ trong bảng và mục 4.30–4.33.
+Nguồn chính là [Laravel migrations](../backend/database/migrations). Bản [schema SQL đã xuất](../backend/database/schema/schema_catalog.sql) vẫn là snapshot cũ: chưa chứa ba bảng checkout và các thay đổi mới nhất. Không dùng dump này làm bản schema hiện hành; tạo DB bằng `artisan migrate`, không import SQL gốc từ Downloads đè DB đang chạy. Không sửa migration lịch sử để cập nhật nghiệp vụ.
+
+Tài liệu hợp nhất nội dung cấu trúc, đối chiếu SQL và hướng dẫn migrate/audit trước đây ở database.md và commerce.md. Phần **0** ghi thay đổi sau mốc nền; mục **4–5** giữ mô tả chi tiết của snapshot nền 12/10, phải đọc cùng phần cập nhật này, không coi SQL trích trong đó là schema hiện tại đầy đủ. Không chứa dữ liệu khách hoặc credentials.
+
+## 0. Cấu trúc hiện hành sau mốc nền
+
+### Migrations bổ sung từ 13–16/10/2026
+
+| Migration | Thay đổi |
+|---|---|
+| 2026_10_13_000100_enable_public_search | Thêm extension unaccent |
+| 2026_10_13_000200_storefront_checkout | Thêm orders.shipping_fee_status và ba bảng checkout/guest/contact bên dưới |
+| 2026_10_13_000300_storefront_indexes | FK contact_requests.contact_id; index hạn guest và thời gian cập nhật giỏ |
+| 2026_10_13_000400_index_normalized_search | search_name trên products/brands/product_variants; search_sku trên product_variants; trigger chuẩn hóa và GIN trigram |
+| 2026_10_13_000500_admin_mfa | Hai cột bí mật và recovery codes cho MFA quản trị |
+| 2026_10_14_000100_add_category_images_and_hierarchy | Ảnh danh mục; FK cha RESTRICT; trigger chặn cây vượt hai cấp |
+| 2026_10_15_000100_extend_banner_placements | FK danh mục, ảnh mobile, alt và CHECK vị trí banner; cột kế thừa tạm thời được bỏ ở migration tiếp theo |
+| 2026_10_16_000100_simplify_banner_visibility | Bỏ starts_at/ends_at/inherit_to_children; unique một banner hoạt động/vị trí hoặc danh mục |
+
+### Các bảng checkout và chống gửi trùng
+
+Các timestamp không có NOT NULL trong migration được phép NULL. ID bigint do Laravel/PostgreSQL tự sinh; các hash/fingerprint là chuỗi có giới hạn 64 ký tự, không phải raw secret.
+
+| Bảng | Cột |
+|---|---|
+| checkout_requests | id bigint PK; principal_hash varchar(64) NOT NULL; request_key uuid NOT NULL; fingerprint varchar(64) NOT NULL; order_id uuid NULL; created_at/updated_at timestamp NULL |
+| guest_order_access | id bigint PK; order_id uuid NOT NULL; secret_hash varchar(64) NOT NULL; expires_at timestamptz NOT NULL |
+| contact_requests | id bigint PK; principal_hash varchar(64) NOT NULL; request_key uuid NOT NULL; fingerprint varchar(64) NOT NULL; contact_id bigint NOT NULL; created_at/updated_at timestamp NULL |
+
+- checkout_requests: UNIQUE(principal_hash, request_key); order_id → orders.id, xóa RESTRICT. Service dùng fingerprint để phát hiện cùng key nhưng nội dung khác.
+- guest_order_access: UNIQUE(order_id, secret_hash); order_id → orders.id, xóa CASCADE; index expires_at phục vụ dọn quyền hết hạn.
+- contact_requests: UNIQUE(principal_hash, request_key); contact_id → contact_messages.id, xóa RESTRICT.
+- carts thêm index updated_at phục vụ dọn giỏ; việc dọn quyền guest và giỏ chạy qua scheduler. Xem [tích hợp](fe-be-integration.md).
+
+### Các cột và ràng buộc thay đổi
+
+| Bảng | Định nghĩa hiện hành bổ sung/thay thế |
+|---|---|
+| orders | shipping_fee_status varchar(10) NOT NULL DEFAULT 'final', CHECK IN ('pending','final'); checkout website tạo pending, chủ shop chốt trước confirmed |
+| products, brands, product_variants | search_name text NOT NULL DEFAULT ''; trigger tính lower(unaccent(name)); GIN(search_name gin_trgm_ops) |
+| product_variants | search_sku text NOT NULL DEFAULT ''; trigger tính lower(unaccent(sku)); GIN(search_sku gin_trgm_ops) |
+| users | app_authentication_secret text NULL, app_authentication_recovery_codes text NULL; model xử lý mã hóa, không trả qua API khách |
+| categories | image_path varchar(1024) NULL; image_alt varchar(255) NULL; parent_id FK RESTRICT thay SET NULL; trigger categories_two_levels khóa advisory và từ chối cha có cha hoặc đưa danh mục đang có con xuống cấp con |
+| banners | category_id bigint NULL FK categories.id RESTRICT; mobile_image_path varchar(1024) NULL; image_alt varchar(255) NULL |
+
+Banner chỉ được gắn category_id khi position='category', và vị trí đó bắt buộc có category_id. Hai partial unique index giữ tối đa một banner is_active=true trên mỗi category_id hoặc mỗi position không có danh mục. CHECK banners_values_check hiện chỉ yêu cầu sort_order >= 0. **starts_at, ends_at, inherit_to_children đã bị xóa**; không còn lịch bật/tắt hoặc kế thừa banner. Xem [banner](banner-management.md) và [danh mục](category-management.md).
+
+Trigger danh mục hiện chặn cây nhiều cấp ở DB, không chỉ model. Những nhận xét về thiếu bảo vệ cây trong bản rà soát 11/10 đã được thay thế bởi migration 14/10. Phần bảng/index/SQL nền ở mục 4–5 không bao gồm các cập nhật trong mục 0 này.
 
 ## 1. Phạm vi và kết luận rà soát
 
@@ -10,25 +57,25 @@ Luồng được thiết kế: **xem sản phẩm → thêm giỏ → nhập ng�
 
 Cấu trúc có đủ các nhóm dữ liệu nền tảng cho luồng này: tài khoản, địa chỉ, catalog, SKU, kho theo lô, giỏ, yêu thích, coupon, đơn hàng, lịch sử trạng thái, điểm thưởng, đánh giá, nội dung và nhật ký quản trị. Qua đọc schema/migration, chưa thấy mâu thuẫn lớn giữa các nhóm bảng hoặc khóa ngoại khiến luồng trên không thể triển khai.
 
-**Checkout website đã có:** PublicCheckout/OrderService tạo đơn và snapshots; OrderStatusService xử lý FEFO, coupon, hủy/hoàn. Customer có tài khoản/địa chỉ/giỏ/wishlist/review; tư vấn và bài viết nối API thật. Điểm thưởng và OAuth chưa bật. Xem [tích hợp](fe-be-integration.md) và [admin](admin.md).
+**Đã có checkout và website dùng API thật**, cùng đơn nội bộ, FEFO, hủy/hoàn, mã giảm giá, tài khoản, giỏ/wishlist, tư vấn và đánh giá. Xem [tích hợp FE–BE](fe-be-integration.md), [đơn hàng](orders.md), [mã giảm giá](promotions.md). Điểm thưởng và OAuth mới có schema, chưa bật nghiệp vụ. Bảng rà soát tiếp theo ghi các giới hạn SQL và lớp bảo vệ ứng dụng; không đồng nghĩa tính năng còn chưa triển khai.
 
 ### Những điểm cần lưu ý, chưa tự được DB bảo đảm
 
-| Điểm rà soát | Ràng buộc/giới hạn DB | Cách ứng dụng xử lý hoặc phần còn hoãn |
+| Điểm rà soát | Hiện trạng | Cách xử lý khi viết backend |
 |---|---|---|
-| Đơn hàng và tổng tiền | DB kiểm tra `total = subtotal - discount_amount + shipping_fee`; `line_total` tự tính. SQL trực tiếp vẫn có thể ghi đơn không có dòng hoặc subtotal lệch tổng dòng. | PublicCheckout/OrderService bắt buộc dòng hàng, lấy giá DB và ghi đơn/dòng/history trong transaction. |
+| Đơn hàng và tổng tiền | DB kiểm tra `total = subtotal - discount_amount + shipping_fee`; `line_total` của từng dòng được tự tính. DB vẫn cho phép đơn không có dòng, hoặc subtotal khác tổng các dòng. | Tạo đơn/dòng hàng trong cùng transaction, bắt buộc ít nhất một dòng, tự lấy giá từ DB và tính tổng. |
 | Trạng thái và lịch sử | Các giá trị status đều có CHECK, nhưng chưa có quy tắc chuyển trạng thái; status hiện tại có thể khác bản ghi history cuối. `delivered` chưa bắt buộc có delivered_at; không có CHECK yêu cầu đơn cancelled phải có cancel_reason. | Một service chuyển trạng thái, cập nhật status/mốc thời gian/history cùng transaction và kiểm tra chuyển trạng thái hợp lệ. |
-| Tồn kho và đơn | Quantity không âm; movement sale phải âm và có order_id. DB chưa bảo đảm movement dùng đúng SKU của đơn hoặc số lượng bằng số lượng bán. Service đơn hiện ghi sale/return gắn order và movement trong transaction; raw SQL vẫn có thể bỏ qua các quy tắc nghiệp vụ. | Bổ sung thao tác bán/hoàn gắn đơn, khóa lô và cập nhật quantity cùng ledger; chốt lúc trừ hoặc giữ kho và cách xử lý hết hạn/hủy/hoàn. |
-| Coupon | Có giới hạn/counter, FK khớp coupon của đơn, một usage/đơn. DB chưa tự kiểm hoạt động/hạn/min_order/quota hoặc counter bằng số usage. | Service tính giảm phía server, khóa coupon và ghi usage/counter khi confirmed. Guest không dùng; hủy/hoàn sau confirmed không hoàn lượt trong v1. |
+| Tồn kho và đơn | Quantity không âm; movement sale phải âm và có order_id. DB chưa bảo đảm movement dùng đúng SKU của đơn hoặc số lượng bằng số lượng bán. `InventoryService::orderMovement` đã xử lý sale/return/damaged gắn đơn trong transaction. | OrderStatusService và InventoryService khóa đơn/lô, trừ FEFO khi confirmed, cập nhật tồn/ledger cùng transaction; new chưa giữ kho. |
+| Coupon | Có giới hạn/counter, FK khớp coupon của đơn, một usage/đơn. DB chưa tự kiểm tra coupon đang hoạt động/còn hạn/min_order, giới hạn từng khách, hoặc used_count bằng số usage. | Khóa coupon khi áp dụng; tính giảm giá phía server, ghi usage và tăng counter cùng transaction. Chốt chính sách khách vãng lai và hoàn lượt khi hủy. |
 | Coupon của khách có tài khoản | FK ghép kiểm tra user khi user_id có giá trị, nhưng vì cho phép guest, usage.user_id NULL vẫn có thể đi cùng đơn có user_id. | Lấy user_id từ chính đơn, không nhận chủ sử dụng coupon từ client; giữ usage và order đồng nhất. |
 | Điểm thưởng | Balance không âm, ledger có dấu và chủ đơn hợp lệ, nhưng balance chưa tự bằng tổng ledger; chưa chặn thưởng nhiều lần cho một đơn hoặc một review. Lý do review chưa có review_id để truy ngược trực tiếp. | Khóa user; cập nhật số dư/ledger cùng transaction; chống ghi thưởng lặp. Nếu bật thưởng review, bổ sung liên kết review và khóa chống trùng phù hợp. |
-| Danh mục và SKU | DB chặn danh mục tự làm cha, chưa chặn vòng lặp nhiều cấp; chưa bắt buộc sản phẩm có SKU. Model/admin đã kiểm tra một phần. | Dùng luồng quản lý danh mục/sản phẩm thống nhất; bảo đảm không tạo chu trình và sản phẩm bán được có SKU hoạt động. |
+| Danh mục và SKU | DB chặn danh mục tự làm cha và trigger hai cấp chặn vòng lặp/cấp sâu; DB chưa bắt buộc sản phẩm có SKU. CatalogService kiểm tra SKU hoạt động. | Dùng luồng quản lý danh mục/sản phẩm thống nhất; bảo đảm không tạo chu trình và sản phẩm bán được có SKU hoạt động. |
 | Đánh giá của khách vãng lai | Review bắt buộc user_id thuộc đúng đơn, nên đơn guest không thể có review theo cơ chế hiện tại. | Đây là chính sách hiện tại: chỉ tài khoản mua hàng được đánh giá. Nếu muốn guest đánh giá hoặc nhận đơn về tài khoản, cần thêm quy trình xác minh. |
 | OAuth | Có bảng danh tính Google/Facebook nhưng chưa có luồng đăng nhập OAuth. users.password vẫn NOT NULL. | Thiết kế cách tạo tài khoản OAuth tương thích Laravel trước khi tích hợp; không coi bảng OAuth là chức năng đăng nhập đã hoạt động. |
 | Thời gian và xác thực | Bảng nghiệp vụ thường dùng timestamptz; users/auth có một số timestamp không timezone theo skeleton Laravel. created_at/updated_at ở nhiều bảng cho phép NULL. Token Sanctum dùng quan hệ polymorphic, không có FK trực tiếp tới users. | Quy ước thời gian UTC, dùng Eloquent ghi timestamps; chuẩn hóa email khi đặt lại mật khẩu và thu hồi token khi vô hiệu hóa/xóa user. |
 | Nhật ký và tư vấn | Các model log ngăn sửa/xóa qua model, nhưng SQL trực tiếp vẫn có thể sửa. Role người xử lý tư vấn và handled_at không được DB kiểm tra đầy đủ. | Ghi qua service/model, kiểm tra quyền/assignee và trạng thái, bảo vệ luồng ghi nhật ký. |
 
-Các điểm này phân biệt giới hạn DB với kiểm tra của service đang hoạt động hoặc tính năng còn hoãn, không phải lý do bỏ các bảng đã có. Không cần thêm bảng payment để giải quyết chúng.
+Các điểm này phân biệt giới hạn SQL, lớp bảo vệ đã có và phần chưa bật như điểm/OAuth, không phải lý do bỏ các bảng đã có. Không cần thêm bảng payment để giải quyết chúng.
 
 ## 2. Quy ước đọc tài liệu
 
@@ -43,7 +90,9 @@ Các điểm này phân biệt giới hạn DB với kiểm tra của service đ
 - `CASCADE`: xóa dữ liệu con; `SET NULL`: giữ dữ liệu con, bỏ liên kết; `RESTRICT`: chặn xóa khi còn dữ liệu tham chiếu. FK không kiểm tra is_active, quyền truy cập hoặc trình tự nghiệp vụ.
 - Mỗi bảng bên dưới có mô tả đầy đủ các cột. Mục chi tiết SQL chứa CHECK, PK, UNIQUE, FK và index hiện có để tra cứu chính xác; đó là trích đoạn tham chiếu, không phải script migration/import độc lập.
 
-## 3. Danh sách bảng
+## 3. Danh sách bảng nền
+
+Bảng dưới giữ 29 bảng của mốc nền 12/10. Ba bảng bổ sung checkout_requests, guest_order_access và contact_requests được mô tả đầy đủ tại mục 0; tổng sau đủ migrations là 32 bảng và 1 view.
 
 | Nhóm | Các bảng |
 |---|---|
@@ -55,7 +104,6 @@ Các điểm này phân biệt giới hạn DB với kiểm tra của service đ
 | Giỏ và yêu thích | carts, cart_items, wishlists |
 | Coupon | coupons, coupon_usages |
 | Đơn hàng | orders, order_items, order_status_history |
-| Retry và quyền guest | checkout_requests, guest_order_access, contact_requests |
 | Điểm và đánh giá | loyalty_transactions, reviews |
 | Nội dung, tư vấn, quản trị | banners, posts, contact_messages, audit_logs |
 | Hạ tầng Laravel | migrations, failed_jobs |
@@ -84,9 +132,9 @@ erDiagram
     products ||--o{ reviews : receives
 ```
 
-Sơ đồ mô tả quan hệ chính; các FK ghép và trường nullable được giải thích ở từng bảng. SQL trực tiếp có thể ghi orders chưa có dòng; checkout service hiện bắt buộc dòng hàng.
+Sơ đồ mô tả quan hệ chính; các FK ghép và trường nullable được giải thích ở từng bảng. Bảng orders có thể chưa có dòng ở mức DB, dù nghiệp vụ checkout sẽ bắt buộc có.
 
-## 4. Chi tiết toàn bộ bảng
+## 4. Chi tiết bảng nền — snapshot 12/10/2026
 
 ### 4.1. `users`
 
@@ -99,8 +147,6 @@ Tài khoản, hồ sơ khách hàng và quyền quản trị.
 | `email` | `public.citext NOT NULL` | Địa chỉ email. |
 | `email_verified_at` | `timestamp(0) without time zone` | Thời điểm xác thực email, nullable. |
 | `password` | `character varying(255) NOT NULL` | Hash mật khẩu Laravel; hiện bắt buộc. |
-| `app_authentication_secret` | `text NULL` | Secret MFA mã hóa bởi cast Laravel; ẩn khỏi JSON. |
-| `app_authentication_recovery_codes` | `text NULL` | Recovery codes Filament hash rồi Laravel mã hóa array; chỉ dùng một lần. |
 | `remember_token` | `character varying(100)` | Token phục vụ nhớ đăng nhập Laravel, nullable. |
 | `created_at` | `timestamp(0) without time zone` | Thời điểm tạo. |
 | `updated_at` | `timestamp(0) without time zone` | Thời điểm cập nhật gần nhất. |
@@ -261,7 +307,6 @@ Thương hiệu sản phẩm.
 | `is_active` | `boolean DEFAULT true NOT NULL` | Cờ cho phép hoạt động; không phải cơ chế soft delete. |
 | `created_at` | `timestamp(0) with time zone` | Thời điểm tạo. |
 | `updated_at` | `timestamp(0) with time zone` | Thời điểm cập nhật gần nhất. |
-| `search_name` | `text NOT NULL DEFAULT ''` | Tên chuẩn hóa lower/unaccent bằng trigger, có GIN trigram index. |
 
 **Quan hệ và quy tắc:** Name và slug unique. Product tham chiếu brand bằng RESTRICT: còn sản phẩm thì không xóa brand. Có thể tắt is_active.
 
@@ -330,7 +375,6 @@ Thông tin chung của sản phẩm; giá bán nằm ở SKU.
 | `created_at` | `timestamp(0) with time zone` | Thời điểm tạo. |
 | `updated_at` | `timestamp(0) with time zone` | Thời điểm cập nhật gần nhất. |
 | `skin_types` | `text[] DEFAULT '{}'::text[] NOT NULL` | Danh sách loại da phù hợp, PostgreSQL TEXT[]. |
-| `search_name` | `text NOT NULL DEFAULT ''` | Tên chuẩn hóa lower/unaccent bằng trigger, có GIN trigram index. |
 
 **Quan hệ và quy tắc:** Slug unique; attributes phải là JSON object. Brand/category tùy chọn nhưng có FK. Có GIN index cho tên theo trigram, attributes và skin_types. Product có dòng đơn/review/tư vấn không xóa cứng được; cascade variant/ảnh khi xóa chỉ thành công nếu không vướng các FK bảo vệ. Không có CHECK yêu cầu ít nhất một SKU.
 
@@ -372,8 +416,6 @@ SKU/biến thể là đơn vị định giá và theo dõi kho.
 | `is_active` | `boolean DEFAULT true NOT NULL` | Cờ cho phép hoạt động; không phải cơ chế soft delete. |
 | `created_at` | `timestamp(0) with time zone` | Thời điểm tạo. |
 | `updated_at` | `timestamp(0) with time zone` | Thời điểm cập nhật gần nhất. |
-| `search_name` | `text NOT NULL DEFAULT ''` | Tên chuẩn hóa lower/unaccent bằng trigger, có GIN trigram index. |
-| `search_sku` | `text NOT NULL DEFAULT ''` | SKU chuẩn hóa, cập nhật qua trigger và GIN index. |
 
 **Quan hệ và quy tắc:** SKU unique; option_values phải là JSON object. Price/cost/weight không âm, compare_price >= price nếu có. Barcode không unique. Có UNIQUE(id,product_id) phục vụ FK ghép ảnh, tư vấn và dòng đơn. SKU được giỏ, lô hoặc dòng đơn tham chiếu không xóa cứng được.
 
@@ -642,7 +684,6 @@ CREATE INDEX coupons_is_active_ends_at_index ON public.coupons USING btree (is_a
 | `internal_note` | `text` | Ghi chú nội bộ. |
 | `created_at` | `timestamp(0) with time zone` | Thời điểm tạo. |
 | `updated_at` | `timestamp(0) with time zone` | Thời điểm cập nhật gần nhất. |
-| `shipping_fee_status` | `varchar(10) NOT NULL DEFAULT 'final'` | CHECK pending/final; public checkout tạo pending, admin chốt phí trước confirmed. |
 
 **Quan hệ và quy tắc:** Có snapshot người nhận/địa chỉ, coupon_code; user_id nullable cho guest. Order_code và idempotency_key unique. Status chỉ new/confirmed/packing/shipping/delivered/cancelled/returned. Địa chỉ JSON object phải có province/ward/street là chuỗi không rỗng; district tùy chọn/null. Tiền không âm, discount <= subtotal, points_used >= 0 và total=subtotal-discount+shipping. Có cả hai mốc giao thì delivered_at >= shipped_at. Idempotency còn cần service kiểm tra chủ đơn và nội dung khi retry, không chỉ dựa UNIQUE.
 
@@ -1054,53 +1095,7 @@ CREATE TABLE public.shop_settings (
 ALTER TABLE ONLY public.shop_settings ADD CONSTRAINT shop_settings_pkey PRIMARY KEY (key);
 ```
 
-### 4.30. `checkout_requests`
-
-Giữ kết quả checkout theo chủ và request UUID để retry không tạo đơn trùng.
-
-| Cột | Kiểu/ràng buộc | Ý nghĩa |
-|---|---|---|
-| id | bigint PK, sequence | ID kỹ thuật |
-| principal_hash | varchar(64) NOT NULL | Hash định danh chủ, không raw cookie |
-| request_key | uuid NOT NULL | Key request từ client |
-| fingerprint | varchar(64) NOT NULL | Hash nội dung để phát hiện dùng key cho yêu cầu khác |
-| order_id | uuid NULL, FK orders RESTRICT | Kết quả đơn được lưu trong transaction |
-| created_at, updated_at | timestamp without time zone NULL | Timestamps Laravel |
-
-UNIQUE(principal_hash,request_key). API luôn scope principal trước đọc; cùng key khác nội dung trả 409. Không xóa record retry khi dọn giỏ.
-
-### 4.31. `guest_order_access`
-
-| Cột | Kiểu/ràng buộc | Ý nghĩa |
-|---|---|---|
-| id | bigint PK, sequence | ID kỹ thuật |
-| order_id | uuid NOT NULL, FK orders CASCADE | Đơn được cấp quyền |
-| secret_hash | varchar(64) NOT NULL | SHA-256 cookie bí mật, không lưu raw secret |
-| expires_at | timestamptz NOT NULL | Hạn quyền đọc guest |
-
-UNIQUE(order_id,secret_hash), index expires_at. Quyền v1 30 ngày; scheduler dọn quyền hết hạn, không xóa order.
-
-### 4.32. `contact_requests`
-
-| Cột | Kiểu/ràng buộc | Ý nghĩa |
-|---|---|---|
-| id | bigint PK, sequence | ID kỹ thuật |
-| principal_hash | varchar(64) NOT NULL | Chủ yêu cầu |
-| request_key | uuid NOT NULL | Key chống gửi lại form |
-| fingerprint | varchar(64) NOT NULL | Hash nội dung |
-| contact_id | bigint NOT NULL, FK contact_messages RESTRICT | Yêu cầu tư vấn đã tạo |
-| created_at, updated_at | timestamp without time zone NULL | Timestamps |
-
-UNIQUE(principal_hash,request_key). Contact và key ghi cùng transaction; không đưa ghi chú nội bộ/quyền từ browser vào record.
-
-### 4.33. Bổ sung tìm kiếm, cleanup và MFA
-
-- Migration 000100 bật extension unaccent; pg_trgm/citext có từ nền.
-- Migration 000300 thêm FK contact_requests.contact_id RESTRICT, index guest_order_access.expires_at và carts.updated_at.
-- Migration 000400 thêm search_name cho products/brands/product_variants và search_sku cho variants; backfill lower(unaccent(...)), GIN gin_trgm_ops. Trigger shop_search_names chạy trước INSERT/UPDATE name; shop_search_skus trước INSERT/UPDATE sku. Các cột là text NOT NULL mặc định rỗng, không phải input công khai từ khách.
-- Migration 000500 thêm hai trường MFA nullable trên users. Cast mã hóa ở Laravel, không dùng DB CHECK để xác thực OTP. Field không fillable/không serialize; Filament quản lý đăng ký, OTP và recovery code.
-
-## 5. View và trigger
+## 5. View và trigger nền — snapshot 12/10/2026
 
 ### product_review_stats — thống kê đánh giá được duyệt
 
@@ -1162,17 +1157,17 @@ CREATE TRIGGER reviews_delivery_guard BEFORE INSERT OR UPDATE ON public.reviews 
 | cancelled | Đã hủy |
 | returned | Đã hoàn hàng |
 
-OrderStatusService kiểm luồng new → confirmed → packing → shipping → delivered và các nhánh hủy/hoàn được phép trong transaction. CHECK chỉ giới hạn tên trạng thái, chưa cấm nhảy hoặc quay ngược trạng thái.
+Trình tự thông thường là new → confirmed → packing → shipping → delivered. OrderStatusService kiểm chuyển trạng thái/hủy/hoàn, khóa đơn và ghi lịch sử trong transaction. CHECK ở DB chỉ giới hạn tên trạng thái, không tự chặn nhảy bước nếu bỏ qua service.
 
-### Checkout hiện ghi những gì
+### Luồng đặt hàng đã triển khai
 
 1. Đọc giỏ đúng chủ, kiểm tra SKU đang bán và lấy giá hiện tại; giỏ không phải nguồn giá cố định.
 2. Lấy thông tin người nhận/địa chỉ, sao chép thành snapshot của orders. Guest không cần record users hoặc addresses.
-3. Tính tổng, kiểm tra coupon/tồn kho phía server (điểm tắt), không tin số tiền và user_id gửi từ trình duyệt.
-4. Trong một transaction: tạo orders, order_items, history new và key retry/quyền guest khi cần. Phí giao pending; chưa trừ kho hoặc tiêu lượt coupon. Confirmed chỉ sau chốt phí, trừ FEFO và tiêu coupon cùng transaction.
+3. Tính tổng và kiểm SKU/giá/tồn/mã giảm giá phía server; không tin số tiền và user_id gửi từ trình duyệt. Guest không dùng mã; điểm thưởng đang tắt.
+4. Trong một transaction: tạo orders, order_items, history new và lưu kết quả chống trùng. Checkout website tạo phí giao pending. Chủ shop chốt phí trước confirmed; chỉ confirmed mới trừ kho FEFO và tiêu lượt mã giảm giá.
 5. Giữ idempotency_key khi retry, kiểm tra quyền sở hữu và payload để tránh tạo trùng hoặc trả nhầm đơn cho khách khác; chỉ dọn giỏ khi transaction thành công.
 
-API checkout/quote và checkout thực hiện luồng này; xem fe-be-integration.md. total chỉ là giá trị đơn, không đại diện cho đã/chưa thanh toán.
+Đã có endpoint quote/checkout và luồng xử lý đơn; xem [hướng dẫn tích hợp](fe-be-integration.md). total chỉ là giá trị đơn, không đại diện cho đã/chưa thanh toán.
 
 ## 7. Quy tắc xóa và bảo toàn lịch sử
 
@@ -1181,7 +1176,7 @@ API checkout/quote và checkout thực hiện luồng này; xem fe-be-integratio
 | User | Cascade địa chỉ/OAuth/giỏ/wishlist; SET NULL các liên kết cho phép ở đơn, tư vấn, audit, tác giả, người thao tác. Review hoặc loyalty ledger có thể chặn xóa user. Sanctum token không có FK cascade. |
 | Địa chỉ | Xóa không làm đổi snapshot địa chỉ của đơn. |
 | Giỏ | Xóa cascade cart_items, không liên quan việc xóa orders. |
-| Brand/category | Còn sản phẩm tham chiếu thì RESTRICT. Xóa category cha nếu được phép sẽ đưa parent_id của con về NULL. |
+| Brand/category | Còn sản phẩm tham chiếu thì RESTRICT. Category cha còn con hoặc có banner tham chiếu cũng bị RESTRICT; không tự chuyển con thành cha mới. |
 | Product/SKU | Product có thể cascade ảnh/SKU, nhưng FK từ đơn, review, tư vấn, kho hoặc giỏ có thể chặn toàn bộ việc xóa. Nên tắt is_active khi ngừng bán. |
 | Variant | Ảnh/tư vấn chỉ mất variant_id; kho/giỏ/dòng đơn có thể chặn xóa. |
 | Batch | Movement hoặc dòng đơn tham chiếu thì RESTRICT. |
@@ -1220,22 +1215,22 @@ Các thay đổi về auth, review, ảnh, kiểu ID, ràng buộc xóa và time
 
 | Thành phần | Vai trò |
 |---|---|
-| PostgreSQL 16 | 28 bảng public, view/trigger/constraints/index trong tài liệu này |
+| PostgreSQL 16 | 32 bảng public và 1 view theo đủ 20 migrations; mục 0 bổ sung snapshot nền |
 | citext extension | Email và coupon code không phân biệt hoa/thường |
-| pg_trgm / unaccent | API tìm kiếm dùng cột chuẩn hóa và GIN trigram indexes |
+| pg_trgm + unaccent | Tìm kiếm không dấu qua cột chuẩn hóa, trigger và GIN trigram |
 | Redis | Cache, session, queue; dữ liệu này không cần các bảng sessions/cache/jobs tương ứng |
 | Horizon | Giám sát worker Redis; chỉ admin hoạt động được truy cập |
 | MinIO local / S3 hoặc R2 | Lưu object ảnh; PostgreSQL lưu object key |
 | Meilisearch | Chưa chạy/tích hợp; chưa có Scout, không phải phần DB hiện tại |
 
-PostgreSQL 16 có sẵn gen_random_uuid(); schema hiện dùng citext/pg_trgm/unaccent và không cần pgcrypto chỉ để sinh UUID.
+PostgreSQL 16 có sẵn gen_random_uuid(); schema hiện dùng citext/pg_trgm và không cần pgcrypto chỉ để sinh UUID.
 
 ## 10. Trạng thái triển khai và vị trí mã nguồn
 
 - **Migrations/schema:** đã tạo toàn bộ các nhóm bảng trên; bản schema SQL là schema-only, không chứa dữ liệu hoặc tài khoản bí mật.
 - **Eloquent:** có model/quan hệ cho các bảng nghiệp vụ; Wishlist dùng pivot cho PK ghép, ProductReviewStat ánh xạ view. Laravel tự quản lý các bảng kỹ thuật theo framework.
-- **Filament đã có:** Brand, Category, Product cùng SKU/ảnh, InventoryBatch, InventoryMovement, ContactMessage, Banner, Post và AuditLog.
-- **Đã có:** resource đơn/coupon/review, Dashboard/CSV và website/checkout/tài khoản/CMS API. **Chưa bật:** loyalty và OAuth; Meilisearch/Scout, thanh toán và Zalo không triển khai.
+- **Filament đã có:** catalog/SKU/ảnh, kho, đơn hàng, mã giảm giá/lượt dùng, tư vấn, đánh giá, banner, bài viết, audit, cài đặt, báo cáo/CSV và quyền admin/staff.
+- **API/website:** đã có catalog, checkout guest/customer, giỏ, tài khoản/địa chỉ, wishlist, bài viết, tư vấn và review. **Chưa bật:** điểm thưởng, OAuth, thanh toán, Meilisearch.
 - **Admin:** DatabaseSeeder tạo admin ở local từ biến môi trường. Email/password thực tế lấy từ `backend/.env`; không chép mật khẩu vào tài liệu.
 
 | Đường dẫn trong dự án | Nội dung |
@@ -1252,13 +1247,36 @@ PostgreSQL 16 có sẵn gen_random_uuid(); schema hiện dùng citext/pg_trgm/un
 | backend/database/migrations/2026_10_11_000800_create_loyalty_and_review_tables.php | Ledger điểm, review, trigger và view |
 | backend/database/migrations/2026_10_12_000000_add_inventory_operation_key.php | M1 kho: operation_key và backfill lịch sử |
 | backend/database/migrations/2026_10_12_000100_create_shop_settings.php | MS: cài đặt ngưỡng kho/hạn |
-| backend/database/migrations/2026_10_13_000100_enable_public_search.php | Extension unaccent |
-| backend/database/migrations/2026_10_13_000200_storefront_checkout.php | Phí giao pending/final, checkout_requests, guest_order_access, contact_requests |
-| backend/database/migrations/2026_10_13_000300_storefront_indexes.php | FK contact_requests, index quyền guest và giỏ |
-| backend/database/migrations/2026_10_13_000400_index_normalized_search.php | Cột chuẩn hóa, trigger và GIN tìm kiếm |
-| backend/database/migrations/2026_10_13_000500_admin_mfa.php | Secret/recovery codes MFA nullable, mã hóa ở Laravel |
-| backend/database/schema/schema_catalog.sql | Snapshot nền đến shop_settings; thiếu các bổ sung 13/10 |
+| backend/database/schema/schema_catalog.sql | Snapshot schema nền cũ; thiếu cập nhật mục 0, không dùng thay migrations hiện tại |
 | backend/app/Models | Model và quan hệ |
 | backend/app/Services/InventoryService.php | Cập nhật tồn/ledger cho thao tác kho hiện có |
 
 Nguồn triển khai chính là migration; khi cần cập nhật cấu trúc, thêm migration mới và cập nhật tài liệu này. Không import SQL gốc đè lên DB đang chạy hoặc sửa lịch sử migration đã áp dụng để bổ sung nghiệp vụ.
+
+## 11. Migrate, audit và kiểm tra an toàn
+
+Nguồn chính luôn là migrations. Không dùng migrate:fresh hoặc rollback trên database ứng dụng để kiểm tra. Không import SQL gốc hoặc snapshot cũ vào DB hiện có. Thay đổi cấu trúc cần migration mới, backup và thử trên bản sao trước khi áp dụng production.
+
+```sh
+make migrate
+docker compose exec -T php php artisan migrate:status
+# Chỉ đọc, không in dữ liệu khách hoặc credentials:
+docker compose exec -T php php tools/database-audit.php
+```
+
+Các smoke SQL sau ghi fixtures trong transaction rồi rollback; chỉ chạy local khi cần kiểm chứng ràng buộc:
+
+```sh
+docker compose exec -T php php tools/database-smoke.php
+docker compose exec -T php php tools/commerce-smoke.php
+```
+
+Kiểm tra vòng migrate/seed/rollback/reapply và cạnh tranh kho trên DB tạm riêng:
+
+```powershell
+pwsh -NoProfile -File scripts/verify-database.ps1
+```
+
+Script tạo tên DB ngẫu nhiên và tự dọn DB thử. Xem [phạm vi và kết quả kiểm thử theo từng mốc](database-integrity.md); lần dọn tài liệu này không chạy lại các bài kiểm thử DB.
+
+Quy ước cấu trúc giữ từ thiết kế ban đầu: users.id bigint tương thích Laravel/Sanctum, UUID cho sản phẩm/SKU/đơn và các bảng nghiệp vụ tương ứng, CITEXT cho email/mã giảm giá; varchar + CHECK cho trạng thái. Redis giữ session/cache/queue, không tạo hệ session/refresh token song song. Một danh mục chính/sản phẩm, ít nhất một SKU trong luồng CatalogService. Giá VND nguyên; ảnh chỉ lưu object key. OAuth có bảng google/facebook nhưng chưa có luồng đăng nhập; schema điểm không đồng nghĩa tính năng đã bật. Không có payments hoặc cột phương thức thanh toán.

@@ -1,8 +1,8 @@
 # Kiểm thử tính toàn vẹn database
 
-**Phạm vi lịch sử:** kết quả bên dưới ghi ngày 11/10/2026 và các bước bổ sung sau đó; không phải audit mới sau checkout/search/MFA. Cấu trúc hiện hành theo mã: 32 bảng, 1 view, 17 migration. Xem [database](database.md) và [security](security.md) cho các thay đổi mới.
-
 Kiểm thử chạy trên PostgreSQL 16 trong Docker hiện có. Database ứng dụng chỉ được đọc để đếm bất nhất; các thử nghiệm ghi, rollback và cạnh tranh chạy trên database tạm tên mya_schema_check_<GUID>, tự xóa sau khi hoàn tất.
+
+> Kết quả bên dưới là lịch sử kiểm tra theo ngày ghi, không xác nhận lần chạy hiện tại. Cấu trúc hiện hành và cách migrate/audit xem [database-complete.md](database-complete.md). Không chạy kiểm thử DB trong lần dọn docs 16/10/2026.
 
 ## Kết quả catalog ngày 11/10/2026, trước khi bổ sung đặt hàng
 
@@ -20,7 +20,7 @@ Kiểm thử chạy trên PostgreSQL 16 trong Docker hiện có. Database ứng 
 
 Đây là kết quả với dữ liệu giả lập, không phải kiểm chứng dữ liệu bán hàng thực tế. Các giới hạn SQL trực tiếp bên dưới cũng đã được tái hiện và rollback. Không thay đổi schema hoặc dữ liệu ứng dụng trong lần kiểm thử này.
 
-Phạm vi sau đó đã đổi sang shop có giỏ hàng/đơn hàng không thanh toán. Xem [schema commerce và đối chiếu file gốc](database.md). tools/commerce-smoke.php bổ sung kiểm tra đặt hàng, coupon, review, điểm thưởng và snapshots; database-audit.php có thêm kiểm tra tổng dòng đơn, history, lượt coupon và số dư điểm.
+Phạm vi sau đó đã đổi sang shop có giỏ hàng/đơn hàng không thanh toán. Xem [schema commerce và đối chiếu file gốc](database-complete.md). tools/commerce-smoke.php bổ sung kiểm tra đặt hàng, coupon, review, điểm thưởng và snapshots; database-audit.php có thêm kiểm tra tổng dòng đơn, history, lượt coupon và số dư điểm.
 
 ## Chạy lại
 
@@ -68,3 +68,7 @@ Suite tạo các tình huống này bằng SQL trong transaction rồi rollback 
 Nếu yêu cầu toàn bộ quy tắc phải được PostgreSQL bảo vệ kể cả khi ghi SQL trực tiếp, cần một bước hardening riêng: thiết kế trigger/constraint phù hợp, kiểm tra cây danh mục đồng thời, và giới hạn quyền ghi bảng lịch sử. Không tự thêm trigger hoặc đổi schema trong lần kiểm thử này.
 
 Audit phân công tư vấn chỉ kiểm tra yêu cầu đang mở; user nghỉ việc hoặc đổi role không được làm mất người xử lý trong lịch sử đã đóng.
+
+## Kết quả commerce đã ghi nhận ngày 11/10/2026
+
+Gộp từ commerce.md: tại mốc đó, migrate/rollback/reapply trên DB tạm đã PASS; 54 ghi commerce không hợp lệ bị chặn, cộng 49 kiểm tra catalog thành 103 thao tác bị từ chối đúng SQLSTATE. Kiểm snapshot guest/user, ratings approved và xuất kho đồng thời PASS; audit 14 nhóm đều 0 bất nhất; DB tạm đã được xóa. Commerce smoke local khi bàn giao cũng PASS và rollback fixtures. Đây là bằng chứng của mốc cũ, trước các migrations checkout/MFA/danh mục/banner, không phải kết quả kiểm toàn bộ cấu trúc hiện nay.

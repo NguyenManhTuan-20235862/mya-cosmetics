@@ -1,6 +1,6 @@
-> **Tài liệu lịch sử.** Nội dung mô tả thời điểm triển khai cũ, không phải hướng dẫn vận hành hiện tại. Xem [mục lục hiện hành](../../README.md).
-
 # Tiến độ xây trang quản trị Mya Cosmetics
+
+> **Tài liệu lịch sử — không dùng làm hướng dẫn hiện hành.** Nội dung và kết quả kiểm tra bên dưới thuộc mốc triển khai ghi trong tài liệu, không xác nhận trạng thái hiện tại. Xem [mục lục hiện hành](../README.md), [tích hợp FE–BE](../fe-be-integration.md) và [hướng dẫn quản trị](../admin-usability.md).
 
 Cập nhật 12/10/2026. Thực hiện theo [admin-plan.md](admin-plan.md), giữ 6 quyết định đã chốt. Dự án đang trên nhánh `upgrade/admin-foundation`; baseline trước nâng là `9bf6dfe`, nền giai đoạn 1 lưu ở `b30cb5f`.
 

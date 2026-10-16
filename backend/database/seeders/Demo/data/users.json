@@ -1,0 +1,206 @@
+[
+  {
+    "key": "staff-1",
+    "name": "Nhân viên Demo 1",
+    "email": "demo.staff01@example.test",
+    "role": "staff",
+    "is_active": true,
+    "phone": "0900000001"
+  },
+  {
+    "key": "staff-2",
+    "name": "Nhân viên Demo 2",
+    "email": "demo.staff02@example.test",
+    "role": "staff",
+    "is_active": true,
+    "phone": "0900000002"
+  },
+  {
+    "key": "staff-3",
+    "name": "Nhân viên Demo 3",
+    "email": "demo.staff03@example.test",
+    "role": "staff",
+    "is_active": false,
+    "phone": "0900000003"
+  },
+  {
+    "key": "customer-1",
+    "name": "Khách Demo 01",
+    "email": "demo.customer01@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000001",
+    "gender": "female"
+  },
+  {
+    "key": "customer-2",
+    "name": "Khách Demo 02",
+    "email": "demo.customer02@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000002",
+    "gender": "male"
+  },
+  {
+    "key": "customer-3",
+    "name": "Khách Demo 03",
+    "email": "demo.customer03@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000003",
+    "gender": "female"
+  },
+  {
+    "key": "customer-4",
+    "name": "Khách Demo 04",
+    "email": "demo.customer04@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000004",
+    "gender": "male"
+  },
+  {
+    "key": "customer-5",
+    "name": "Khách Demo 05",
+    "email": "demo.customer05@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000005",
+    "gender": "female"
+  },
+  {
+    "key": "customer-6",
+    "name": "Khách Demo 06",
+    "email": "demo.customer06@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000006",
+    "gender": "male"
+  },
+  {
+    "key": "customer-7",
+    "name": "Khách Demo 07",
+    "email": "demo.customer07@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000007",
+    "gender": "female"
+  },
+  {
+    "key": "customer-8",
+    "name": "Khách Demo 08",
+    "email": "demo.customer08@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000008",
+    "gender": "male"
+  },
+  {
+    "key": "customer-9",
+    "name": "Khách Demo 09",
+    "email": "demo.customer09@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000009",
+    "gender": "female"
+  },
+  {
+    "key": "customer-10",
+    "name": "Khách Demo 10",
+    "email": "demo.customer10@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000010",
+    "gender": "male"
+  },
+  {
+    "key": "customer-11",
+    "name": "Khách Demo 11",
+    "email": "demo.customer11@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000011",
+    "gender": "female"
+  },
+  {
+    "key": "customer-12",
+    "name": "Khách Demo 12",
+    "email": "demo.customer12@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000012",
+    "gender": "male"
+  },
+  {
+    "key": "customer-13",
+    "name": "Khách Demo 13",
+    "email": "demo.customer13@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000013",
+    "gender": "female"
+  },
+  {
+    "key": "customer-14",
+    "name": "Khách Demo 14",
+    "email": "demo.customer14@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000014",
+    "gender": "male"
+  },
+  {
+    "key": "customer-15",
+    "name": "Khách Demo 15",
+    "email": "demo.customer15@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000015",
+    "gender": "female"
+  },
+  {
+    "key": "customer-16",
+    "name": "Khách Demo 16",
+    "email": "demo.customer16@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000016",
+    "gender": "male"
+  },
+  {
+    "key": "customer-17",
+    "name": "Khách Demo 17",
+    "email": "demo.customer17@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000017",
+    "gender": "female"
+  },
+  {
+    "key": "customer-18",
+    "name": "Khách Demo 18",
+    "email": "demo.customer18@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000018",
+    "gender": "male"
+  },
+  {
+    "key": "customer-19",
+    "name": "Khách Demo 19",
+    "email": "demo.customer19@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000019",
+    "gender": "female"
+  },
+  {
+    "key": "customer-20",
+    "name": "Khách Demo 20",
+    "email": "demo.customer20@example.test",
+    "role": "customer",
+    "is_active": true,
+    "phone": "0910000020",
+    "gender": "male"
+  }
+]

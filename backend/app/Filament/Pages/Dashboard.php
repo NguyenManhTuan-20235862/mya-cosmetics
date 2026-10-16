@@ -2,6 +2,14 @@
 namespace App\Filament\Pages;
 class Dashboard extends \Filament\Pages\Dashboard
 {
+    protected static ?string $title='Tổng quan';
+    protected static ?string $navigationLabel='Tổng quan';
+    public function dateRange(string $range): void {
+        $today=now('Asia/Ho_Chi_Minh');
+        $this->to=$today->toDateString();
+        $this->from=match($range){'today'=>$today->toDateString(),'week'=>$today->copy()->subDays(6)->toDateString(),'month'=>$today->copy()->startOfMonth()->toDateString(),default=>throw \Illuminate\Validation\ValidationException::withMessages(['from'=>'Khoảng ngày không hợp lệ.'])};
+        $this->apply();
+    }
     protected string $view='filament.reports.dashboard';
     public string $from=''; public string $to='';
     #[\Livewire\Attributes\Locked] public array $applied=[];

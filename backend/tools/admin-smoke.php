@@ -144,7 +144,7 @@ try {
     $batch = InventoryBatch::where('batch_code', $suffix)->firstOrFail();
     check($batch->quantity === 10 && $batch->movements()->sum('change_qty') === 10, 'Initial receipt ledger mismatch');
     $batches->call('mountAction', 'move', [], ['table' => true, 'recordKey' => $batch->id])->set('mountedActions.0.data', [
-        'reason' => 'export', 'change_qty' => -3, 'note' => 'Smoke export',
+        'reason' => 'export', 'quantity' => 3, 'note' => 'Smoke export',
         'operation_key' => 'smoke:' . \Illuminate\Support\Str::uuid(),
     ])->call('callMountedAction');
     valid($batches, 'stock move');
@@ -158,10 +158,10 @@ try {
         throw new RuntimeException('Recorded expiry altered without reconciliation.');
     } catch (ValidationException) {}
     $batches->call('mountAction', 'move', [], ['table' => true, 'recordKey' => $batch->id])->set('mountedActions.0.data', [
-        'reason' => 'export', 'change_qty' => -8, 'note' => 'Invalid export',
+        'reason' => 'export', 'quantity' => 8, 'note' => 'Invalid export',
         'operation_key' => 'smoke:' . \Illuminate\Support\Str::uuid(),
     ])->call('callMountedAction');
-    check($batches->instance()->getErrorBag()->has('mountedActions.0.data.change_qty'), 'Stock error not visible on form');
+    check($batches->instance()->getErrorBag()->has('mountedActions.0.data.quantity'), 'Stock error not visible on form');
     $count = $batch->movements()->count();
     try {
         app(InventoryService::class)->move($batch, -8, 'export', 'Invalid', $admin->id);
@@ -192,7 +192,7 @@ try {
     $b = Category::create(['name' => 'B', 'slug' => "b-$suffix", 'parent_id' => $a->id, 'sort_order' => 0, 'is_active' => true]);
     $categories = Livewire::test(\App\Filament\Resources\CategoryResource\Pages\ManageCategory::class);
     $categories->call('mountAction', 'edit', [], ['table' => true, 'recordKey' => $a->id])->set('mountedActions.0.data.parent_id', $b->id)->call('callMountedAction');
-    check($categories->instance()->getErrorBag()->has('mountedActions.0.data.parent_id'), 'Category cycle error not visible on form');
+    check($a->fresh()->parent_id === null && $b->fresh()->parent_id === $a->id, 'Hidden parent field changed protected category tree');
     try { $a->update(['parent_id' => $b->id]); throw new RuntimeException('Category cycle accepted'); }
     catch (ValidationException) {}
     foreach (['staff', 'customer'] as $role) {

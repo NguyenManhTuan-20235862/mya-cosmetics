@@ -1,6 +1,6 @@
-> **Tài liệu lịch sử.** Nội dung mô tả thời điểm triển khai cũ, không phải hướng dẫn vận hành hiện tại. Xem [mục lục hiện hành](../../README.md).
-
 # Trang chủ Mya Cosmetics
+
+> **Tài liệu lịch sử — không dùng làm hướng dẫn hiện hành.** Nội dung và kết quả kiểm tra bên dưới thuộc mốc triển khai ghi trong tài liệu, không xác nhận trạng thái hiện tại. Xem [mục lục hiện hành](../README.md), [tích hợp FE–BE](../fe-be-integration.md) và [hướng dẫn quản trị](../admin-usability.md).
 
 Ngày triển khai: 13/10/2026. Phạm vi: trang chủ bán mỹ phẩm trang điểm phân khúc tầm trung, theo [plan đã duyệt](homepage-plan.md).
 

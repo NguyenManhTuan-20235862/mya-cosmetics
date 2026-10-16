@@ -9,6 +9,7 @@ COPY --from=composer /usr/bin/composer /usr/local/bin/composer
 COPY docker/php/php.ini /usr/local/etc/php/conf.d/app.ini
 WORKDIR /var/www/html
 FROM base AS dev
+USER www-data
 FROM base AS prod
 COPY docker/php/opcache.prod.ini /usr/local/etc/php/conf.d/zz-production.ini
 COPY backend/ ./

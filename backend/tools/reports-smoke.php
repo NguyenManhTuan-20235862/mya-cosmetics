@@ -31,7 +31,8 @@ try {
     $other=$orders->create($admin,array_replace($input,['idempotency_key'=>(string)Str::uuid(),'items'=>[['variant_id'=>$sku->id,'quantity'=>1]]]));
     foreach (['confirmed','packing','shipping','delivered'] as $next) { $other=$states->transition($admin,$other->id,$other->status,$next); }
     $states->transition($admin,$other->id,'delivered','returned',['received_all'=>true,'reason'=>'Returned by customer']);
-    $from=now('Asia/Ho_Chi_Minh')->subDay()->toDateString();$to=now('Asia/Ho_Chi_Minh')->addDay()->toDateString();$filters=compact('from','to');
+    // Exports must only count this run's SKU; local DB may already contain real/demo orders.
+    $from=now('Asia/Ho_Chi_Minh')->subDay()->toDateString();$to=now('Asia/Ho_Chi_Minh')->addDay()->toDateString();$filters=compact('from','to')+['sku'=>$sku->sku];
     $report=app(ReportService::class)->dashboard($admin,$filters);
     reportCheck((int)$report['finance']['count']===1 && (int)$report['finance']['total']===210000,'Delivered net/order total wrong.');
     reportCheck((int)$report['top'][0]->quantity===2 && (int)$report['returns']===1,'FEFO top or returned history wrong.');

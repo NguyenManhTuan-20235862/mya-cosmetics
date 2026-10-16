@@ -42,7 +42,20 @@ class BannerResource extends AdminResource
             Fields::image('mobile_image_path', 'Ảnh mobile (tùy chọn)', 'banners')
                 ->helperText(fn(Get $get)=>'Kích thước đề xuất: '.($get('position')==='home_hero' ? '1080 × 800px' : '900 × 360px').'. Để trống sẽ dùng ảnh desktop. GIF được chuyển thành ảnh tĩnh.'),
             F\TextInput::make('image_alt')->label('Mô tả ảnh')->maxLength(255)->placeholder('Ví dụ: Bộ sưu tập son môi sắc hồng')->helperText('Để trống sẽ dùng tên banner.'),
-            F\TextInput::make('link_url')->label('Link đích (tùy chọn)')->maxLength(2000)->placeholder('/products hoặc https://…')
+            F\Select::make('link_kind')->label('Khi khách nhấn vào banner')->options(['custom'=>'Nhập đường dẫn','none'=>'Chỉ xem ảnh, không mở trang','product'=>'Mở một sản phẩm','category'=>'Mở một danh mục'])
+                ->default('custom')->afterStateHydrated(function($state,Set $set){if(blank($state))$set('link_kind','custom');})
+                ->required()->live()->dehydrated(false)->afterStateUpdated(fn(Set $set)=>$set('link_target',null)),
+            F\Select::make('link_target')->label('Chọn trang đích')->searchable()->live()->dehydrated(false)
+                ->visible(fn(Get $get)=>in_array($get('link_kind'),['product','category']))
+                ->required(fn(Get $get)=>in_array($get('link_kind'),['product','category']))
+                ->getSearchResultsUsing(fn(string $search,Get $get)=>$get('link_kind')==='product'
+                    ? app(\App\Services\PublicCatalog::class)->available()->where('name','ilike','%'.$search.'%')->limit(30)->pluck('name','id')->all()
+                    : Category::visibleOnStorefront()->with('parent')->where('name','ilike','%'.$search.'%')->limit(30)->get()->mapWithKeys(fn($c)=>[$c->id=>$c->pathLabel()])->all())
+                ->getOptionLabelUsing(fn($value,Get $get)=>$get('link_kind')==='product' && \Illuminate\Support\Str::isUuid((string)$value)
+                    ? \App\Models\Product::find($value)?->name : (ctype_digit((string)$value) && strlen((string)$value)<=18 ? Category::find($value)?->pathLabel():null)),
+            F\TextInput::make('link_url')->label('Đường dẫn đích (tùy chọn)')->maxLength(2000)->placeholder('/products hoặc https://…')
+                ->visible(fn(Get $get)=>!$get('link_kind') || $get('link_kind')==='custom')->dehydratedWhenHidden()
+                ->dehydrateStateUsing(fn($state,Get $get,$livewire)=>\App\Filament\Support\ActionValidation::run($livewire,fn()=>\App\Filament\Support\BannerDestination::resolve($get('link_kind')??'custom',$get('link_target'),$state)))
                 ->rules([fn()=>function(string $attribute,$value,\Closure $fail){if(!Banner::validLink($value))$fail('Nhập đường dẫn nội bộ bắt đầu bằng / hoặc URL http/https hợp lệ.');}])
                 ->helperText('Có link thì ảnh có thể nhấn. Để trống nếu chỉ hiển thị ảnh.'),
             F\Toggle::make('is_active')->label('Hiển thị trên website')->default(true)

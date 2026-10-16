@@ -33,7 +33,10 @@ try{
     $email='http-'.bin2hex(random_bytes(5)).'@example.test';$password=bin2hex(random_bytes(20));
     httpExpect(httpCall('POST','/api/v1/customer/register',['name'=>'HTTP smoke','email'=>$email,'password'=>$password,'password_confirmation'=>$password,'role'=>'admin']),201);
     $me=httpCall('GET','/api/v1/customer/me');httpExpect($me,200);
-    $profile=json_decode($me->getContent(),true)['data'];if($profile['addresses_count']!==0 || $profile['wishlist_count']!==0)throw new RuntimeException('Profile counts incorrect.');
+    $profile=json_decode($me->getContent(),true)['data'];if($profile['orders_count']!==0 || $profile['addresses_count']!==0 || $profile['wishlist_count']!==0)throw new RuntimeException('Profile counts incorrect.');
+    httpExpect(httpCall('PATCH','/api/v1/customer/me',['name'=>'Updated profile','phone'=>'090 123 4567']),422);
+    $updated=httpCall('PATCH','/api/v1/customer/me',['name'=>'Updated profile','phone'=>'0901234567','email'=>'ignored@example.test']);httpExpect($updated,200);
+    $updatedData=json_decode($updated->getContent(),true)['data'];if($updatedData['name']!=='Updated profile' || $updatedData['phone']!=='0901234567' || $updatedData['email']!==$email)throw new RuntimeException('Profile update fields incorrect.');
     $saved=httpCall('PUT','/api/v1/customer/wishlist/'.$product->id.'?summary=1');httpExpect($saved,200);$savedData=json_decode($saved->getContent(),true)['data'];
     if($savedData['products']!==[] || $savedData['ids']!==[$product->id])throw new RuntimeException('Wishlist summary incorrect.');
     $saved=httpCall('GET','/api/v1/customer/wishlist');httpExpect($saved,200);$savedData=json_decode($saved->getContent(),true);

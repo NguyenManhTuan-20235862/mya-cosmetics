@@ -20,7 +20,8 @@ class ProductResource extends AdminResource
     protected static ?int $navigationSort = 3;
 
     public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder {
-        return parent::getEloquentQuery()->withMin(['variants' => fn ($query) => $query->where('is_active', true)], 'price')
+        return parent::getEloquentQuery()->with(['brand','category.parent','images'=>fn($q)=>$q->orderBy('sort_order')->orderBy('id')->limit(1)])
+            ->withMin(['variants' => fn ($query) => $query->where('is_active', true)], 'price')
             ->withMax(['variants' => fn ($query) => $query->where('is_active', true)], 'price')
             ->selectSub(function ($query) {
                 $query->from('inventory_batches')->join('product_variants', 'product_variants.id', '=', 'inventory_batches.variant_id')
@@ -32,12 +33,19 @@ class ProductResource extends AdminResource
     public static function form(Schema $form): Schema
     {
         return $form->components([
+            \Filament\Schemas\Components\Section::make('Hoàn tất sản phẩm')->description('1. Thông tin → 2. Giá/màu → 3. Ảnh → 4. Nhập hàng → 5. Xem website')
+                ->schema([F\Placeholder::make('completion')->hiddenLabel()->content(fn(?Product $record)=>$record ? view('filament.catalog.product-completion',['product'=>self::getEloquentQuery()->findOrFail($record->id)]) : 'Lưu thông tin và phiên bản đầu tiên. Sau đó bạn có thể thêm ảnh, màu khác và nhập hàng.')])->columnSpanFull(),
             \Filament\Schemas\Components\Section::make('Thông tin sản phẩm')->schema([
                 Fields::name(length: 255), Fields::slug(280),
                 F\Select::make('brand_id')->label('Thương hiệu')->relationship('brand', 'name')->searchable()->preload(),
-                F\Select::make('category_id')->label('Danh mục')->relationship('category', 'name')->searchable()->preload(),
+                F\Select::make('category_id')->label('Danh mục')->relationship('category', 'name',modifyQueryUsing:fn(\Illuminate\Database\Eloquent\Builder $query)=>$query->with('parent'))
+                    ->getOptionLabelFromRecordUsing(fn($record)=>$record->pathLabel())->searchable()->preload(),
                 F\Textarea::make('short_desc')->label('Mô tả ngắn')->maxLength(500)->columnSpanFull(),
                 F\Textarea::make('description')->label('Mô tả')->rows(6)->columnSpanFull(),
+                F\Toggle::make('is_active')->label('Bật hiển thị sản phẩm')->helperText('Website còn kiểm tra thương hiệu, danh mục và phiên bản. Hết hàng không đồng nghĩa đã tắt hiển thị.')->default(true),
+                F\Toggle::make('is_featured')->label('Nổi bật')->default(false),
+            ])->columns(2),
+            \Filament\Schemas\Components\Section::make('Thông tin bổ sung')->collapsible()->collapsed()->schema([
                 F\Textarea::make('how_to_use')->label('Cách sử dụng')->columnSpanFull(),
                 F\Textarea::make('ingredients_raw')->label('Thành phần')->columnSpanFull(),
                 F\KeyValue::make('attributes')->label('Thông số bổ sung')->default([])->columnSpanFull(),
@@ -45,8 +53,6 @@ class ProductResource extends AdminResource
                     ->nestedRecursiveRules(['string', 'max:80'])->columnSpanFull(),
                 F\TextInput::make('origin_country')->label('Xuất xứ')->maxLength(80),
                 F\TextInput::make('cosmetic_reg_no')->label('Số công bố')->maxLength(100),
-                F\Toggle::make('is_active')->label('Đang hoạt động')->default(true),
-                F\Toggle::make('is_featured')->label('Nổi bật')->default(false),
             ])->columns(2),
             \Filament\Schemas\Components\Section::make('Phiên bản đầu tiên')->description('Mỗi sản phẩm có ít nhất một SKU. Có thể thêm phiên bản và ảnh sau khi lưu.')
                 ->statePath('initial_variant')->schema(VariantFields::schema())->columns(2)->visibleOn('create'),
@@ -56,6 +62,7 @@ class ProductResource extends AdminResource
     public static function table(Table $table): Table
     {
         return $table->columns([
+            T\ImageColumn::make('cover')->label('Ảnh')->getStateUsing(fn(Product $record)=>$record->images->first()?->storage_path ? route('admin.media',['path'=>$record->images->first()->storage_path]):null)->imageSize(48),
             T\TextColumn::make('name')->label('Tên')->searchable(query: fn ($query, $search) => $query->where(fn ($q) =>
                 $q->where('name', 'ilike', "%$search%") ->orWhere('slug', 'ilike', "%$search%")
                     ->orWhereHas('variants', fn ($v) => $v->where('sku', 'ilike', "%$search%"))))->sortable(),
@@ -65,8 +72,9 @@ class ProductResource extends AdminResource
             T\TextColumn::make('variants_min_price')->label('Giá từ')->money('VND'),
             T\TextColumn::make('variants_max_price')->label('Giá đến')->money('VND'),
             T\TextColumn::make('sellable_stock')->label('Tồn còn hạn')->sortable(),
-            T\TextColumn::make('reviewStats.rating_avg')->label('Sao đã duyệt')->placeholder('Chưa có'),
-            T\TextColumn::make('reviewStats.rating_count')->label('Số đánh giá')->placeholder('0'),
+            T\TextColumn::make('reviewStats.rating_avg')->label('Sao đã duyệt')->placeholder('Chưa có')->toggleable(isToggledHiddenByDefault:true),
+            T\TextColumn::make('reviewStats.rating_count')->label('Số đánh giá')->placeholder('0')->toggleable(isToggledHiddenByDefault:true),
+            T\TextColumn::make('storefront_status')->label('Trên website')->badge()->getStateUsing(fn(Product $record)=>self::storefrontStatus($record)),
             T\IconColumn::make('is_active')->label('Hoạt động')->boolean(),
             T\IconColumn::make('is_featured')->label('Nổi bật')->boolean(),
         ])->filters([
@@ -81,6 +89,16 @@ class ProductResource extends AdminResource
         ])->recordUrl(fn (Product $record) => self::getUrl('view', ['record' => $record]))
             ->recordActions([\Filament\Actions\ViewAction::make()->label('Xem')->url(fn (Product $record) => self::getUrl('view', ['record' => $record])), \Filament\Actions\EditAction::make()->label('Sửa')])
             ->toolbarActions([])->defaultSort('created_at', 'desc');
+    }
+
+    public static function storefrontStatus(Product $product): string
+    {
+        if(!$product->is_active)return 'Đã tắt hiển thị';
+        if($product->brand && !$product->brand->is_active)return 'Thương hiệu đã tắt';
+        $category=$product->category;
+        if($category && (!$category->is_active || ($category->parent_id && (!$category->parent || !$category->parent->is_active || $category->parent->parent_id))))return 'Danh mục đã tắt/không hợp lệ';
+        if($product->variants_min_price===null)return 'Thiếu phiên bản hoạt động';
+        return (int)$product->sellable_stock>0 ? 'Hiển thị · còn hàng':'Hiển thị · hết hàng';
     }
 
     public static function getRelations(): array

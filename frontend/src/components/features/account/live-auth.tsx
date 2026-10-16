@@ -1,11 +1,98 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useRouter,useSearchParams } from 'next/navigation';
-import { api,ApiError } from '@/lib/api';
-export function LiveAuth({mode='login'}:{mode?:'login'|'register'|'forgot'|'reset'}){
-  const [errors,setErrors]=useState<Record<string,string>>({});const [notice,setNotice]=useState('');const [busy,setBusy]=useState(false);const router=useRouter();const params=useSearchParams();
-  const labels={login:'Đăng nhập',register:'Đăng ký',forgot:'Quên mật khẩu',reset:'Đặt lại mật khẩu'};
-  const fields=[...(mode==='register' ? [{name:'name',label:'Họ tên',type:'text'}]:[]),{name:'email',label:'Email',type:'email'},...(mode==='forgot' ? []:[{name:'password',label:'Mật khẩu',type:'password'}]),...(['register','reset'].includes(mode) ? [{name:'password_confirmation',label:'Nhập lại mật khẩu',type:'password'}]:[])];
-  return <div className="auth-layout"><section className="auth-intro"><p className="eyebrow">MAKEUP, YOUR WAY</p><h2>Một nơi lưu<br/><em>những điều bạn thích.</em></h2><p>Lưu địa chỉ, theo dõi đơn và chọn những sản phẩm bạn yêu.</p></section><section className="auth-form"><h2>{labels[mode]}</h2><form onSubmit={async e=>{e.preventDefault();if(busy)return;setBusy(true);setErrors({});setNotice('');const form=e.currentTarget;const body=Object.fromEntries(new FormData(form));if(mode==='reset')body.token=params.get('token') ?? '';try{const response=await api<{message?:string}>(`customer/${mode}`,{method:'POST',body:JSON.stringify(body)});for(const input of form.querySelectorAll<HTMLInputElement>('input[type=password]'))input.value='';if(mode==='login' || mode==='register'){window.dispatchEvent(new Event('mya:session'));router.replace('/tai-khoan');}else setNotice(response.message ?? 'Đã xử lý yêu cầu.');}catch(e){if(e instanceof ApiError)setErrors(Object.fromEntries(Object.entries(e.errors).map(([k,v])=>[k,v[0]])));setNotice(e instanceof Error ? e.message : 'Không thể xử lý.');}finally{setBusy(false);}}}>{fields.map(f=><div className="checkout-field" key={f.name}><label htmlFor={'auth-'+f.name}>{f.label}</label><input id={'auth-'+f.name} name={f.name} type={f.type} required defaultValue={f.name==='email' ? params.get('email') ?? '' : ''} minLength={f.type==='password' && mode!=='login' ? 12:undefined} maxLength={f.type==='password' ? 72:255} autoComplete={f.type==='password' ? mode==='login' ? 'current-password':'new-password':f.name} disabled={busy} aria-invalid={!!errors[f.name]}/>{errors[f.name] && <p className="field-error">{errors[f.name]}</p>}</div>)}<button className="button" disabled={busy}>{busy ? 'Đang xử lý…' : labels[mode]}</button></form><p role="status">{notice}</p><div className="auth-demo"><Link className="text-link" href="/tai-khoan/dang-nhap">Đăng nhập</Link><Link className="text-link" href="/tai-khoan/dang-ky">Đăng ký</Link><Link className="text-link" href="/tai-khoan/quen-mat-khau">Quên mật khẩu</Link><Link className="text-link" href="/dat-hang">Đặt hàng không cần tài khoản</Link></div></section></div>;
+import { useRouter, useSearchParams } from 'next/navigation';
+import { api, ApiError } from '@/lib/api';
+
+export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'forgot' | 'reset' }) {
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  const formElement = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!busy && Object.keys(errors).length) formElement.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
+  }, [busy, errors]);
+  const router = useRouter();
+  const params = useSearchParams();
+  const labels = { login: 'Đăng nhập', register: 'Đăng ký', forgot: 'Quên mật khẩu', reset: 'Đặt lại mật khẩu' };
+  const fields = [
+    ...(mode === 'register' ? [{ name: 'name', label: 'Họ và tên', type: 'text', placeholder: 'Nhập họ và tên của bạn' }] : []),
+    { name: 'email', label: 'Email', type: 'email', placeholder: 'Nhập email của bạn' },
+    ...(mode === 'forgot' ? [] : [{ name: 'password', label: 'Mật khẩu', type: 'password', placeholder: mode === 'login' ? 'Nhập mật khẩu' : 'Tạo mật khẩu' }]),
+    ...(['register', 'reset'].includes(mode) ? [{ name: 'password_confirmation', label: 'Xác nhận mật khẩu', type: 'password', placeholder: 'Nhập lại mật khẩu' }] : []),
+  ];
+  function focusError(form: HTMLFormElement, next: Record<string, string>) {
+    const field = fields.find(item => next[item.name]);
+    if (field) form.querySelector<HTMLInputElement>(`[name="${field.name}"]`)?.focus();
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting.current) return;
+    const form = event.currentTarget;
+    const body = Object.fromEntries(new FormData(form));
+    const next: Record<string, string> = {};
+    for (const field of fields) {
+      const input = form.elements.namedItem(field.name) as HTMLInputElement;
+      const value = String(body[field.name] ?? '');
+      if (!value.trim()) next[field.name] = `Vui lòng ${field.placeholder.toLowerCase()}.`;
+      else if (input.validity.typeMismatch) next[field.name] = 'Vui lòng nhập email hợp lệ.';
+      else if (field.type === 'password' && mode !== 'login' && value.length < 12) next[field.name] = 'Mật khẩu cần ít nhất 12 ký tự.';
+      else if (value.length > input.maxLength) next[field.name] = `Tối đa ${input.maxLength} ký tự.`;
+    }
+    if (body.password_confirmation && body.password_confirmation !== body.password) next.password_confirmation = 'Mật khẩu xác nhận chưa khớp.';
+    setErrors(next); setNotice('');
+    if (Object.keys(next).length) { focusError(form, next); return; }
+    if (mode === 'reset') body.token = params.get('token') ?? '';
+    submitting.current = true; setBusy(true);
+    try {
+      const response = await api<{ message?: string }>(`customer/${mode}`, { method: 'POST', body: JSON.stringify(body) });
+      for (const input of form.querySelectorAll<HTMLInputElement>('input[type=password]')) input.value = '';
+      if (mode === 'login' || mode === 'register') {
+        window.dispatchEvent(new Event('mya:session')); router.replace('/tai-khoan');
+      } else setNotice(response.message ?? 'Đã xử lý yêu cầu.');
+    } catch (error) {
+      if (error instanceof ApiError) {
+        const fieldErrors = Object.fromEntries(Object.entries(error.errors).map(([key, values]) => [key, values[0]]));
+        setErrors(fieldErrors); focusError(form, fieldErrors);
+      }
+      setNotice(error instanceof Error ? error.message : 'Không thể xử lý.');
+    } finally { submitting.current = false; setBusy(false); }
+  }
+  return <div className="auth-layout">
+    <section className="auth-intro">
+      <p className="eyebrow">MAKEUP, YOUR WAY</p>
+      <h1>Một nơi lưu<br /><em>những điều bạn thích.</em></h1>
+      <p>Lưu địa chỉ, theo dõi đơn và chọn những sản phẩm bạn yêu.</p>
+    </section>
+    <section className="auth-form" aria-labelledby="auth-form-title">
+      <h2 id="auth-form-title">{labels[mode]}</h2>
+      <form ref={formElement} noValidate onSubmit={submit} aria-busy={busy}>
+        {fields.map(field => {
+          const hint = field.name === 'password' && mode !== 'login';
+          const describedBy = [hint ? 'auth-password-hint' : '', errors[field.name] ? `auth-${field.name}-error` : ''].filter(Boolean).join(' ') || undefined;
+          return <div className="checkout-field" key={field.name}>
+            <label htmlFor={`auth-${field.name}`}>{field.label}</label>
+            <input id={`auth-${field.name}`} name={field.name} type={field.type} placeholder={field.placeholder} required
+              defaultValue={field.name === 'email' && mode === 'reset' ? params.get('email') ?? '' : undefined}
+              minLength={field.type === 'password' && mode !== 'login' ? 12 : undefined}
+              maxLength={field.type === 'password' ? 72 : field.name === 'name' ? 150 : 255}
+              autoComplete={field.type === 'password' ? mode === 'login' ? 'current-password' : 'new-password' : field.name}
+              disabled={busy} aria-invalid={!!errors[field.name]} aria-describedby={describedBy} />
+            {hint && <p className="auth-hint" id="auth-password-hint">Sử dụng từ 12 đến 72 ký tự cho mật khẩu.</p>}
+            {errors[field.name] && <p className="field-error" id={`auth-${field.name}-error`}>{errors[field.name]}</p>}
+          </div>;
+        })}
+        <button className="button" type="submit" disabled={busy}>{busy ? 'Đang xử lý…' : labels[mode]}</button>
+      </form>
+      {notice && <p className="auth-notice" role="status">{notice}</p>}
+      <div className="auth-actions">
+        <div className="auth-secondary-links">
+          <Link className="text-link" href={mode === 'login' ? '/tai-khoan/dang-ky' : '/tai-khoan/dang-nhap'}>{mode === 'login' ? 'Đăng ký' : 'Đã có tài khoản? Đăng nhập'}</Link>
+          {mode === 'login' && <Link className="text-link" href="/tai-khoan/quen-mat-khau">Quên mật khẩu</Link>}
+        </div>
+        <Link className="text-link auth-guest-link" href="/dat-hang">Đặt hàng không cần tài khoản</Link>
+      </div>
+    </section>
+  </div>;
 }

@@ -2,7 +2,7 @@
 
 **Cập nhật giai đoạn 4:** coupon đã bật cho customer hoạt động, quote lúc new/consume lúc confirmed; guest không dùng, không cộng giảm tay. Các mô tả coupon OFF dưới đây là trạng thái giai đoạn 2; trạng thái hiện tại xem [promotions.md](promotions.md). Điểm vẫn OFF.
 
-Cập nhật 12/10/2026. Trang dùng ngay: http://localhost:8080/admin/orders. Admin và staff hoạt động đều được vận hành đơn. Đơn được tạo nội bộ hoặc từ checkout website. Đơn website phải chốt phí giao trước khi xác nhận; xem [tích hợp](fe-be-integration.md). Không có thanh toán hoặc Zalo.
+Cập nhật 12/10/2026. Trang dùng ngay: http://localhost:8080/admin/orders. Admin và staff hoạt động đều được vận hành đơn. Đã có cả form tạo đơn nội bộ và checkout/API đặt hàng từ Next.js; xem [tích hợp](fe-be-integration.md). Đơn website có thể chờ chủ shop chốt phí giao; hướng dẫn thao tác hiện tại ở [admin-usability.md](admin-usability.md). Không có thanh toán hoặc Zalo.
 
 ## Cách dùng
 
@@ -10,13 +10,13 @@ Cập nhật 12/10/2026. Trang dùng ngay: http://localhost:8080/admin/orders. A
 2. Vào **Bán hàng → Đơn hàng → Tạo đơn nội bộ**. Có thể chọn tài khoản customer qua tìm kiếm, hoặc để trống cho guest. Điền người nhận/địa chỉ, SKU, số lượng và phí giao. Giá server lấy từ DB, SKU trùng được gộp, không nhập tổng tiền. Chỉ admin được giảm giá tay.
 3. Lưu tạo đơn **Mới**. Đơn chưa giữ hàng, hai đơn mới có thể cùng muốn mua lượng tồn cuối. Tab/badge Mới cập nhật; trang danh sách kiểm tra mỗi 20 giây và thông báo khi số đơn mới tăng.
 4. Mở chi tiết: liên hệ đầy đủ, hàng mua, tổng tiền, phân bổ lô và lịch sử. Mỗi lần mở trang tự ghi audit truy cập liên hệ; hydrate không ghi lặp. Danh sách che số điện thoại, không có địa chỉ đường đầy đủ.
-5. Nhấn **Đã xác nhận**: kiểm tra đủ hàng còn hạn, trừ kho FEFO theo hạn dùng → thời gian nhận → ID. Nếu thiếu bất kỳ SKU nào, toàn bộ transaction rollback, đơn vẫn Mới. Sau xác nhận khóa liên hệ/dòng/tiền.
-6. Tiếp tục **Đang đóng gói → Đang giao → Đã giao**. Khi giao có thể nhập đơn vị/mã vận đơn; thời điểm giao/đã giao do server ghi. Không nhảy trạng thái tùy ý.
+5. Nhấn **Xác nhận đơn**: kiểm tra đủ hàng còn hạn, trừ kho FEFO theo hạn dùng → thời gian nhận → ID. Nếu thiếu bất kỳ SKU nào, toàn bộ transaction rollback, đơn vẫn Mới. Sau xác nhận khóa liên hệ/dòng/tiền.
+6. Tiếp tục **Bắt đầu đóng gói → Đã gửi hàng → Đã giao thành công**. Khi giao có thể nhập đơn vị/mã vận đơn; thời điểm giao/đã giao do server ghi. Không nhảy trạng thái tùy ý.
 7. **In phiếu giao** mở trang HTML riêng; bấm In hoặc Ctrl+P. Các dòng cùng SKU và snapshot giá được gộp, không hiển thị giá vốn hoặc ghi chú nội bộ. Phiếu yêu cầu phiên đăng nhập và có audit.
 
 ## Sửa, hủy và hoàn
 
-- Khi đơn Mới: staff/admin được sửa liên hệ; admin có action **Điều chỉnh đơn mới** để đổi SKU/số lượng/phí giao/giảm tay, bắt buộc lý do. Bấm **Xem tổng tiền mới**, đối chiếu rồi lưu. SKU đã có giữ snapshot giá/tên/ảnh cũ; SKU thêm lấy giá hiện tại. Nếu đơn bị người khác sửa, từ chối lưu form cũ.
+- Khi đơn Mới: staff/admin được sửa liên hệ; admin có action **Điều chỉnh đơn** để đổi SKU/số lượng/phí giao/giảm tay, bắt buộc lý do. Bấm **Xem tổng tiền mới**, đối chiếu rồi lưu. SKU đã có giữ snapshot giá/tên/ảnh cũ; SKU thêm lấy giá hiện tại. Nếu đơn bị người khác sửa, từ chối lưu form cũ.
 - Ghi chú nội bộ tách khỏi action sửa liên hệ và khỏi phiếu khách, dùng được ở mọi trạng thái.
 - Hủy Mới: cần lý do, không hoàn kho vì chưa trừ. Hủy Đã xác nhận/Đang đóng gói: hoàn đúng lô đã trừ. Không hủy đơn đã gửi đi.
 - Hoàn Đang giao/Đã giao: phải xác nhận **đã nhận đủ toàn bộ hàng về shop**, có lý do. V1 chỉ hoàn toàn bộ đơn. Nhập số đã mở/hỏng theo từng lô để loại khỏi tồn bán lại; hàng hết hạn tự ghi return và damaged cùng transaction. Hàng chưa về chỉ ghi chú, không nhấn nhận hoàn.
@@ -28,15 +28,15 @@ Cập nhật 12/10/2026. Trang dùng ngay: http://localhost:8080/admin/orders. A
 
 Migration mới duy nhất: `2026_10_12_000000_add_inventory_operation_key.php` thêm `inventory_movements.operation_key VARCHAR(160) UNIQUE NOT NULL`, backfill cũ bằng `legacy:inventory:<id>`. Không thay đổi lượng tồn/delta cũ, không thêm bảng. DB vẫn **28 bảng, 1 view**, tổng **11 migration**. Bản sao lưu trước giai đoạn này nằm ở `.local-backups/pre-orders-20261012.dump`, không commit.
 
-Các số liệu trên là lịch sử giai đoạn 2; hiện có 32 bảng/1 view và 17 migration theo mã. Xem [database](database.md).
+Đây là số liệu cuối giai đoạn 2. Giai đoạn 3 thêm shop_settings thành 29 bảng/1 view; hiện có 20 file migrations, thiết kế sau áp dụng đủ là 32 bảng/1 view. Xem [database-complete.md](database-complete.md).
 
 OrderService tạo/sửa/điều chỉnh; OrderStatusService chuyển trạng thái; InventoryService ghi movement và tồn cùng transaction. Tạo có idempotency UUID, serialize cùng key trước insert; chuyển có expectedStatus và row lock. Các command trừ/hoàn kho dùng operation_key ổn định. Form kho giữ key cho retry; nhập lô mới từ UI yêu cầu số lượng tối thiểu 1.
 
 Khóa lô theo ID ổn định rồi mới chọn FEFO; không dùng float tính tiền. Snapshot ảnh dùng endpoint có quyền theo đơn/item, không phát credentials hay URL MinIO nội bộ. Phiếu và chi tiết escape nội dung. Audit ghi thay đổi tài chính before/after và field liên hệ, không log PII hoặc mật khẩu.
 
-`config/shop.php` hiện bật coupon và tắt điểm. Coupon chỉ cho customer hoạt động, quote khi new và tiêu lượt khi confirmed; hủy/hoàn sau xác nhận không hoàn lượt. Xem [promotions](promotions.md). Không bật điểm thủ công khi chưa có chương trình điểm.
+Mã giảm giá đã triển khai cho customer hoạt động: quote khi new, tiêu lượt khi confirmed, không hoàn lượt sau xác nhận. Guest không dùng mã; điểm vẫn tắt. Đơn legacy có điểm cần đối soát, không tự bỏ điểm. Xem [promotions.md](promotions.md).
 
-Thông báo đơn mới hiện là badge/tab và toast khi danh sách đang mở; chưa phải push toàn panel hoặc thông báo ngoài ứng dụng. Số đếm tăng có thể không phát toast nếu đồng thời có đơn khác rời trạng thái Mới; tab Mới vẫn là nguồn kiểm tra. Hoàn từng phần/bảng returns vẫn hoãn. Checkout website và [export CSV](reports.md) đã có.
+Thông báo đơn mới hiện là badge/tab và toast khi danh sách đang mở; chưa phải push toàn panel hoặc thông báo ngoài ứng dụng. Số đếm tăng có thể không phát toast nếu đồng thời có đơn khác rời trạng thái Mới; tab Mới vẫn là nguồn kiểm tra. Hoàn từng phần và bảng returns chưa triển khai. Checkout Next.js và báo cáo/CSV đã có; xem [tích hợp](fe-be-integration.md) và [báo cáo](reports.md).
 
 ## Kiểm chứng
 

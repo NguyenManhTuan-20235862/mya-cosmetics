@@ -1,6 +1,6 @@
-> **Tài liệu lịch sử.** Nội dung mô tả thời điểm triển khai cũ, không phải hướng dẫn vận hành hiện tại. Xem [mục lục hiện hành](../../README.md).
-
 # Đặt hàng minh họa Mya Cosmetics
+
+> **Tài liệu lịch sử — không dùng làm hướng dẫn hiện hành.** Nội dung và kết quả kiểm tra bên dưới thuộc mốc triển khai ghi trong tài liệu, không xác nhận trạng thái hiện tại. Xem [mục lục hiện hành](../README.md), [tích hợp FE–BE](../fe-be-integration.md) và [hướng dẫn quản trị](../admin-usability.md).
 
 Triển khai ngày 13/10/2026. Hai route:
 
@@ -58,7 +58,7 @@ Browser Docker dev: vào thành công khi chưa có record hiển thị trạng 
 
 Logic kiểm tra: validate/trim, giỏ rỗng/SKU hết hàng, snapshot độc lập catalog, tổng tiền, record hỏng/hết hạn, ảnh không hợp lệ, chỉ trừ món đã rà soát, lỗi lưu snapshot không hoàn tất giỏ, lỗi hoàn tất giỏ gỡ snapshot. TTL và lỗi storage được kiểm tra bằng dữ liệu/adapter riêng, không tuyên bố đã chờ 30 phút hoặc thay cấu hình trình duyệt để mô phỏng. Chưa kiểm tra đơn thật trong admin.
 
-Ảnh kết quả: `docs/checkout-preview.jpg`, `docs/order-success-preview.jpg`; thông tin người nhận trong ảnh là dữ liệu kiểm tra minh họa.
+Ảnh kết quả: `docs/archive/checkout-preview.jpg`, `docs/archive/order-success-preview.jpg`; thông tin người nhận trong ảnh là dữ liệu kiểm tra minh họa.
 
 ## Khi nối backend
 

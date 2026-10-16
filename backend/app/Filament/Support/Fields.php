@@ -20,7 +20,7 @@ class Fields
 
     public static function slug(int $length = 160): TextInput
     {
-        return TextInput::make('slug')->label('Đường dẫn (slug)')->required()->maxLength($length)
+        return TextInput::make('slug')->label('Đường dẫn')->helperText('Tự gợi ý từ tên. Ví dụ: son-do-gach; dùng chữ không dấu và dấu gạch ngang.')->required()->maxLength($length)
             ->regex('/^[a-z0-9]+(?:-[a-z0-9]+)*$/')->unique(ignoreRecord: true);
     }
 
