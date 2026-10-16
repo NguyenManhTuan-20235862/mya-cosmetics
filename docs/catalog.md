@@ -1,8 +1,8 @@
 # Catalog, cảnh báo kho và CSV — giai đoạn 3
 
-**Cập nhật tài liệu 14/10/2026:** coupon đã bật trong đơn customer; điểm/thưởng review vẫn tắt. Checkout website dùng API thật; xem [promotions.md](promotions.md) và [tích hợp](fe-be-integration.md).
+**Cập nhật giai đoạn 4:** coupon đã bật trong đơn customer; điểm/thưởng review vẫn tắt. Các ghi chú coupon OFF bên dưới là mốc bàn giao giai đoạn 3; xem [promotions.md](promotions.md) cho trạng thái hiện tại.
 
-Triển khai 12/10/2026. Không thêm package; dùng PHP fgetcsv, Laravel/Livewire/Filament đang có. Coupon đã bật; điểm vẫn tắt. Checkout Next.js dùng API thật, xem [tích hợp](fe-be-integration.md).
+Catalog/CSV triển khai 12/10/2026; tài liệu cập nhật 16/10/2026. Dùng PHP fgetcsv, Laravel/Livewire/Filament, không thêm package. Coupon và checkout đã có; điểm chưa bật. Xem [tích hợp](fe-be-integration.md).
 
 ## Các trang dùng ngay
 
@@ -38,13 +38,13 @@ Khóa phiên chống hai lần xác nhận đồng thời và SKU/slug unique ch
 
 Form tạo/sửa sản phẩm và SKU cùng CSV dùng CatalogService. Sản phẩm hoạt động cần SKU hoạt động. Tắt SKU cuối tự tắt sản phẩm; bật lại SKU không tự bật sản phẩm, admin kiểm tra rồi bật riêng. SKU đã có lô/đơn không đổi mã/product owner qua service. Không tự bật/tắt sản phẩm khi tắt thương hiệu/danh mục. Staff không tạo brand/category từ picker.
 
-Logo/thương hiệu, cây danh mục/số sản phẩm và nút xem đã bổ sung. Bài viết/banner có nút xem nội dung/ảnh; bài viết lọc tác giả, tác giả mới phải admin/staff hoạt động; tác giả cũ vẫn giữ lịch sử. Nội dung bài viết vẫn văn bản; storefront đã đọc bài/banner từ API; preview bố cục trong admin chưa có. Không bật gallery public hoặc cleanup object cũ tùy ý.
+Logo/thương hiệu, cây danh mục/số sản phẩm và nút xem đã bổ sung. Bài viết/banner có nút xem nội dung/ảnh; bài viết lọc tác giả, tác giả mới phải admin/staff hoạt động; tác giả cũ vẫn giữ lịch sử. Nội dung bài viết vẫn văn bản; website storefront đã dùng API; hướng dẫn hoàn thiện sản phẩm ở [admin-usability.md](admin-usability.md). Không bật gallery public hoặc cleanup object cũ tùy ý.
 
 Lô đã có movement vẫn khóa SKU/mã lô/ngày sản xuất/HSD/ngày nhận. Chỉnh hạn của lô có lịch sử cần thiết kế đối soát riêng; chưa thêm action để gia hạn lô qua CRUD. Admin được bổ sung giá nhập.
 
 ## DB và kiểm chứng
 
-Migration `2026_10_12_000100_create_shop_settings.php` thêm **shop_settings**: key VARCHAR(100) PK, value JSONB NOT NULL, created_at/updated_at timestamptz. Hai key hiện có là ngưỡng kho/hạn; không lưu secrets. Số liệu cuối giai đoạn 3 là 29 bảng/12 migration; cấu trúc hiện hành theo mã có **32 bảng + 1 view, 17 migration**, xem [database](database.md). Backup trước giai đoạn ở `.local-backups/pre-catalog-20261012.dump`, không Git/Docker build. Snapshot SQL chỉ phản ánh đến shop_settings; tài liệu DB đầy đủ đã bổ sung checkout/search/MFA.
+Migration `2026_10_12_000100_create_shop_settings.php` thêm **shop_settings**: key VARCHAR(100) PK, value JSONB NOT NULL, created_at/updated_at timestamptz. Hai key hiện có là ngưỡng kho/hạn; không lưu secrets. Mốc 12/10 có **29 bảng + 1 view, 12 migration**; cấu trúc sau đủ 20 migrations hiện nay là **32 bảng + 1 view**, xem [DB hiện hành](database-complete.md). Backup trước giai đoạn ở `.local-backups/pre-catalog-20261012.dump`, không Git/Docker build. Snapshot SQL đã xuất thuộc mốc nền, chưa gồm các thay đổi sau đó; dùng migrations để dựng DB hiện tại.
 
 ```powershell
 docker compose exec php php tools/catalog-smoke.php

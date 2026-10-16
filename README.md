@@ -1,6 +1,6 @@
-# Mya Cosmetics scaffold
+# Mya Cosmetics
 
-Laravel 13 / PHP 8.3, Filament 5 / Livewire 4, Sanctum, Horizon; Next.js App Router / TypeScript / Tailwind / ESLint. Website có catalog, giỏ hàng, checkout không thanh toán, tài khoản và nội dung dùng API thật. Admin/staff quản lý catalog/kho/đơn/tư vấn, FEFO, hủy/hoàn/in phiếu và báo cáo CSV. Điểm thưởng và OAuth chưa bật. Bắt đầu tại [mục lục tài liệu](docs/README.md), [website](docs/frontend.md) và [quản trị](docs/admin.md).
+Laravel 13 / PHP 8.3, Filament 5 / Livewire 4, Sanctum, Horizon; Next.js App Router / TypeScript / Tailwind / ESLint. Website dùng API và dữ liệu thật cho catalog, giỏ, checkout không thanh toán, tài khoản, wishlist, bài viết, tư vấn và đánh giá. Quản trị có đơn hàng, kho FEFO, mã giảm giá, báo cáo/CSV và phân quyền admin/staff. Điểm thưởng, OAuth và Meilisearch chưa bật. Bắt đầu từ [mục lục tài liệu](docs/README.md), [hướng dẫn chủ shop](docs/admin-usability.md) hoặc [tích hợp FE–BE](docs/fe-be-integration.md).
 
 ## Lần đầu
 
@@ -48,7 +48,7 @@ curl -i http://localhost:8080/api/v1/health
 docker compose exec php php artisan horizon:status
 ```
 
-Health trả 200 với `status`, `database`, `redis` là `ok`; lỗi dependency trả 503 và không tiết lộ exception ra response. `/admin` cho admin/staff hoạt động, quyền qua Policy: staff đọc catalog, vận hành đơn và nhập/xuất/hỏng kho; giảm tay/adjust kho chỉ admin. Horizon chỉ admin; chưa đăng nhập/staff/customer nhận 403, kể cả local. Sanctum sẵn sàng cho API token và stateful SPA; chưa tạo endpoint đăng nhập khách.
+Health trả 200 với `status`, `database`, `redis` là `ok`; lỗi dependency trả 503 và không tiết lộ exception ra response. `/admin` cho admin/staff hoạt động, quyền qua Policy: staff đọc catalog, vận hành đơn và nhập/xuất/hỏng kho; giảm tay/adjust kho chỉ admin. Horizon chỉ admin; chưa đăng nhập/staff/customer nhận 403, kể cả local. Khách đăng ký/đăng nhập bằng session cookie Sanctum qua các endpoint customer; xem hướng dẫn tích hợp.
 
 `make install` gọi `storage:initialize` để tạo bucket ảnh `mya` và bucket xuất CSV riêng tư `mya-exports` trên MinIO local. Lệnh chỉ cấp anonymous GetObject cho các prefix products/, banners/, posts/ của bucket ảnh; ảnh review và bucket CSV luôn private. Không mở anonymous read toàn bucket. Không bật anonymous write. AWS_URL là URL công khai, AWS_ENDPOINT là URL nội bộ container. Chạy `docker compose exec php php tools/smoke.php` để kiểm tra DB/Redis, tài khoản seed, quyền admin và đọc/ghi S3 (object test được xóa).
 
@@ -109,7 +109,9 @@ Dev seeder không chạy production. Tạo admin bằng `php artisan make:filame
 
 Chọn Horizon thay queue:work vì đã yêu cầu dashboard, không chạy thêm worker trùng. Laravel dùng cấu hình mặc định của framework cho app/cache/session/logging; config riêng chỉ cho phần cần override. Chưa cài Scout/Meilisearch. Công cụ npm/Composer kéo dependency bắc cầu cần thiết của các package đã yêu cầu. MinIO Docker Hub/Quay trả access denied khi kiểm tra, nên Dockerfile build release upstream cố định 2025-04-22 bằng Go (chỉ nằm trong build stage, không thêm thư viện ứng dụng). Release này giữ console quản trị bucket cho local.
 
-## Trạng thái kiểm chứng
+## Lịch sử kiểm chứng hạ tầng
+
+Các kết quả trong mục này thuộc các lần triển khai trước, không phải lần kiểm tra mới khi dọn docs. Trạng thái tính năng hiện tại xem [hướng dẫn tích hợp](docs/fe-be-integration.md); phiên bản thực tế tra lockfile.
 
 Laravel được tạo dạng skeleton tối thiểu vì tải archive GitHub không thành công. Hai Compose qua `config --quiet`; Next.js lint/build và frontend production Docker image đã qua kiểm tra. `npm audit --omit=dev` không còn vulnerability; audit đầy đủ còn 5 cảnh báo high trong chuỗi ESLint/fast-glob/micromatch/braces (braces 3.0.3 chưa có bản vá trên npm lúc kiểm tra). Không tự downgrade ESLint config sang Next 14 như audit đề xuất. Không đưa dependency dev vào standalone runtime.
 
@@ -121,20 +123,13 @@ Ngày 11/10/2026 đã nâng nền lên Laravel 13.35.0, Filament 5.10.1, Livewir
 
 ## Tiếp theo
 
-Bộ dữ liệu demo JSON + PHP đã có: 36 sản phẩm/90 SKU, 120 lô, 61 đơn, 24 review và dữ liệu tài khoản/nội dung/tư vấn. Chạy riêng bằng `make seed-demo` hoặc `docker compose exec -T php php artisan db:seed --class='Database\Seeders\Demo\DemoDatabaseSeeder' --force`. Chỉ local MinIO; chạy lại giữ dữ liệu đã tạo. Tài khoản thử, cách chỉnh JSON và kiểm tra: [demo-seeds.md](docs/demo-seeds.md).
-
-Kế hoạch nối toàn bộ frontend với backend: [fe-be-integration-plan.md](docs/archive/fe-be-integration-plan.md). Lộ trình G0–G6 ưu tiên catalog thật và checkout guest vào admin trước, sau đó tài khoản, giỏ/wishlist/coupon, nội dung/tư vấn/đánh giá và nghiệm thu phát hành. Các nhóm trang và API đã triển khai. Xem [hướng dẫn tích hợp hiện hành](docs/fe-be-integration.md) để chạy live, đặt đơn vào admin và chốt phí giao hàng.
+Các nhóm trang và API đã nối dữ liệu thật. Xem [hướng dẫn tích hợp hiện hành](docs/fe-be-integration.md) để chạy live, đặt đơn vào admin và chốt phí giao hàng. [Kế hoạch G0–G6 cũ](docs/archive/fe-be-integration-plan.md) được giữ để tra cứu lịch sử; không dùng làm danh sách tính năng chưa triển khai.
 
 Giai đoạn 4 đã bật coupon (customer, tiêu lượt confirmed), duyệt đánh giá và nhận/phân công tư vấn cho staff; xem [hướng dẫn](docs/promotions.md). Giai đoạn 5 đã có Dashboard tại `/admin` và báo cáo/CSV tại `/admin/reports`; xem [hướng dẫn](docs/reports.md). Điểm thưởng tạm hoãn theo yêu cầu.
 
-Giai đoạn 3 đã có Cài đặt, cảnh báo tồn/hạn và nhập CSV tạo mới, staff xem chi tiết catalog/SKU/ảnh. Xem [hướng dẫn catalog](docs/catalog.md). DB có 32 bảng/1 view và 17 migration theo mã, gồm checkout/search/MFA; xem [tổng quan DB](docs/database.md). Giai đoạn 4 đã bật coupon và thêm review/tư vấn; điểm thưởng hiện tạm hoãn.
+Giai đoạn 3 đã có Cài đặt, cảnh báo tồn/hạn và nhập CSV tạo mới, staff xem chi tiết catalog/SKU/ảnh. Xem [hướng dẫn catalog](docs/catalog.md). Mốc giai đoạn 3 thêm shop_settings; hiện mã nguồn có 20 migrations, cấu trúc sau áp dụng đủ là 32 bảng/1 view; xem tài liệu DB. Giai đoạn 4 đã bật coupon và thêm review/tư vấn; điểm thưởng hiện tạm hoãn.
 
-DB đã bổ sung địa chỉ, giỏ hàng, đơn hàng/chi tiết/lịch sử, coupon/lượt dùng, wishlist, review, điểm thưởng và OAuth theo file SQL gốc; xem [đối chiếu và thiết kế](docs/database.md). Không có phương thức hoặc giao dịch thanh toán, không tích hợp Zalo. Checkout/API và giao diện đã nối dữ liệu thật; xem [hướng dẫn tích hợp](docs/fe-be-integration.md) và [admin hiện có](docs/admin.md). Thêm Meilisearch/Scout khi được duyệt; cấu hình domain, HTTPS, backup PostgreSQL/R2 và CI trước deploy VPS.
-
-## Bảo mật
+DB đã bổ sung địa chỉ, giỏ hàng, đơn hàng/chi tiết/lịch sử, coupon/lượt dùng, wishlist, review, điểm thưởng và OAuth theo file SQL gốc; xem [đối chiếu và thiết kế](docs/database-complete.md). Không có phương thức hoặc giao dịch thanh toán, không tích hợp Zalo. Checkout/API và giao diện đã nối dữ liệu thật; xem [hướng dẫn tích hợp](docs/fe-be-integration.md) và [admin hiện có](docs/admin.md). Thêm Meilisearch/Scout khi được duyệt; cấu hình domain, HTTPS, backup PostgreSQL/R2 và CI trước deploy VPS.
+# Bảo mật
 
 Các thay đổi bảo mật, biến production mới và thứ tự cấp quyền DB/migration được ghi trong [docs/security.md](docs/security.md). Production cần `DB_APP_USERNAME` và `DB_APP_PASSWORD` riêng; không dùng tài khoản owner cho ứng dụng.
-
-## Tài liệu
-
-Bắt đầu tại [mục lục docs](docs/README.md). Hướng dẫn [website](docs/frontend.md), [DB](docs/database.md) và [admin](docs/admin.md) là tài liệu hiện hành; plan/prototype giữ ở [archive](docs/archive/README.md).

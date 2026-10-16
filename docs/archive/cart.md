@@ -1,6 +1,6 @@
-> **Tài liệu lịch sử.** Nội dung mô tả thời điểm triển khai cũ, không phải hướng dẫn vận hành hiện tại. Xem [mục lục hiện hành](../../README.md).
-
 # Giỏ hàng frontend Mya Cosmetics
+
+> **Tài liệu lịch sử — không dùng làm hướng dẫn hiện hành.** Nội dung và kết quả kiểm tra bên dưới thuộc mốc triển khai ghi trong tài liệu, không xác nhận trạng thái hiện tại. Xem [mục lục hiện hành](../README.md), [tích hợp FE–BE](../fe-be-integration.md) và [hướng dẫn quản trị](../admin-usability.md).
 
 Ngày triển khai: 13/10/2026. URL: http://localhost:3000/gio-hang.
 
@@ -40,4 +40,4 @@ Từ `frontend/`: `npm run lint`, `npx tsc --noEmit`, `node tools/check-catalog.
 
 Đã kiểm tra trình duyệt Docker dev: VEL-01 thêm hai lần gộp số lượng 2; thêm VEL-02 tách dòng, tổng 567.000 ₫. Tăng VEL-01 lên 3 thành 756.000 ₫, giảm phục hồi tổng; reload giữ giỏ. VEL-02 tăng tới tồn 4 thì nút tăng bị khóa. Xóa từng dòng, xóa cuối có empty state. Nút tiếp tục hiển thị thông báo chưa tạo đơn. Các kích thước 360/390/768/1024/1440 px không tràn ngang.
 
-Kiểm tra logic bao gồm storage hỏng/sai version/số lượng/trùng dòng, giá thay đổi, SKU bị ẩn/xóa, vượt tồn, hết hàng và tồn null. Các tình huống catalog thay đổi dùng dữ liệu kiểm tra riêng; không sửa fixture/DB để mô phỏng trên browser. Chưa kiểm tra mua hàng thật. Ảnh xem trước: `docs/cart-preview.jpg`.
+Kiểm tra logic bao gồm storage hỏng/sai version/số lượng/trùng dòng, giá thay đổi, SKU bị ẩn/xóa, vượt tồn, hết hàng và tồn null. Các tình huống catalog thay đổi dùng dữ liệu kiểm tra riêng; không sửa fixture/DB để mô phỏng trên browser. Chưa kiểm tra mua hàng thật. Ảnh xem trước: `docs/archive/cart-preview.jpg`.
