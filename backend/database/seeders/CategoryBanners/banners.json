@@ -1,0 +1,13 @@
+[
+  {"category_slug":"demo-son-moi","title":"[Minh họa] Son môi","image":"son-moi-desktop.png","mobile_image":"son-moi.png","alt":"Bộ sưu tập son môi và son bóng sắc hồng, đỏ trên nền sáng"},
+  {"category_slug":"demo-nen-mat","title":"[Minh họa] Nền và che khuyết điểm","image":"nen-mat.png","alt":"Kem nền, che khuyết điểm và mút trang điểm trên nền trắng hồng xám"},
+  {"category_slug":"demo-ma-phan","title":"[Minh họa] Má và phấn","image":"ma-phan.png","alt":"Phấn má, phấn phủ và cọ trang điểm tông hồng nhẹ"},
+  {"category_slug":"demo-mat","title":"[Minh họa] Trang điểm mắt","image":"mat.png","alt":"Bảng phấn mắt, mascara và chì kẻ mắt trên nền sáng"},
+  {"category_slug":"demo-dung-cu","title":"[Minh họa] Dụng cụ trang điểm","image":"dung-cu.png","alt":"Bộ cọ, mút tán và dụng cụ bấm mi màu hồng bạc"},
+  {"category_slug":"demo-son-li","title":"[Minh họa] Son lì","image":"son-li-desktop.png","mobile_image":"son-li.png","alt":"Son lì đỏ gạch, hồng đất và mauve với chất son mịn"},
+  {"category_slug":"demo-son-tint","title":"[Minh họa] Son tint","image":"son-tint-desktop.png","mobile_image":"son-tint.png","alt":"Son tint đỏ cherry và hồng trong suốt cùng cọ thoa son"},
+  {"category_slug":"demo-kem-nen","title":"[Minh họa] Kem nền","image":"kem-nen.png","alt":"Lọ kem nền, mút tán và các vệt kem nền trên nền trung tính"},
+  {"category_slug":"demo-cushion","title":"[Minh họa] Cushion","image":"cushion.png","alt":"Hộp cushion mở nắp cùng bông phấn trắng và hộp hồng nhạt"},
+  {"category_slug":"demo-phan-ma","title":"[Minh họa] Phấn má","image":"phan-ma.png","alt":"Phấn má hồng, cam san hô và hồng đất cùng cọ má"},
+  {"category_slug":"demo-phan-phu","title":"[Minh họa] Phấn phủ","image":"phan-phu.png","alt":"Hũ phấn phủ trong suốt, bông phấn và cọ mềm trên nền sáng"}
+]
