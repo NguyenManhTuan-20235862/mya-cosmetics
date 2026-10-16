@@ -1,13 +1,13 @@
 <?php
 namespace App\Services;
-use App\Models\{Product, Category, Brand, Banner};
+use App\Models\{Product, Category, Brand};
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 class PublicCatalog {
     public function available(): Builder {
         return Product::where('is_active',true)
             ->where(fn($q)=>$q->whereNull('brand_id')->orWhereHas('brand',fn($b)=>$b->where('is_active',true)))
-            ->where(fn($q)=>$q->whereNull('category_id')->orWhereHas('category',fn($c)=>$c->where('is_active',true)))
+            ->where(fn($q)=>$q->whereNull('category_id')->orWhereHas('category',fn($c)=>$c->visibleOnStorefront()))
             ->whereHas('variants',fn($v)=>$v->where('is_active',true));
     }
     public function variantLoad($v,bool $detail=true) {
@@ -17,13 +17,13 @@ class PublicCatalog {
     }
     public function load(Builder $q,bool $detail=true): Builder {
         if(!$detail)$q->select(['products.id','brand_id','category_id','name','slug','short_desc','is_active','is_featured']);
-        return $q->with(['category:id,name,slug,parent_id,is_active','brand:id,name,is_active',
+        return $q->with(['category:id,name,slug,parent_id,is_active,image_path,image_alt','brand:id,name,is_active',
             'images'=>fn($i)=>$detail ? $i : $i->whereNull('variant_id')->limit(1),'reviewStats',
             'variants'=>fn($v)=>$this->variantLoad($v->where('is_active',true),$detail)]);
     }
     public function image(?string $path,?string $alt=null): array { return ['url'=>$path ? Storage::disk('s3')->url($path) : '/images/product-placeholder.svg','alt_text'=>$alt ?: 'Ảnh sản phẩm chưa được cung cấp']; }
-    public function category(Category $c): array { return ['id'=>(string)$c->id,'slug'=>$c->slug,'name'=>$c->name,'parent_id'=>$c->parent_id===null ? null : (string)$c->parent_id,'is_active'=>true,'image_index'=>null]; }
-    public function categories(): array { return Category::where('is_active',true)->orderBy('sort_order')->orderBy('id')->get()->map(fn($c)=>$this->category($c))->all(); }
+    public function category(Category $c): array { return ['id'=>(string)$c->id,'slug'=>$c->slug,'name'=>$c->name,'parent_id'=>$c->parent_id===null ? null : (string)$c->parent_id,'is_active'=>true,'image_index'=>null,'image'=>$this->image($c->image_path,$c->image_alt ?: $c->name)]; }
+    public function categories(): array { return Category::visibleOnStorefront()->orderBy('sort_order')->orderBy('id')->get()->map(fn($c)=>$this->category($c))->all(); }
     public function brands(): array { return Brand::where('is_active',true)->orderBy('name')->get()->map(fn($b)=>['id'=>(string)$b->id,'name'=>$b->name])->all(); }
     private function pairs($value): array {return collect((array)$value)->filter(fn($v)=>is_string($v)||is_numeric($v))->map(fn($v)=>(string)$v)->all();}
     public function product(Product $p,bool $detail=true): array {
@@ -40,8 +40,8 @@ class PublicCatalog {
         return $result;
     }
     public function products(array $f): array {
-        $q=$this->available(); $term=trim($f['q'] ?? '');
-        if(isset($f['category'])) { $root=Category::where('is_active',true)->where('slug',$f['category'])->firstOrFail();$ids=[$root->id];
+        $q=$this->available(); $term=trim($f['q'] ?? ''); $root=null;
+        if(isset($f['category'])) { $root=Category::visibleOnStorefront()->where('slug',$f['category'])->firstOrFail();$ids=[$root->id];
             do{$next=Category::where('is_active',true)->whereIn('parent_id',$ids)->pluck('id')->all();$all=array_values(array_unique([...$ids,...$next]));$changed=count($all)!==count($ids);$ids=$all;}while($changed);$q->whereIn('category_id',$ids); }
         if(!empty($f['brand']))$q->whereIn('brand_id',explode(',',$f['brand']));
         $match=function($v)use($f,$term){$v->where('is_active',true);
@@ -52,14 +52,14 @@ class PublicCatalog {
         if(in_array($f['sort'] ?? '',['price-asc','price-desc'],true))$q->orderBy('variants_min_price',$f['sort']==='price-asc' ? 'asc' : 'desc');else $q->orderByDesc('is_featured');
         $this->load($q,false)->with(['variants'=>function($v)use($match){$match($v);$this->variantLoad($v,false);}]);
         $q->withMin(['variants'=>$match],'price');
-        $page=$q->orderBy('id')->paginate((int)($f['per_page'] ?? 12),['*'],'page',(int)($f['page'] ?? 1));return ['data'=>$page->getCollection()->map(fn($p)=>$this->product($p,false))->all(),'meta'=>['page'=>$page->currentPage(),'per_page'=>$page->perPage(),'total'=>$page->total(),'last_page'=>$page->lastPage()]];
+        $page=$q->orderBy('id')->paginate((int)($f['per_page'] ?? 12),['*'],'page',(int)($f['page'] ?? 1));return ['data'=>$page->getCollection()->map(fn($p)=>$this->product($p,false))->all(),'meta'=>['page'=>$page->currentPage(),'per_page'=>$page->perPage(),'total'=>$page->total(),'last_page'=>$page->lastPage()], 'banner'=>app(PublicBanner::class)->forPlacement($root ? 'category' : 'products',$root)];
     }
     public function detail(string $slug): array { return $this->product($this->load($this->available()->where('slug',$slug))->firstOrFail()); }
     public function hydrate(array $ids): array { return $this->load($this->available()->whereHas('variants',fn($v)=>$v->whereIn('id',$ids)),false)->get()->map(fn($p)=>$this->product($p,false))->all(); }
     public function navigation(): array {return ['source'=>'live','categories'=>$this->categories(),'products'=>[],'low_stock_threshold'=>app(SettingsService::class)->read()['low_stock_threshold'],'hero'=>['image'=>'/images/product-placeholder.svg','alt'=>'Mya Cosmetics']];}
     public function storefront(): array {
-        $b=Banner::where('is_active',true)->where('position','home_hero')->where(fn($q)=>$q->whereNull('starts_at')->orWhere('starts_at','<=',now()))->where(fn($q)=>$q->whereNull('ends_at')->orWhere('ends_at','>=',now()))->orderBy('sort_order')->first();
+        $hero=app(PublicBanner::class)->forPlacement('home_hero');
         return ['source'=>'live','categories'=>$this->categories(),'products'=>$this->load($this->available(),false)->orderByDesc('is_featured')->orderBy('id')->limit(12)->get()->map(fn($p)=>$this->product($p,false))->all(),
-            'low_stock_threshold'=>app(SettingsService::class)->read()['low_stock_threshold'],'hero'=>['image'=>$b ? Storage::disk('s3')->url($b->image_path) : '/images/product-placeholder.svg','alt'=>$b?->title ?? 'Mya Cosmetics']];
+            'low_stock_threshold'=>app(SettingsService::class)->read()['low_stock_threshold'],'hero'=>$hero ?? ['image'=>'/images/product-placeholder.svg','alt'=>'Mya Cosmetics']];
     }
 }

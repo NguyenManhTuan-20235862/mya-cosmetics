@@ -92,7 +92,7 @@ try {
             ['empty customer name',fn()=>DB::table('contact_messages')->where('id',$message)->update(['name'=>'   ']), '23514'],
             ['empty message',fn()=>DB::table('contact_messages')->where('id',$message)->update(['message'=>'   ']), '23514'],
             ['negative banner order',fn()=>DB::table('banners')->where('id',$banner)->update(['sort_order'=>-1]), '23514'],
-            ['banner invalid dates',fn()=>DB::table('banners')->where('id',$banner)->update(['starts_at'=>'2028-01-02','ends_at'=>'2028-01-01']), '23514'],
+            ['banner category requires target',fn()=>DB::table('banners')->where('id',$banner)->update(['position'=>'category','category_id'=>null]), '23514'],
             ['missing product brand',fn()=>DB::table('products')->where('id',$product)->update(['brand_id'=>-1]), '23503'],
             ['missing variant product',fn()=>DB::table('product_variants')->where('id',$variant)->update(['product_id'=>$missingUuid]), '23503'],
             ['missing batch variant',fn()=>DB::table('inventory_batches')->where('id',$batch)->update(['variant_id'=>$missingUuid]), '23503'],
