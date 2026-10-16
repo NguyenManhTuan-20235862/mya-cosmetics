@@ -1,0 +1,47 @@
+{
+  "tool": "built-in image_gen",
+  "purpose": "Individual square illustrated category thumbnails, no text or branding",
+  "assets": [
+    {
+      "file": "son-moi.png",
+      "prompt": "Use case: product-mockup. Asset type: individual square ecommerce category thumbnail for a refined mid-range cosmetics shop. Create ONE photorealistic studio still life, square 1:1 composition, NOT a banner or collage. Background is a seamless very pale cool pink-gray (#F4F2F3), bright neutral daylight, no yellow/beige color cast, gentle realistic shadows. Subject fills the central 65% of frame with at least 17% safe margin on every edge, fully visible and composed for a rounded arch crop on a category tile; leave the upper corners empty. Crisp materials, understated feminine editorial product photography, clean polished simple composition, front three-quarter angle. No text, no typography, no labels, no logos, no watermark, no brand names, no people, no border, no decorative flowers. Products are fictional illustrative cosmetics, not replicas of branded SKUs. Subject: A small family of three unbranded lip products: one elegant rose lipstick open, one clear rosy gloss tube, and one closed lipstick. Clearly lip makeup, varied shapes. Dusty rose and berry accents."
+    },
+    {
+      "file": "son-li.png",
+      "prompt": "Use case: product-mockup. Asset type: individual square ecommerce category thumbnail for a refined mid-range cosmetics shop. Create ONE photorealistic studio still life, square 1:1 composition, NOT a banner or collage. Background is a seamless very pale cool pink-gray (#F4F2F3), bright neutral daylight, no yellow/beige color cast, gentle realistic shadows. Subject fills the central 65% of frame with at least 17% safe margin on every edge, fully visible and composed for a rounded arch crop on a category tile; leave the upper corners empty. Crisp materials, understated feminine editorial product photography, clean polished simple composition, front three-quarter angle. No text, no typography, no labels, no logos, no watermark, no brand names, no people, no border, no decorative flowers. Products are fictional illustrative cosmetics, not replicas of branded SKUs. Subject: Two unbranded matte bullet lipsticks in brick red and muted rose, standing open with one neat velvety lipstick swatch. Matte lipstick is the unmistakable subject, dark charcoal and brushed silver packaging."
+    },
+    {
+      "file": "son-tint.png",
+      "prompt": "Use case: product-mockup. Asset type: individual square ecommerce category thumbnail for a refined mid-range cosmetics shop. Create ONE photorealistic studio still life, square 1:1 composition, NOT a banner or collage. Background is a seamless very pale cool pink-gray (#F4F2F3), bright neutral daylight, no yellow/beige color cast, gentle realistic shadows. Subject fills the central 65% of frame with at least 17% safe margin on every edge, fully visible and composed for a rounded arch crop on a category tile; leave the upper corners empty. Crisp materials, understated feminine editorial product photography, clean polished simple composition, front three-quarter angle. No text, no typography, no labels, no logos, no watermark, no brand names, no people, no border, no decorative flowers. Products are fictional illustrative cosmetics, not replicas of branded SKUs. Subject: Two small clear rosy red lip tint bottles, one open with a doe-foot applicator resting neatly beside it, one translucent rose stain swatch. Glossy liquid tint, no bullet lipsticks."
+    },
+    {
+      "file": "nen-mat.png",
+      "prompt": "Use case: product-mockup. Asset type: individual square ecommerce category thumbnail for a refined mid-range cosmetics shop. Create ONE photorealistic studio still life, square 1:1 composition, NOT a banner or collage. Background is a seamless very pale cool pink-gray (#F4F2F3), bright neutral daylight, no yellow/beige color cast, gentle realistic shadows. Subject fills the central 65% of frame with at least 17% safe margin on every edge, fully visible and composed for a rounded arch crop on a category tile; leave the upper corners empty. Crisp materials, understated feminine editorial product photography, clean polished simple composition, front three-quarter angle. No text, no typography, no labels, no logos, no watermark, no brand names, no people, no border, no decorative flowers. Products are fictional illustrative cosmetics, not replicas of branded SKUs. Subject: An unbranded frosted glass foundation bottle with a silver cap, a slim concealer tube with doe-foot applicator and a small clean white makeup sponge. Neutral beige foundation and a neat cream swatch."
+    },
+    {
+      "file": "kem-nen.png",
+      "prompt": "Use case: product-mockup. Asset type: individual square ecommerce category thumbnail for a refined mid-range cosmetics shop. Create ONE photorealistic studio still life, square 1:1 composition, NOT a banner or collage. Background is a seamless very pale cool pink-gray (#F4F2F3), bright neutral daylight, no yellow/beige color cast, gentle realistic shadows. Subject fills the central 65% of frame with at least 17% safe margin on every edge, fully visible and composed for a rounded arch crop on a category tile; leave the upper corners empty. Crisp materials, understated feminine editorial product photography, clean polished simple composition, front three-quarter angle. No text, no typography, no labels, no logos, no watermark, no brand names, no people, no border, no decorative flowers. Products are fictional illustrative cosmetics, not replicas of branded SKUs. Subject: One elegant unbranded frosted glass liquid foundation pump bottle, neutral beige formula, silver pump, small smooth cream swatch on a pale stone base. Foundation clearly the hero."
+    },
+    {
+      "file": "cushion.png",
+      "prompt": "Use case: product-mockup. Asset type: individual square ecommerce category thumbnail for a refined mid-range cosmetics shop. Create ONE photorealistic studio still life, square 1:1 composition, NOT a banner or collage. Background is a seamless very pale cool pink-gray (#F4F2F3), bright neutral daylight, no yellow/beige color cast, gentle realistic shadows. Subject fills the central 65% of frame with at least 17% safe margin on every edge, fully visible and composed for a rounded arch crop on a category tile; leave the upper corners empty. Crisp materials, understated feminine editorial product photography, clean polished simple composition, front three-quarter angle. No text, no typography, no labels, no logos, no watermark, no brand names, no people, no border, no decorative flowers. Products are fictional illustrative cosmetics, not replicas of branded SKUs. Subject: One open round pale rose metallic cushion foundation compact, showing realistic beige porous cushion and a separate clean round white puff. Compact lid upright, no mirror lettering, cushion is recognizable."
+    },
+    {
+      "file": "ma-phan.png",
+      "prompt": "Use case: product-mockup. Asset type: individual square ecommerce category thumbnail for a refined mid-range cosmetics shop. Create ONE photorealistic studio still life, square 1:1 composition, NOT a banner or collage. Background is a seamless very pale cool pink-gray (#F4F2F3), bright neutral daylight, no yellow/beige color cast, gentle realistic shadows. Subject fills the central 65% of frame with at least 17% safe margin on every edge, fully visible and composed for a rounded arch crop on a category tile; leave the upper corners empty. Crisp materials, understated feminine editorial product photography, clean polished simple composition, front three-quarter angle. No text, no typography, no labels, no logos, no watermark, no brand names, no people, no border, no decorative flowers. Products are fictional illustrative cosmetics, not replicas of branded SKUs. Subject: Two open unbranded face makeup compacts, one pressed rose blush and one ivory setting powder, with a short soft powder brush. Rosy blush and powder in an uncluttered group."
+    },
+    {
+      "file": "phan-ma.png",
+      "prompt": "Use case: product-mockup. Asset type: individual square ecommerce category thumbnail for a refined mid-range cosmetics shop. Create ONE photorealistic studio still life, square 1:1 composition, NOT a banner or collage. Background is a seamless very pale cool pink-gray (#F4F2F3), bright neutral daylight, no yellow/beige color cast, gentle realistic shadows. Subject fills the central 65% of frame with at least 17% safe margin on every edge, fully visible and composed for a rounded arch crop on a category tile; leave the upper corners empty. Crisp materials, understated feminine editorial product photography, clean polished simple composition, front three-quarter angle. No text, no typography, no labels, no logos, no watermark, no brand names, no people, no border, no decorative flowers. Products are fictional illustrative cosmetics, not replicas of branded SKUs. Subject: One open unbranded round brushed silver blush compact containing muted rose pink pressed blush with subtle pressed texture, and a small blush brush. A light dusting of rose powder."
+    },
+    {
+      "file": "phan-phu.png"
+    },
+    {
+      "file": "mat.png"
+    },
+    {
+      "file": "dung-cu.png"
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+[
+  {
+    "category_slug": "demo-son-moi",
+    "image": "son-moi.png",
+    "alt": "Ảnh minh họa son môi trên nền sáng"
+  },
+  {
+    "category_slug": "demo-son-li",
+    "image": "son-li.png",
+    "alt": "Ảnh minh họa son lì trên nền sáng"
+  },
+  {
+    "category_slug": "demo-son-tint",
+    "image": "son-tint.png",
+    "alt": "Ảnh minh họa son tint trên nền sáng"
+  },
+  {
+    "category_slug": "demo-nen-mat",
+    "image": "nen-mat.png",
+    "alt": "Ảnh minh họa nền & che khuyết điểm trên nền sáng"
+  },
+  {
+    "category_slug": "demo-kem-nen",
+    "image": "kem-nen.png",
+    "alt": "Ảnh minh họa kem nền trên nền sáng"
+  },
+  {
+    "category_slug": "demo-cushion",
+    "image": "cushion.png",
+    "alt": "Ảnh minh họa cushion trên nền sáng"
+  },
+  {
+    "category_slug": "demo-ma-phan",
+    "image": "ma-phan.png",
+    "alt": "Ảnh minh họa má & phấn trên nền sáng"
+  },
+  {
+    "category_slug": "demo-phan-ma",
+    "image": "phan-ma.png",
+    "alt": "Ảnh minh họa phấn má trên nền sáng"
+  },
+  {
+    "category_slug": "demo-phan-phu",
+    "image": "phan-phu.png",
+    "alt": "Ảnh minh họa phấn phủ trên nền sáng"
+  },
+  {
+    "category_slug": "demo-mat",
+    "image": "mat.png",
+    "alt": "Ảnh minh họa trang điểm mắt trên nền sáng"
+  },
+  {
+    "category_slug": "demo-dung-cu",
+    "image": "dung-cu.png",
+    "alt": "Ảnh minh họa dụng cụ trên nền sáng"
+  }
+]
