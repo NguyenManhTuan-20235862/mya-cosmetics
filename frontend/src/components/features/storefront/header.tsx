@@ -10,11 +10,12 @@ import { matchesProduct } from '@/lib/catalog';
 import { ProductImage } from '../products/product-image';
 import { useStorefront } from './storefront-context';
 import { useCart } from '../cart/cart-context';
+import { CategoryNavigation } from './category-navigation';
 
 export function Header() {
   const { entries, ready } = useCart();
   const cartCount = entries.reduce((n, row) => n + row.quantity, 0);
-  const { data, category, searchText, setSearchText, submitSearch, clearSearch, openProduct } = useStorefront();
+  const { data, searchText, setSearchText, submitSearch, clearSearch, openProduct } = useStorefront();
   const [menu, setMenu] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -38,7 +39,7 @@ export function Header() {
           <button className="search-all" type="submit">Xem kết quả trong bộ sưu tập <Icon name="arrow" /></button>
         </div>}
       </form><Link className="header-account" href="/tai-khoan" aria-label="Tài khoản khách hàng"><Icon name="user" /><span>Tài khoản</span></Link><Link className="header-cart" href="/gio-hang" aria-label={`Giỏ hàng${ready ? `, ${cartCount} sản phẩm` : ''}`}><Icon name="bag" /><span>Giỏ hàng</span>{ready && cartCount > 0 && <small>{cartCount}</small>}</Link>
-    </div><nav className="container desktop-nav" aria-label="Danh mục chính"><Link href="/products">Tất cả sản phẩm</Link>{data.categories.filter(c => c.is_active).map(c => <Link key={c.id} aria-current={category === c.id ? 'page' : undefined} href={`/categories/${c.slug}`}>{c.name}</Link>)}<Link href="/products?sale=1">Giá ưu đãi <span>✦</span></Link></nav></header>
+    </div><CategoryNavigation /></header>
     {menu && <Modal titleId="menu-title" onClose={() => setMenu(false)} className="mobile-menu"><h2 id="menu-title">Khám phá Mya</h2><nav aria-label="Danh mục trên điện thoại"><Link href="/products" onClick={() => setMenu(false)}>Tất cả sản phẩm <Icon name="arrow" /></Link>{data.categories.filter(c => c.is_active).map(c => <Link key={c.id} href={`/categories/${c.slug}`} onClick={() => setMenu(false)}>{c.name}<Icon name="arrow" /></Link>)}<Link href="/products?sale=1" onClick={() => setMenu(false)}>Giá ưu đãi <Icon name="arrow" /></Link></nav></Modal>}
   </>;
 }
