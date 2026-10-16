@@ -1,11 +1,13 @@
 DC = docker compose
-.PHONY: up down install migrate seed seed-demo logs shell-php shell-fe
+.PHONY: up down install install-php migrate seed seed-demo logs shell-php shell-fe
 up:
 	$(DC) up -d --build
 down:
 	$(DC) down
-install:
+install-php:
 	$(DC) exec --user root php composer install --prefer-dist --no-interaction
+	$(DC) exec --user root php sh -c 'chown -R www-data:www-data storage bootstrap/cache'
+install: install-php
 	$(DC) exec --user root php sh -c 'if ! grep -q "^APP_KEY=base64:" .env; then php artisan key:generate; fi'
 	$(DC) exec --user root php php artisan filament:assets
 	$(DC) exec --user root php sh -c 'chown -R www-data:www-data storage bootstrap/cache'

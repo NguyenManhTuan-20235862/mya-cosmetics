@@ -37,8 +37,8 @@ class StorefrontController extends Controller {
     }
     public function defaultAddress(Request $r,string $id){$u=$this->user($r);DB::transaction(function()use($u,$id){User::whereKey($u->id)->lockForUpdate()->firstOrFail();$a=$u->addresses()->findOrFail($id);$u->addresses()->where('is_default',true)->update(['is_default'=>false]);$a->update(['is_default'=>true]);},3);return $this->addresses($r);}
     public function deleteAddress(Request $r,string $id){$u=$this->user($r);DB::transaction(function()use($u,$id){User::whereKey($u->id)->lockForUpdate()->firstOrFail();$a=$u->addresses()->findOrFail($id);$default=$a->is_default;$a->delete();if($default)$u->addresses()->orderBy('id')->first()?->update(['is_default'=>true]);},3);return response()->noContent();}
-    private function cartData(Cart $c,bool $summary=false): array{$items=$c->items()->orderBy('id')->get();return ['entries'=>$items->map(fn($i)=>['variantId'=>$i->variant_id,'quantity'=>$i->quantity])->all(),'products'=>$summary ? [] : app(PublicCatalog::class)->hydrate($items->pluck('variant_id')->all()),'detailed'=>!$summary];}
-    public function cart(Request $r){return DB::transaction(fn()=>['data'=>$this->cartData($this->session()->cart($r),$r->boolean('summary'))]);}
+    private function cartData(?Cart $c,bool $summary=false): array{if(!$c)return ['entries'=>[],'products'=>[],'detailed'=>!$summary];$items=$c->items()->orderBy('id')->get();return ['entries'=>$items->map(fn($i)=>['variantId'=>$i->variant_id,'quantity'=>$i->quantity])->all(),'products'=>$summary || $items->isEmpty() ? [] : app(PublicCatalog::class)->hydrate($items->pluck('variant_id')->all()),'detailed'=>!$summary];}
+    public function cart(Request $r){return ['data'=>$this->cartData($this->session()->findCart($r),$r->boolean('summary'))];}
     public function putCart(Request $r,string $variant){$r->validate(['quantity'=>'required|integer|min:1|max:999']);Validator::make(['variant'=>$variant],['variant'=>'uuid'])->validate();
         return DB::transaction(function()use($r,$variant){$c=$this->session()->cart($r);$c=Cart::whereKey($c->id)->lockForUpdate()->firstOrFail();$old=$c->items()->where('variant_id',$variant)->first();$quantity=(int)$r->input('quantity');
             if(!$old || $quantity>$old->quantity){$p=app(PublicCatalog::class)->hydrate([$variant]);$v=collect($p)->flatMap(fn($p)=>$p['variants'])->firstWhere('id',$variant);if(!$v || $v['sellable_stock']<$quantity)throw ValidationException::withMessages(['quantity'=>'SKU ngừng bán hoặc không đủ tồn hiện tại.']);}
@@ -46,7 +46,7 @@ class StorefrontController extends Controller {
             CartItem::updateOrCreate(['cart_id'=>$c->id,'variant_id'=>$variant],['quantity'=>$quantity]);$c->touch();return ['data'=>$this->cartData($c,$r->boolean('summary'))];
         },3);
     }
-    public function deleteCart(Request $r,string $variant){return DB::transaction(function()use($r,$variant){$c=$this->session()->cart($r);Cart::whereKey($c->id)->lockForUpdate()->firstOrFail();$c->items()->where('variant_id',$variant)->delete();return ['data'=>$this->cartData($c,$r->boolean('summary'))];},3);}
+    public function deleteCart(Request $r,string $variant){return DB::transaction(function()use($r,$variant){$c=$this->session()->findCart($r,true);if(!$c)return ['data'=>$this->cartData(null,$r->boolean('summary'))];$c->items()->where('variant_id',$variant)->delete();return ['data'=>$this->cartData($c,$r->boolean('summary'))];},3);}
     public function wishlist(Request $r){
         $u=$this->user($r);$r->validate(['summary'=>'sometimes|boolean','page'=>'sometimes|integer|min:1|max:100000']);
         $ids=$u->wishlistProducts()->pluck('products.id')->all();if($r->boolean('summary'))return ['data'=>['ids'=>$ids,'products'=>[]]];
