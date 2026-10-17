@@ -70,17 +70,17 @@ svg { width: 21px; height: 21px; flex: none; }
 .section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 25px; margin-bottom: 30px; }
 .section-heading h2 { font-size: 37px; letter-spacing: -.7px; margin-top: 12px; }
 .section-heading > p { color: var(--muted); font-size: 11px; padding-bottom: 5px; }
-.category-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 20px; }
-.category-grid button { background: none; padding: 0; border: 0; text-align: left; }
-.category-grid button > span { display: flex; justify-content: space-between; padding: 13px 0; font-size: 11px; }
-.category-grid button > span > span { color: var(--rose); }
+.category-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px; }
+.category-grid a { background: none; padding: 0; border: 0; text-align: left; }
+.category-grid a > span { display: flex; justify-content: space-between; padding: 13px 0; font-size: 11px; }
+.category-grid a > span > span { color: var(--rose); }
 .category-grid [aria-pressed=true] > span { color: var(--rose); box-shadow: inset 0 -2px var(--rose); }
 .category-grid .product-image { border-radius: 50% 50% 0 0; }
 .product-image { position: relative; aspect-ratio: 1; width: 100%; overflow: hidden; background: #f2e6e2; }
 .product-sprite { position: absolute; width: 300%; height: 200%; max-width: none; object-fit: fill; }
 .product-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 35px 23px; }
 .category-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
-.category-tabs button { min-height: 44px; padding: 9px 16px; border: 1px solid var(--line); background: transparent; font-size: 11px; border-radius: 3px; }
+.category-tabs :is(button, a) { min-height: 44px; padding: 9px 16px; border: 1px solid var(--line); background: transparent; font-size: 11px; border-radius: 3px; }
 .category-tabs [aria-pressed=true] { border-color: var(--rose); background: var(--rose); color: white; }
 .filter-summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 12px 20px; color: var(--muted); font-size: 10px; }
 .filter-summary p { overflow-wrap: anywhere; }
@@ -181,9 +181,9 @@ svg { width: 21px; height: 21px; flex: none; }
   .section-heading > p { margin-top: 12px; }
   .eyebrow { font-size: 9px; letter-spacing: 1.4px; }
   .category-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 12px; }
-  .category-grid button > span { font-size: 10px; padding-block: 10px; }
+  .category-grid a > span { font-size: 10px; padding-block: 10px; }
   .category-tabs { flex-wrap: nowrap; overflow-x: auto; padding: 4px 2px 10px; margin-inline: -2px; }
-  .category-tabs button { flex: none; }
+  .category-tabs :is(button, a) { flex: none; }
   .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 14px; }
   .product-info h3 { font-size: 12px; }
   .product-badge { top: 8px; left: 8px; font-size: 8px; }
@@ -205,7 +205,7 @@ svg { width: 21px; height: 21px; flex: none; }
   .quick-copy { padding: 25px; }
   .quick-copy h2 { font-size: 29px; }
 }
-@media (max-width: 390px) { .container { padding-inline: 16px; } .hero h1 { font-size: 47px; } .hero-copy { padding-inline: 24px; } .hero-footnote span:last-child { display: none; } .section-heading h2 { font-size: 29px; } .category-grid button > span { font-size: 9px; } .product-grid { gap: 25px 12px; } .product-info h3 { font-size: 11px; } .product-options { font-size: 9px; } .product-price strong { font-size: 12px; } .notice-divider { margin-inline: 4px; } }
+@media (max-width: 390px) { .container { padding-inline: 16px; } .hero h1 { font-size: 47px; } .hero-copy { padding-inline: 24px; } .hero-footnote span:last-child { display: none; } .section-heading h2 { font-size: 29px; } .category-grid a > span { font-size: 9px; } .product-grid { gap: 25px 12px; } .product-info h3 { font-size: 11px; } .product-options { font-size: 9px; } .product-price strong { font-size: 12px; } .notice-divider { margin-inline: 4px; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } }
 
 

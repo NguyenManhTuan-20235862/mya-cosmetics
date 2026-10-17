@@ -40,7 +40,7 @@
   .quantity-control button { border-radius: 0; }
   .quantity-control button:first-child { border-radius: 5px 0 0 5px; }
   .quantity-control button:last-child { border-radius: 0 5px 5px 0; }
-  :where(.category-tabs button, .catalog-category-links a, .account-nav nav a, .pagination a) { border-radius: var(--radius-control); }
+  :where(.category-tabs :is(button, a), .catalog-category-links a, .account-nav nav a, .pagination a) { border-radius: var(--radius-control); }
   :where(.product-badge, .filter-chips > a:not(.text-link), .header-cart small) { border-radius: var(--radius-pill); }
 
   :where(.product-image, .editorial-card-image, .catalog-banner, .gallery-empty,
@@ -75,7 +75,7 @@
     border-top: 1px solid var(--line);
     border-radius: 0 0 11px 11px;
   }
-  .product-card .product-brand { font-size: 10px; letter-spacing: .8px; overflow-wrap: anywhere; }
+  .product-card .product-brand { font-size: 11px; letter-spacing: .8px; overflow-wrap: anywhere; }
   .product-card .product-info h3 { font-size: 14px; font-weight: 600; line-height: 1.55; margin-top: 6px; }
   .product-card h3 a {
     display: -webkit-box;
@@ -90,7 +90,7 @@
   .product-card .product-price { margin-top: 12px; gap: 4px 10px; }
   .product-card .product-price strong { color: var(--rose); font-size: 16px; font-weight: 700; }
   .product-card .product-price strong small, .product-card .product-price del { font-size: 11px; }
-  .product-card .stock { font-size: 11px; margin-top: 12px; }
+  .product-card .stock { font-size: 12px; margin-top: 12px; }
 
   .quick-button {
     opacity: 0;
@@ -121,11 +121,17 @@
     .hero-image, .editorial-copy { border-radius: 0 0 var(--radius-card) var(--radius-card); }
     .product-card .product-info { padding: 12px; }
     .product-card .product-info h3 { font-size: 13px; }
-    .product-card .product-brand { font-size: 9px; letter-spacing: .5px; }
-    .product-card .product-options { font-size: 11px; }
+    .product-card .product-brand { font-size: 11px; letter-spacing: .5px; }
+    .product-card .product-options { font-size: 12px; }
     .product-card .product-price strong { font-size: 14px; }
     .product-card .product-price strong small, .product-card .product-price del { font-size: 10px; }
-    .product-card .stock { font-size: 10px; }
+    .product-card .stock { font-size: 12px; }
+    .header-account, .header-cart { width:44px; min-height:44px; justify-content:center; }
+    .header-cart { right:16px; }
+    .header-account { right:64px; }
+    .hero-copy { padding-top:26px; padding-bottom:20px; }
+    .hero-footnote { display:none; }
+    .hero-image { aspect-ratio:1.8; }
   }
   @media (prefers-reduced-motion: reduce) {
     .product-card, .quick-button { transition: none; }

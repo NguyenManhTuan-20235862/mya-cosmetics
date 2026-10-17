@@ -8,10 +8,15 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [visiblePasswords, setVisiblePasswords] = useState<Record<string, boolean>>({});
   const submitting = useRef(false);
+  const pendingFocus = useRef<string | null>(null);
   const formElement = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    if (!busy && Object.keys(errors).length) formElement.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
+    if (!busy && pendingFocus.current) {
+      formElement.current?.querySelector<HTMLInputElement>(`[name="${pendingFocus.current}"]`)?.focus();
+      pendingFocus.current = null;
+    }
   }, [busy, errors]);
   const router = useRouter();
   const params = useSearchParams();
@@ -24,7 +29,16 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
   ];
   function focusError(form: HTMLFormElement, next: Record<string, string>) {
     const field = fields.find(item => next[item.name]);
-    if (field) form.querySelector<HTMLInputElement>(`[name="${field.name}"]`)?.focus();
+    pendingFocus.current = field?.name ?? null;
+  }
+  function editField(name: string) {
+    setErrors(previous => {
+      const next = { ...previous };
+      delete next[name];
+      if (name === 'password') delete next.password_confirmation;
+      return next;
+    });
+    setNotice('');
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -47,7 +61,8 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
     submitting.current = true; setBusy(true);
     try {
       const response = await api<{ message?: string }>(`customer/${mode}`, { method: 'POST', body: JSON.stringify(body) });
-      for (const input of form.querySelectorAll<HTMLInputElement>('input[type=password]')) input.value = '';
+      for (const input of form.querySelectorAll<HTMLInputElement>('input[name=password], input[name=password_confirmation]')) input.value = '';
+      setVisiblePasswords({});
       if (mode === 'login' || mode === 'register') {
         window.dispatchEvent(new Event('mya:session')); router.replace('/tai-khoan');
       } else setNotice(response.message ?? 'Đã xử lý yêu cầu.');
@@ -73,12 +88,20 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
           const describedBy = [hint ? 'auth-password-hint' : '', errors[field.name] ? `auth-${field.name}-error` : ''].filter(Boolean).join(' ') || undefined;
           return <div className="checkout-field" key={field.name}>
             <label htmlFor={`auth-${field.name}`}>{field.label}</label>
-            <input id={`auth-${field.name}`} name={field.name} type={field.type} placeholder={field.placeholder} required
+            <div className={field.type === 'password' ? 'account-password-input' : undefined}>
+            <input id={`auth-${field.name}`} name={field.name} type={field.type === 'password' && visiblePasswords[field.name] ? 'text' : field.type} placeholder={field.placeholder} required
               defaultValue={field.name === 'email' && mode === 'reset' ? params.get('email') ?? '' : undefined}
               minLength={field.type === 'password' && mode !== 'login' ? 12 : undefined}
               maxLength={field.type === 'password' ? 72 : field.name === 'name' ? 150 : 255}
               autoComplete={field.type === 'password' ? mode === 'login' ? 'current-password' : 'new-password' : field.name}
-              disabled={busy} aria-invalid={!!errors[field.name]} aria-describedby={describedBy} />
+              disabled={busy} aria-invalid={!!errors[field.name]} aria-describedby={describedBy} onChange={() => editField(field.name)} />
+            {field.type === 'password' && <button type="button" disabled={busy}
+              aria-label={`${visiblePasswords[field.name] ? 'Ẩn' : 'Hiện'} ${field.label.toLowerCase()}`}
+              aria-controls={`auth-${field.name}`} aria-pressed={Boolean(visiblePasswords[field.name])}
+              onClick={() => setVisiblePasswords(previous => ({ ...previous, [field.name]: !previous[field.name] }))}>
+              {visiblePasswords[field.name] ? 'Ẩn' : 'Hiện'}
+            </button>}
+            </div>
             {hint && <p className="auth-hint" id="auth-password-hint">Sử dụng từ 12 đến 72 ký tự cho mật khẩu.</p>}
             {errors[field.name] && <p className="field-error" id={`auth-${field.name}-error`}>{errors[field.name]}</p>}
           </div>;
