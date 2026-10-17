@@ -55,6 +55,18 @@
 .address-heading h2 { margin-bottom: 8px; }
 .address-form { padding: 25px; background: #faf6f5; margin: 25px 0; }
 .address-form h3 { font-size: 25px; margin: 0; }
+.address-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
+.address-form .checkout-field input { border-color: #8c747e; }
+.address-form .checkout-field input[aria-invalid=true] { border-color: var(--rose-dark); }
+.address-actions .text-link { font-size: 14px; }
+.address-form button:disabled { opacity: .65; cursor: not-allowed; }
+.account-order-card { margin-top: 16px; }
+.account-order-card h3 { font-size: 16px; margin: 0 0 12px; }
+.account-content .account-order-card p { font-size: 14px; }
+.account-content .account-order-card .account-order-total { font-size: 16px; font-weight: 600; }
+.account-order-card .text-link { font-size: 14px; }
+.account-empty .button { margin-top: 16px; font-size: 14px; }
+.account-empty p, .account-copy { font-size: 14px; }
 .address-default { display: flex; align-items: center; gap: 10px; font-size: 12px; margin-top: 20px; }
 .address-default input { width: 18px; height: 18px; }
 .address-actions { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
@@ -100,6 +112,11 @@ textarea:focus-visible, select:focus-visible { outline: 2px solid var(--rose); o
 .account-password-input { position: relative; }
 .account-password-input input { padding-right: 72px; }
 .account-password-input button { position: absolute; right: 5px; top: 3px; min-width: 56px; min-height: 44px; font-size: 13px; color: var(--rose); background: transparent; border: 0; cursor: pointer; }
+.auth-form .checkout-field input { border-color: #9b8992; }
+.auth-form .checkout-field input[aria-invalid=true] { border-color: var(--rose-dark); }
+.auth-form .account-password-input button:focus-visible { outline-offset: -2px; }
+.guest-account-actions { display:flex; align-items:center; flex-wrap:wrap; gap:16px; margin-block:20px; }
+.guest-account-actions .button { min-width:140px; font-size:14px; }
 .account-form-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .account-form-actions .button { min-height: 48px; min-width: 140px; font-size: 14px; }
 .account-form-actions .button:disabled { opacity: .65; cursor: not-allowed; }
@@ -113,10 +130,26 @@ textarea:focus-visible, select:focus-visible { outline: 2px solid var(--rose); o
 @media (max-width:768px) { .header-main { gap: 0; } .header-account { position: absolute; right: 55px; top: 16px; } .account-layout { grid-template-columns: minmax(0,1fr); gap: 15px; } .account-nav nav { display: flex; flex-wrap: wrap; gap: 5px; } .account-nav nav a { padding: 10px 14px; } .account-nav nav a > span, .account-nav > p { display: none; } .account-nav { padding: 0 0 10px; } .auth-layout { grid-template-columns: minmax(0,1fr); gap: 25px; } .auth-intro { padding: 0; } .auth-intro h2 { font-size: 30px; } .account-shortcuts { grid-template-columns: minmax(0,1fr); gap: 10px; } .address-grid { grid-template-columns: minmax(0,1fr); } .address-heading { flex-wrap: wrap; } .address-form { padding: 20px; } }
 @media (max-width:480px) { .wishlist-grid { grid-template-columns: minmax(0,1fr); } }
 @media (max-width:768px) {
+  .address-form .checkout-field input { font-size: 16px; }
+  .account-heading { margin-top: 16px; }
+  .account-heading h1 { font-size: 30px; }
+  .account-nav { padding-bottom: 0; }
+  .account-layout { gap: 4px; }
+  .account-content { padding-top: 8px; }
+  .account-shortcuts { grid-template-columns: repeat(3, minmax(0,1fr)); }
+}
+@media (max-width:600px) {
+  .account-shortcuts { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width:768px) {
   .account-page--auth .auth-layout { max-width: 540px; margin-top: 0; padding-top: 16px; gap: 24px; }
   .auth-intro h1 { font-size: 30px; margin: 10px 0 12px; }
   .auth-intro > p:last-child { max-width: 380px; }
   .auth-form .checkout-field input { font-size: 16px; }
+  .account-layout--guest .account-content { grid-row:1; }
+  .account-layout--guest .account-nav { grid-row:2; }
+  .account-layout--guest .account-welcome { padding-top:12px; }
+  .account-page--auth .auth-layout { gap:16px; padding-top:8px; }
 }
 
 }

@@ -65,11 +65,13 @@ class BannerResource extends AdminResource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
-            T\TextColumn::make('title')->label('Tiêu đề')->searchable(),
-            T\ImageColumn::make('image_path')->label('Ảnh')->getStateUsing(fn(Banner $record)=>route('admin.media',['path'=>$record->image_path]))->imageSize(64),
-            T\TextColumn::make('position')->label('Nơi hiển thị')->formatStateUsing(fn(string $state)=>Banner::POSITIONS[$state] ?? $state)->searchable(),
-            T\TextColumn::make('category.name')->label('Danh mục')->getStateUsing(fn(Banner $record)=>$record->category?->pathLabel())->placeholder('—'),
+        return $table->stackedOnMobile()->recordAction(null)->recordUrl(null)->columns([
+            T\TextColumn::make('title')->label('Tiêu đề')->searchable()->wrap(),
+            T\ImageColumn::make('image_path')->label('Ảnh')->getStateUsing(fn(Banner $record)=>route('admin.media',['path'=>$record->image_path]))
+                ->imageHeight(64)->imageWidth(128)
+                ->extraImgAttributes(fn (Banner $record) => ['alt' => $record->image_alt ?: ($record->title ?: 'Ảnh banner'), 'style' => 'object-fit:contain']),
+            T\TextColumn::make('position')->label('Nơi hiển thị')->formatStateUsing(fn(string $state)=>Banner::POSITIONS[$state] ?? $state)->searchable()->wrap(),
+            T\TextColumn::make('category.name')->label('Danh mục')->getStateUsing(fn(Banner $record)=>$record->category?->pathLabel())->placeholder('—')->wrap(),
             T\TextColumn::make('is_active')->label('Trạng thái')->formatStateUsing(fn(bool $state)=>$state ? 'Đang hiển thị' : 'Đã tắt')->badge()->color(fn(bool $state)=>$state ? 'success' : 'gray'),
         ])->modifyQueryUsing(fn(Builder $query)=>$query->with('category.parent'))
             ->filters([
@@ -77,7 +79,10 @@ class BannerResource extends AdminResource
                 \Filament\Tables\Filters\SelectFilter::make('category_id')->label('Danh mục')->options(fn()=>Category::with('parent')->orderBy('sort_order')->get()->mapWithKeys(fn(Category $c)=>[$c->id=>$c->pathLabel()])->all())->searchable(),
                 \Filament\Tables\Filters\TernaryFilter::make('is_active')->label('Hiển thị trên website'),
             ])
-            ->recordActions([\Filament\Actions\ViewAction::make()->label('Xem banner'), \Filament\Actions\EditAction::make()->label('Sửa')->databaseTransaction()])->toolbarActions([])
+            ->recordActions([
+                \Filament\Actions\ViewAction::make()->label('Xem banner')->button()->extraAttributes(['style' => 'min-height:44px']),
+                \Filament\Actions\EditAction::make()->label('Sửa')->button()->extraAttributes(['style' => 'min-height:44px'])->databaseTransaction(),
+            ])->toolbarActions([])
             ->defaultSort('created_at', 'desc');
     }
 

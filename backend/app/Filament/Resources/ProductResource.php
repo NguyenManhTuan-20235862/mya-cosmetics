@@ -61,33 +61,34 @@ class ProductResource extends AdminResource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
+        return $table->stackedOnMobile()->columns([
             T\ImageColumn::make('cover')->label('Ảnh')->getStateUsing(fn(Product $record)=>$record->images->first()?->storage_path ? route('admin.media',['path'=>$record->images->first()->storage_path]):null)->imageSize(48),
-            T\TextColumn::make('name')->label('Tên')->searchable(query: fn ($query, $search) => $query->where(fn ($q) =>
+            T\TextColumn::make('name')->label('Tên')->wrap()->searchable(query: fn ($query, $search) => $query->where(fn ($q) =>
                 $q->where('name', 'ilike', "%$search%") ->orWhere('slug', 'ilike', "%$search%")
                     ->orWhereHas('variants', fn ($v) => $v->where('sku', 'ilike', "%$search%"))))->sortable(),
-            T\TextColumn::make('brand.name')->label('Thương hiệu')->searchable(),
-            T\TextColumn::make('category.name')->label('Danh mục'),
-            T\TextColumn::make('variants_count')->counts('variants')->label('Phiên bản'),
+            T\TextColumn::make('brand.name')->label('Thương hiệu')->searchable()->toggleable(isToggledHiddenByDefault: true),
+            T\TextColumn::make('category.name')->label('Danh mục')->toggleable(isToggledHiddenByDefault: true),
+            T\TextColumn::make('variants_count')->counts('variants')->label('Phiên bản')->toggleable(isToggledHiddenByDefault: true),
             T\TextColumn::make('variants_min_price')->label('Giá từ')->money('VND'),
-            T\TextColumn::make('variants_max_price')->label('Giá đến')->money('VND'),
+            T\TextColumn::make('variants_max_price')->label('Giá đến')->money('VND')->toggleable(isToggledHiddenByDefault: true),
             T\TextColumn::make('sellable_stock')->label('Tồn còn hạn')->sortable(),
             T\TextColumn::make('reviewStats.rating_avg')->label('Sao đã duyệt')->placeholder('Chưa có')->toggleable(isToggledHiddenByDefault:true),
             T\TextColumn::make('reviewStats.rating_count')->label('Số đánh giá')->placeholder('0')->toggleable(isToggledHiddenByDefault:true),
-            T\TextColumn::make('storefront_status')->label('Trên website')->badge()->getStateUsing(fn(Product $record)=>self::storefrontStatus($record)),
-            T\IconColumn::make('is_active')->label('Hoạt động')->boolean(),
-            T\IconColumn::make('is_featured')->label('Nổi bật')->boolean(),
+            T\TextColumn::make('storefront_status')->label('Trên website')->wrap()->getStateUsing(fn(Product $record)=>self::storefrontStatus($record)),
+            T\IconColumn::make('is_active')->label('Hoạt động')->boolean()->toggleable(isToggledHiddenByDefault: true),
+            T\IconColumn::make('is_featured')->label('Nổi bật')->boolean()->toggleable(isToggledHiddenByDefault: true),
         ])->filters([
             \Filament\Tables\Filters\SelectFilter::make('brand')->label('Thương hiệu')->relationship('brand', 'name')->searchable()->preload(),
             \Filament\Tables\Filters\SelectFilter::make('category')->label('Danh mục')->relationship('category', 'name')->searchable()->preload(),
             \Filament\Tables\Filters\TernaryFilter::make('is_active')->label('Hoạt động'),
             \Filament\Tables\Filters\TernaryFilter::make('is_featured')->label('Nổi bật'),
             \Filament\Tables\Filters\SelectFilter::make('skin_type')->label('Loại da')->options(fn () =>
-                Product::selectRaw('DISTINCT unnest(skin_types) AS skin_type')->orderBy('skin_type')->limit(100)->pluck('skin_type', 'skin_type')->all())
+                Product::selectRaw('DISTINCT unnest(skin_types) AS skin_type')->orderBy('skin_type')->limit(100)->pluck('skin_type', 'skin_type')
+                    ->map(fn ($value) => ['combination' => 'Da hỗn hợp', 'dry' => 'Da khô', 'normal' => 'Da thường', 'oily' => 'Da dầu', 'sensitive' => 'Da nhạy cảm'][$value] ?? $value)->all())
                 ->query(fn ($query, array $data) => $query->when($data['value'] ?? null, fn ($q, $value) => $q->whereRaw('? = ANY(skin_types)', [$value]))),
             \Filament\Tables\Filters\Filter::make('in_stock')->label('Còn lô hàng dùng được')->query(fn ($query) => $query->whereHas('variants', fn ($v) => $v->where('is_active', true)->whereHas('batches', fn ($b) => \App\Services\InventoryAlerts::available($b)))),
-        ])->recordUrl(fn (Product $record) => self::getUrl('view', ['record' => $record]))
-            ->recordActions([\Filament\Actions\ViewAction::make()->label('Xem')->url(fn (Product $record) => self::getUrl('view', ['record' => $record])), \Filament\Actions\EditAction::make()->label('Sửa')])
+        ])->recordUrl(null)->recordAction(null)
+            ->recordActions([\Filament\Actions\ViewAction::make()->label('Xem')->button()->extraAttributes(['style' => 'min-height:44px'])->url(fn (Product $record) => self::getUrl('view', ['record' => $record])), \Filament\Actions\EditAction::make()->label('Sửa')->button()->extraAttributes(['style' => 'min-height:44px'])])
             ->toolbarActions([])->defaultSort('created_at', 'desc');
     }
 

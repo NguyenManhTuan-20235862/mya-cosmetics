@@ -33,13 +33,13 @@ class BrandResource extends AdminResource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
+        return $table->stackedOnMobile()->columns([
             T\ImageColumn::make('logo_path')->label('Logo')->getStateUsing(fn ($record) => $record->logo_path ? route('admin.media', ['path' => $record->logo_path]) : null),
-            T\TextColumn::make('name')->label('Tên')->searchable()->sortable(),
+            T\TextColumn::make('name')->label('Tên')->wrap()->searchable()->sortable(),
             T\TextColumn::make('country')->label('Quốc gia')->searchable(),
             T\TextColumn::make('products_count')->counts('products')->label('Sản phẩm'),
             T\IconColumn::make('is_active')->label('Hoạt động')->boolean(),
-        ])->filters([\Filament\Tables\Filters\TernaryFilter::make('is_active')->label('Hoạt động')])->recordActions([\Filament\Actions\ViewAction::make()->label('Xem'), \Filament\Actions\EditAction::make()->label('Sửa')->databaseTransaction()])->toolbarActions([])
+        ])->recordAction(null)->recordUrl(null)->filters([\Filament\Tables\Filters\TernaryFilter::make('is_active')->label('Hoạt động')])->recordActions([\Filament\Actions\ViewAction::make()->label('Xem')->button()->extraAttributes(['style' => 'min-height:44px']), \Filament\Actions\EditAction::make()->label('Sửa')->button()->extraAttributes(['style' => 'min-height:44px'])->databaseTransaction()])->toolbarActions([])
             ->defaultSort('created_at', 'desc');
     }
 

@@ -74,12 +74,12 @@ function ProfileForm({ user, refresh }: { user: Customer; refresh?: () => Promis
     <form noValidate onSubmit={submit} aria-busy={busy} className="account-profile-form">
       <div className="checkout-field">
         <label htmlFor="profile-name">Họ và tên</label>
-        <input id="profile-name" name="name" value={name} onChange={event => { setName(event.target.value); setNotice(''); }} placeholder="Nhập họ và tên của bạn" autoComplete="name" required maxLength={150} disabled={busy} aria-invalid={!!errors.name} aria-describedby={errors.name ? 'profile-name-error' : undefined} />
+        <input id="profile-name" name="name" value={name} onChange={event => { setName(event.target.value); setErrors(previous => { const next = { ...previous }; delete next.name; return next; }); setNotice(''); }} placeholder="Nhập họ và tên của bạn" autoComplete="name" required maxLength={150} disabled={busy} aria-invalid={!!errors.name} aria-describedby={errors.name ? 'profile-name-error' : undefined} />
         {errors.name && <p id="profile-name-error" className="field-error">{errors.name}</p>}
       </div>
       <div className="checkout-field">
         <label htmlFor="profile-phone">Số điện thoại <span>(không bắt buộc)</span></label>
-        <input id="profile-phone" name="phone" type="tel" inputMode="tel" value={phone} onChange={event => { setPhone(event.target.value); setNotice(''); }} placeholder="Ví dụ: 0901234567" autoComplete="tel" maxLength={20} disabled={busy} aria-invalid={!!errors.phone} aria-describedby={errors.phone ? 'profile-phone-error' : undefined} />
+        <input id="profile-phone" name="phone" type="tel" inputMode="tel" value={phone} onChange={event => { setPhone(event.target.value); setErrors(previous => { const next = { ...previous }; delete next.phone; return next; }); setNotice(''); }} placeholder="Ví dụ: 0901234567" autoComplete="tel" maxLength={20} disabled={busy} aria-invalid={!!errors.phone} aria-describedby={errors.phone ? 'profile-phone-error' : undefined} />
         {errors.phone && <p id="profile-phone-error" className="field-error">{errors.phone}</p>}
       </div>
       <div className="checkout-field account-profile-email">

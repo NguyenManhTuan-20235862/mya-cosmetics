@@ -1,6 +1,12 @@
 # Hướng dẫn các thao tác quản trị đã đơn giản hóa
 
-Cập nhật 16/10/2026. Mở http://localhost:8080/admin và đăng nhập bằng tài khoản đã được cấp. “Tổng quan” là trang đầu sau đăng nhập. Quyền của nhân viên tiếp tục được giới hạn.
+Cập nhật 17/10/2026. Mở http://localhost:8080/admin và đăng nhập bằng tài khoản đã được cấp. “Tổng quan” là trang đầu sau đăng nhập. Quyền của nhân viên tiếp tục được giới hạn.
+
+Các bảng đơn hàng, đánh giá, mã giảm giá và lịch sử sử dụng mã hiển thị từng bản ghi có nhãn trên điện thoại. Bấm **Chi tiết**, **Duyệt / phản hồi** hoặc **Sửa** để mở bản ghi; dùng **Quản lý cột** để bật lại các cột phụ. Cột **Được bật** của mã giảm giá chỉ là cờ bật/tắt; mã còn phải thỏa thời hạn, hạn mức và điều kiện đơn hàng.
+
+Các bảng **Yêu cầu tư vấn**, **Banner** và **Bài viết** cũng hiển thị bản ghi có nhãn trên điện thoại. Dùng nút xem/xử lý/sửa tại mỗi bản ghi; cột liên hệ và sản phẩm trong tư vấn, tác giả bài viết có thể bật qua **Quản lý cột**. Bài viết có ba trạng thái: **Bản nháp**, **Hẹn lịch**, **Đang công khai**; bật **Cho phép xuất bản** chỉ công khai bài khi đã đến ngày xuất bản.
+
+Các bảng **Tài khoản quản trị** và **Nhật ký quản trị** có bố cục riêng trên điện thoại. Dùng **Quản lý cột** để bật ngày đăng nhập/ID bản ghi. Nhật ký có bộ lọc người thao tác, nhóm thao tác và khoảng ngày theo giờ hiển thị; mở **Xem** để đối chiếu thời gian, người thao tác, nhãn và mã thao tác gốc. Hồ sơ hướng dẫn nơi cập nhật tên/email; đổi mật khẩu vẫn yêu cầu xác thực như trước.
 
 ## Xử lý một đơn khách vừa đặt
 
@@ -15,6 +21,8 @@ Bộ lọc **Chưa chốt phí giao** giúp tìm các đơn mới cần chủ sh
 Khi người khác vừa sửa đơn, tải lại và đối chiếu thay đổi trước khi thao tác tiếp. Hủy/hoàn sau xác nhận không hoàn lượt mã giảm giá. V1 chỉ nhận hoàn toàn bộ đơn; khai báo số hàng mở/hỏng sau khi nhận đủ hàng về shop. Phân bổ lô và lịch sử có thể mở rộng ở cuối trang.
 
 ## Nhập hàng, xuất ngoài đơn và hàng hỏng
+
+Trang **Cảnh báo tồn kho** tách từng SKU/lô và có liên kết tìm lô tương ứng. Bảng **Lô hàng** và **Lịch sử kho** chuyển thành bản ghi có nhãn trên điện thoại. Trong lịch sử, bấm **Xem** để đọc SKU, mã lô, thời gian và người thao tác; các cột đơn hàng/người thao tác có thể bật trong **Quản lý cột**. Lịch sử chỉ cho xem.
 
 1. Vào **Kho → Lô hàng**, tìm bằng tên sản phẩm, màu hoặc mã hàng.
 2. Mở **Nhập / xuất**, đối chiếu tên/màu, mã lô và hạn dùng.
@@ -44,11 +52,11 @@ Checklist phản ánh dữ liệu đã lưu. Thiếu ảnh là nhắc hoàn thi�
 
 Tổng quan/báo cáo có nút **Hôm nay**, **7 ngày**, **Tháng này**, tính theo giờ Việt Nam. “7 ngày” gồm hôm nay và sáu ngày trước. Chỉ số hiện tại và giá trị đơn đã giao theo kỳ có ý nghĩa khác nhau; không phải tiền đã thu hay lợi nhuận.
 
-Ở **Báo cáo và xuất CSV**, chọn loại và khoảng ngày rồi **Tải báo cáo CSV**. Chờ mục file gần đây chuyển sang sẵn sàng và tải file để mở bằng Excel. Nếu tạo file thất bại, kiểm tra lựa chọn rồi tạo yêu cầu mới. Xuất thông tin liên hệ vẫn cần lý do và xác nhận mật khẩu; quyền và thời hạn tải không thay đổi.
+Ở **Báo cáo và xuất CSV**, chọn loại và khoảng ngày rồi **Tạo báo cáo CSV**. Chờ mục file gần đây chuyển sang sẵn sàng và tải file để mở bằng Excel. Nếu tạo file thất bại, kiểm tra lựa chọn rồi tạo yêu cầu mới. Xuất thông tin liên hệ vẫn cần lý do và xác nhận mật khẩu; quyền và thời hạn tải không thay đổi.
 
 Ở **Nhập sản phẩm CSV**, làm theo hướng dẫn: tải mẫu → điền dữ liệu → tải lên → kiểm tra → nhập. Các quy định định dạng/giới hạn nằm trong phần hướng dẫn chi tiết. Đây là luồng tạo mới, không phải cập nhật sản phẩm cũ.
 
-## Ghi chú kỹ thuật và kiểm chứng
+## Ghi chú kỹ thuật và kiểm chứng ngày 16/10/2026
 
 Thực hiện trên nhánh `feature/admin-de-su-dung`. Không thêm package, migration hay thay đổi cấu trúc DB. Không bật điểm thưởng, thanh toán hoặc luồng liên hệ ngoài hệ thống.
 

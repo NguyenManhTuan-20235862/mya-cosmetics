@@ -19,25 +19,30 @@ class CouponResource extends AdminResource
         F\Placeholder::make('discount_example')->label('Ví dụ với đơn 200.000 ₫')->content(function(\Filament\Schemas\Components\Utilities\Get $get){
             $value=max(0,min(999999999999,(float)$get('value')));$discount=$get('type')==='percent'?floor(200000*min(100,$value)/100):$value;
             if($get('max_discount')!==null && $get('max_discount')!=='')$discount=min($discount,max(0,(float)$get('max_discount')));
-            return 'Giảm minh họa '.number_format(min(200000,$discount)).' ₫. Thực tế còn kiểm tra đơn tối thiểu, thời hạn và lượt dùng.';
+            return 'Giảm minh họa '.number_format(min(200000,$discount), 0, ',', '.').' ₫. Thực tế còn kiểm tra đơn tối thiểu, thời hạn và lượt dùng.';
         }),
         F\TextInput::make('min_order')->label('Đơn tối thiểu VND')->integer()->minValue(0)->default(0)->required(),
         F\TextInput::make('usage_limit')->label('Hạn mức tổng (trống = không giới hạn)')->integer()->minValue(1),
         F\TextInput::make('per_user_limit')->label('Hạn mức từng tài khoản')->integer()->minValue(1)->default(1)->required(),
         F\DateTimePicker::make('starts_at')->label('Bắt đầu'), F\DateTimePicker::make('ends_at')->label('Kết thúc'),
-        F\Toggle::make('is_active')->label('Hoạt động')->default(true)->required(),
+        F\Toggle::make('is_active')->label('Được bật')->helperText('Mã còn phải thỏa thời hạn, hạn mức và điều kiện đơn hàng để sử dụng.')->default(true)->required(),
         F\Placeholder::make('warning')->label('Lưu ý')->content('Đơn mới chưa tiêu lượt. Mã đã dùng khóa điều kiện giá; chỉ ngừng/tăng hạn mức. Đổi mã chưa dùng có thể làm đơn Mới không xác nhận được.'),
     ])->columns(2); }
-    public static function table(Table $table): Table { return $table->columns([
-        T\TextColumn::make('code')->label('Mã')->searchable(), T\TextColumn::make('type')->label('Loại')->formatStateUsing(fn ($state) => $state === 'percent' ? '%' : 'VND'),
-        T\TextColumn::make('value')->label('Mức giảm'), T\TextColumn::make('used_count')->label('Đã dùng'),
-        T\TextColumn::make('usage_limit')->label('Hạn mức')->placeholder('Không giới hạn'), T\TextColumn::make('per_user_limit')->label('Mỗi khách'),
-        T\TextColumn::make('ends_at')->label('Kết thúc')->dateTime('d/m/Y H:i'), T\IconColumn::make('is_active')->label('Hoạt động')->boolean(),
-    ])->filters([\Filament\Tables\Filters\TernaryFilter::make('is_active')->label('Hoạt động'),
+    public static function table(Table $table): Table { return $table->stackedOnMobile()->columns([
+        T\TextColumn::make('code')->label('Mã')->wrap()->searchable(), T\TextColumn::make('type')->label('Loại')->toggleable(isToggledHiddenByDefault: true)->formatStateUsing(fn ($state) => $state === 'percent' ? '%' : 'VND'),
+        T\TextColumn::make('value')->label('Mức giảm')->formatStateUsing(fn ($state, Coupon $record) =>
+            $record->type === 'percent'
+                ? rtrim(rtrim(number_format((float) $state, 2, ',', '.'), '0'), ',') . '%'
+                : number_format((float) $state, 0, ',', '.') . ' ₫'),
+        T\TextColumn::make('used_count')->label('Đã dùng'),
+        T\TextColumn::make('starts_at')->label('Bắt đầu')->dateTime('d/m/Y H:i')->toggleable(isToggledHiddenByDefault: true),
+        T\TextColumn::make('usage_limit')->label('Hạn mức')->placeholder('Không giới hạn'), T\TextColumn::make('per_user_limit')->label('Mỗi khách')->toggleable(isToggledHiddenByDefault: true),
+        T\TextColumn::make('ends_at')->label('Kết thúc')->wrap()->dateTime('d/m/Y H:i'), T\IconColumn::make('is_active')->label('Được bật')->boolean(),
+    ])->recordAction(null)->recordUrl(null)->filters([\Filament\Tables\Filters\TernaryFilter::make('is_active')->label('Được bật'),
         \Filament\Tables\Filters\SelectFilter::make('type')->label('Loại')->options(['percent'=>'Phần trăm','fixed'=>'VND']),
         \Filament\Tables\Filters\Filter::make('expired')->label('Hết hạn')->query(fn ($query) => $query->where('ends_at','<',now())),
         \Filament\Tables\Filters\Filter::make('used_up')->label('Hết lượt')->query(fn ($query) => $query->whereNotNull('usage_limit')->whereColumn('used_count','>=','usage_limit'))])
-        ->recordActions([\Filament\Actions\EditAction::make()->label('Sửa')->using(fn (Coupon $record, array $data, $livewire) =>
+        ->recordActions([\Filament\Actions\EditAction::make()->label('Sửa')->button()->extraAttributes(['style' => 'min-height:44px'])->using(fn (Coupon $record, array $data, $livewire) =>
             \App\Filament\Support\ActionValidation::run($livewire, fn () => app(\App\Services\CouponService::class)->save(auth()->user(), $data, $record)))])->toolbarActions([]); }
     public static function getPages(): array { return ['index' => CouponResource\Pages\ManageCoupons::route('/')]; }
 }

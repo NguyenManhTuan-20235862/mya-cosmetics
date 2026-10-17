@@ -26,6 +26,8 @@
 .price-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; clear: both; }
 .price-inputs label { font-size: 11px; color: var(--muted); min-width: 0; }
 .price-inputs input { display: block; width: 100%; margin-top: 6px; min-height: 44px; border: 1px solid var(--line); padding: 8px; font-size: 11px; background: var(--paper); color: var(--ink); }
+.price-inputs input { border-color: #9b8992; }
+.price-inputs input[aria-invalid=true] { border-color: var(--rose-dark); }
 .filter-actions { display: flex; flex-direction: column; align-items: stretch; padding-top: 22px; gap: 5px; }
 .filter-actions .text-link { justify-content: center; }
 .filter-error { color: var(--rose-dark); font-size: 12px; padding-top: 15px; }
@@ -34,6 +36,7 @@
 .catalog-toolbar label { display: flex; align-items: center; gap: 10px; color: var(--muted); }
 .catalog-toolbar select { font: inherit; color: var(--ink); border: 1px solid var(--line); background: var(--paper); min-height: 44px; padding: 9px 10px; max-width: 180px; }
 .catalog-toolbar select:focus-visible { outline: 2px solid var(--rose); outline-offset: 3px; }
+.catalog-toolbar select { border-color:#9b8992; }
 .mobile-filter-button { display: none; }
 .catalog-results .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 18px; }
 .catalog-results h3 { min-height: 35px; }
@@ -56,7 +59,12 @@
 @media (max-width: 1100px) { .catalog-layout { grid-template-columns: 200px minmax(0, 1fr); gap: 25px; } .catalog-results .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 768px) {
   .catalog-page { padding-top: 20px; }
-  .catalog-intro { padding-block: 30px 25px; }
+  .catalog-intro { padding-block: 20px; }
+  .filter-modal { display:flex; flex-direction:column; overflow:hidden; }
+  .filter-modal .catalog-filter-form { display:flex; flex-direction:column; min-height:0; flex:1; overflow:hidden; }
+  .filter-modal .filter-fields { overflow-y:auto; min-height:0; padding:4px; scroll-padding-block:8px; }
+  .filter-modal .filter-actions { flex:none; border-top:1px solid var(--line); padding-top:12px; background:var(--surface-card); }
+  .filter-modal h2 { margin-bottom:12px; }
   .catalog-intro-mark { display: none; }
   .catalog-intro h1 { font-size: 35px; }
   .catalog-intro p:not(.eyebrow) { font-size: 12px; margin-top: 16px; }

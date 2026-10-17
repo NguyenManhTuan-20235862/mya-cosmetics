@@ -23,7 +23,12 @@ class InventoryMovementResource extends AdminResource
     public static function form(Schema $form): Schema
     {
         return $form->components([
-            F\TextInput::make('batch_id')->label('ID lô'),
+            F\Placeholder::make('batch_context')->label('Mã hàng (SKU) / lô hàng')
+                ->content(fn (?InventoryMovement $record) => ($record?->batch?->variant?->sku ?? '—') . ' · ' . ($record?->batch?->batch_code ?? '—')),
+            F\Placeholder::make('movement_time')->label('Thời gian')
+                ->content(fn (?InventoryMovement $record) => $record?->created_at?->copy()->setTimezone(\Filament\Support\Facades\FilamentTimezone::get())->format('d/m/Y H:i') ?? '—'),
+            F\Placeholder::make('movement_creator')->label('Người thao tác')
+                ->content(fn (?InventoryMovement $record) => $record?->creator?->name ?? '—'),
             F\TextInput::make('change_qty')->label('Số lượng thay đổi'),
             F\Select::make('reason')->label('Loại')->options(\App\Services\InventoryService::REASONS),
             F\Textarea::make('note')->label('Ghi chú')->columnSpanFull(),
@@ -32,16 +37,16 @@ class InventoryMovementResource extends AdminResource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
+        return $table->stackedOnMobile()->recordAction(null)->recordUrl(null)->columns([
             T\TextColumn::make('created_at')->label('Thời gian')->dateTime('d/m/Y H:i')->sortable(),
             T\TextColumn::make('batch.variant.sku')->label('Mã hàng (SKU)')->searchable(),
             T\TextColumn::make('batch.batch_code')->label('Mã lô')->searchable(),
-            T\TextColumn::make('reason')->label('Loại')->formatStateUsing(fn (string $state) => \App\Services\InventoryService::REASONS[$state] ?? $state),
+            T\TextColumn::make('reason')->label('Loại')->wrap()->formatStateUsing(fn (string $state) => \App\Services\InventoryService::REASONS[$state] ?? $state),
             T\TextColumn::make('change_qty')->label('Thay đổi')->sortable(),
-            T\TextColumn::make('order.order_code')->label('Đơn hàng')
+            T\TextColumn::make('order.order_code')->label('Đơn hàng')->toggleable(isToggledHiddenByDefault: true)
                 ->url(fn (InventoryMovement $record) => $record->order_id ? OrderResource::getUrl('view', ['record' => $record->order_id]) : null),
-            T\TextColumn::make('creator.name')->label('Người thao tác'),
-        ])->filters([\Filament\Tables\Filters\SelectFilter::make('reason')->label('Loại')->options(\App\Services\InventoryService::REASONS)])->recordActions([\Filament\Actions\ViewAction::make()->label('Xem')])->toolbarActions([])
+            T\TextColumn::make('creator.name')->label('Người thao tác')->toggleable(isToggledHiddenByDefault: true),
+        ])->filters([\Filament\Tables\Filters\SelectFilter::make('reason')->label('Loại')->options(\App\Services\InventoryService::REASONS)])->recordActions([\Filament\Actions\ViewAction::make()->label('Xem')->button()->extraAttributes(['style' => 'min-height:44px'])])->toolbarActions([])
             ->defaultSort('created_at', 'desc');
     }
 

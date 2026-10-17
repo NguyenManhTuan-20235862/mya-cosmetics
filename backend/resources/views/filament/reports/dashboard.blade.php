@@ -11,7 +11,7 @@
             <div class="mya-reports__hero-inner">
                 <div>
                     <span class="mya-reports__eyebrow">Mya Cosmetics / Quản trị</span>
-                    <h1>Tình hình cửa hàng</h1>
+                    <h2>Tình hình cửa hàng</h2>
                     <p>Những việc đang chờ xử lý và giá trị đơn đã giao, gói gọn trong một nơi.</p>
                 </div>
                 <a class="mya-reports__hero-link" href="{{ \App\Filament\Pages\Reports::getUrl() }}">Báo cáo &amp; xuất CSV <span aria-hidden="true">↗</span></a>
@@ -56,12 +56,13 @@
                 $periodLabel = ['day' => 'ngày', 'week' => 'tuần', 'month' => 'tháng'][$report['order_flow']['unit']];
             @endphp
             <div class="mya-reports__section-heading"><h2 id="mya-flow-heading">Diễn biến đơn hàng</h2><p>Lượt chuyển trạng thái theo {{ $periodLabel }} · giờ Việt Nam</p></div>
-            <div class="flex flex-wrap gap-2" aria-label="Chọn nhanh khoảng ngày">
+            <div class="mya-reports__quick-ranges" role="group" aria-label="Chọn nhanh khoảng ngày">
     <x-filament::button type="button" color="gray" wire:click="dateRange('today')" wire:loading.attr="disabled">Hôm nay</x-filament::button>
     <x-filament::button type="button" color="gray" wire:click="dateRange('week')" wire:loading.attr="disabled">7 ngày gần đây</x-filament::button>
     <x-filament::button type="button" color="gray" wire:click="dateRange('month')" wire:loading.attr="disabled">Tháng này</x-filament::button>
 </div>
-            <form wire:submit="apply" class="mya-reports__filter">
+            <form wire:submit="apply" class="mya-reports__filter" aria-describedby="mya-date-scope">
+                <p id="mya-date-scope" class="mya-reports__hint mya-reports__filter-scope">Khoảng ngày áp dụng cho diễn biến đơn hàng và giá trị đơn đã giao. Số đơn theo trạng thái, kho và tư vấn luôn phản ánh hiện tại.</p>
                 <label class="mya-reports__field mya-reports__field--date">Từ ngày<input type="date" wire:model="from" required></label>
                 <label class="mya-reports__field mya-reports__field--date">Đến ngày<input type="date" wire:model="to" required></label>
                 <x-filament::button type="submit" wire:loading.attr="disabled" wire:target="apply">Xem biểu đồ</x-filament::button>
@@ -87,7 +88,7 @@
                             @endforeach
                         </div>
                     </div>
-                    <table class="sr-only"><caption>Lượt chuyển trạng thái đơn theo {{ $periodLabel }}</caption><thead><tr><th>Kỳ</th><th>Mới</th><th>Xác nhận</th><th>Đã giao</th><th>Đã hoàn</th></tr></thead><tbody>@foreach($flowPoints as $point)<tr><th>{{ $point['label'] }}</th><td>{{ $point['new'] }}</td><td>{{ $point['confirmed'] }}</td><td>{{ $point['delivered'] }}</td><td>{{ $point['returned'] }}</td></tr>@endforeach</tbody></table>
+                    <table class="mya-reports__sr-only"><caption>Lượt chuyển trạng thái đơn theo {{ $periodLabel }}</caption><thead><tr><th>Kỳ</th><th>Mới</th><th>Xác nhận</th><th>Đã giao</th><th>Đã hoàn</th></tr></thead><tbody>@foreach($flowPoints as $point)<tr><th>{{ $point['label'] }}</th><td>{{ $point['new'] }}</td><td>{{ $point['confirmed'] }}</td><td>{{ $point['delivered'] }}</td><td>{{ $point['returned'] }}</td></tr>@endforeach</tbody></table>
                 @endif
                 <p class="mya-reports__hint">Dựa trên lịch sử trạng thái; cùng một đơn có thể xuất hiện ở nhiều cột. Khi gộp theo tuần, nhãn là ngày thứ Hai và chỉ tính các ngày đã chọn.</p>
             </div>
@@ -162,7 +163,7 @@
                 @php
                     $deliveryPoints = $report['delivery_trend']['points'];
                     $deliveryMax = max(1, collect($deliveryPoints)->max('value') ?? 0);
-                    $deliveryWidth = max(620, count($deliveryPoints) * 36);
+                    $deliveryWidth = max(640, count($deliveryPoints) * 44);
                     $deliveryCoordinates = [];
                     foreach ($deliveryPoints as $index => $point) {
                         $deliveryCoordinates[] = [
@@ -192,7 +193,7 @@
                                 <div class="mya-reports__line-labels" style="grid-template-columns:repeat({{ count($deliveryPoints) }},minmax(0,1fr))" aria-hidden="true">@foreach($deliveryPoints as $point)<span>{{ $point['label'] }}</span>@endforeach</div>
                             </div>
                         </div>
-                        <table class="sr-only"><caption>Giá trị đơn đã giao theo {{ $periodLabel }}</caption><thead><tr><th>Kỳ</th><th>Giá trị đơn đã giao</th></tr></thead><tbody>@foreach($deliveryPoints as $point)<tr><th>{{ $point['label'] }}</th><td>{{ $point['value'] }} đồng</td></tr>@endforeach</tbody></table>
+                        <table class="mya-reports__sr-only"><caption>Giá trị đơn đã giao theo {{ $periodLabel }}</caption><thead><tr><th>Kỳ</th><th>Giá trị đơn đã giao</th></tr></thead><tbody>@foreach($deliveryPoints as $point)<tr><th>{{ $point['label'] }}</th><td>{{ $point['value'] }} đồng</td></tr>@endforeach</tbody></table>
                     @endif
                     <p class="mya-reports__hint">Gộp theo ngày giao ở giờ Việt Nam. Đơn chuyển sang hoàn không còn góp vào biểu đồ này; đây không phải tiền thực thu.</p>
                 </div>

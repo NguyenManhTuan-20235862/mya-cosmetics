@@ -12,7 +12,13 @@ class ImportProducts extends \Filament\Pages\Page
     #[Locked] public ?string $draftToken = null;
     public static function canAccess(): bool { return auth()->user()?->isAdmin() ?? false; }
     public function preview(): void {
-        abort_unless(self::canAccess(), 403); $this->validate(['csv' => 'required|file|mimes:csv,txt|max:2048']);
+        abort_unless(self::canAccess(), 403);
+        $this->validate(['csv' => 'required|file|mimes:csv,txt|max:2048'], [
+            'csv.required' => 'Vui lòng chọn file CSV sản phẩm trước khi xem trước.',
+            'csv.file' => 'File tải lên không hợp lệ. Vui lòng chọn lại file CSV.',
+            'csv.mimes' => 'Vui lòng chọn file CSV hoặc TXT mã hóa UTF-8.',
+            'csv.max' => 'File CSV không được vượt quá 2 MB.',
+        ]);
         try { $this->draftToken = app(ProductCsvService::class)->preview(auth()->user(), $this->csv->getRealPath()); }
         finally { if ($this->csv instanceof \Livewire\Features\SupportFileUploads\TemporaryUploadedFile) { $this->csv->delete(); } $this->csv = null; }
     }

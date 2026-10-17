@@ -54,22 +54,24 @@ class ContactMessageResource extends AdminResource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
+        return $table->stackedOnMobile()->recordAction(null)->recordUrl(null)->columns([
             T\TextColumn::make('created_at')->label('Ngày gửi')->dateTime('d/m/Y H:i')->sortable(),
-            T\TextColumn::make('name')->label('Khách hàng')->searchable(),
-            T\TextColumn::make('phone')->label('Điện thoại')->searchable()
+            T\TextColumn::make('name')->label('Khách hàng')->searchable()->wrap(),
+            T\TextColumn::make('phone')->label('Điện thoại')->searchable()->toggleable(isToggledHiddenByDefault: true)
                 ->formatStateUsing(fn ($state) => \App\Support\ContactMask::phone($state)),
-            T\TextColumn::make('email')->label('Email')->searchable()->toggleable()
+            T\TextColumn::make('email')->label('Email')->searchable()->toggleable(isToggledHiddenByDefault: true)
                 ->formatStateUsing(fn ($state) => \App\Support\ContactMask::email($state)),
-            T\TextColumn::make('product.name')->label('Sản phẩm'),
+            T\TextColumn::make('product.name')->label('Sản phẩm')->wrap()->toggleable(isToggledHiddenByDefault: true),
             T\TextColumn::make('status')->label('Trạng thái')->badge()->formatStateUsing(fn (string $state) => self::STATUSES[$state] ?? $state),
-            T\TextColumn::make('assignee.name')->label('Phụ trách'),
+            T\TextColumn::make('assignee.name')->label('Phụ trách')->wrap()->placeholder('Chưa phân công'),
         ])->filters([\Filament\Tables\Filters\SelectFilter::make('status')->label('Trạng thái')->options(self::STATUSES)])->recordActions([
             \Filament\Actions\Action::make('claim')->label('Nhận tư vấn')->requiresConfirmation()
+                ->button()->extraAttributes(['style' => 'min-height:44px'])
                 ->authorize(fn (ContactMessage $record) => auth()->user()?->isBackoffice() && $record->assigned_to === null && $record->status === 'new')
                 ->action(fn (ContactMessage $record, $livewire) => \App\Filament\Support\ActionValidation::run($livewire,
                     fn () => app(\App\Services\ConsultationService::class)->claim(auth()->user(), $record->id))),
             \Filament\Actions\EditAction::make()->label('Xem và xử lý')->databaseTransaction()
+                ->button()->extraAttributes(['style' => 'min-height:44px'])
                 ->fillForm(fn (ContactMessage $record) => app(\App\Services\ConsultationService::class)->details(auth()->user(), $record->id))
                 ->using(fn (ContactMessage $record, array $data, $livewire) => \App\Filament\Support\ActionValidation::run($livewire,
                     fn () => app(\App\Services\ConsultationService::class)->update(auth()->user(), $record->id, $data))),
