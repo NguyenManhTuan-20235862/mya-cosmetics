@@ -62,20 +62,25 @@ class InventoryBatchResource extends AdminResource
     public static function table(Table $table): Table
     {
         $days = app(\App\Services\SettingsService::class)->read()['expiry_warning_days'];
-        return $table->columns([
+        return $table->stackedOnMobile()->recordAction(null)->recordUrl(null)->columns([
             T\TextColumn::make('variant.sku')->label('Mã hàng (SKU)')->searchable(),
-            T\TextColumn::make('variant.product.name')->label('Sản phẩm')->searchable(),
+            T\TextColumn::make('variant.product.name')->label('Sản phẩm')->searchable()->wrap(),
             T\TextColumn::make('batch_code')->label('Mã lô')->searchable(),
             T\TextColumn::make('quantity')->label('Tồn')->sortable(),
             T\TextColumn::make('expiry_date')->label('Hạn dùng')->date('d/m/Y')->sortable(),
             T\TextColumn::make('expiry_alert')->label('Cảnh báo')->badge()->getStateUsing(fn (InventoryBatch $record) =>
                 $record->expiry_date->toDateString() < \App\Services\InventoryAlerts::today() ? 'Đã hết hạn' :
-                ($record->expiry_date->toDateString() <= now('Asia/Ho_Chi_Minh')->addDays($days)->toDateString() ? 'Sắp hết hạn' : 'Còn hạn')),
+                ($record->expiry_date->toDateString() <= now('Asia/Ho_Chi_Minh')->addDays($days)->toDateString() ? 'Sắp hết hạn' : 'Còn hạn'))
+                ->color(fn (string $state) => match ($state) {
+                    'Đã hết hạn' => 'danger',
+                    'Sắp hết hạn' => 'warning',
+                    default => 'success',
+                }),
         ])->filters([
             \Filament\Tables\Filters\Filter::make('expired')->label('Đã hết hạn')->query(fn ($query) => $query->where('expiry_date', '<', \App\Services\InventoryAlerts::today())),
             \Filament\Tables\Filters\Filter::make('expiring')->label('Sắp hết hạn')->query(fn ($query) => $query->whereBetween('expiry_date', [\App\Services\InventoryAlerts::today(), now('Asia/Ho_Chi_Minh')->addDays($days)->toDateString()])),
             \Filament\Tables\Filters\Filter::make('positive')->label('Còn tồn')->query(fn ($query) => $query->where('quantity', '>', 0)),
-        ])->recordActions([\Filament\Actions\EditAction::make()->label('Sửa')->databaseTransaction()
+        ])->recordActions([\Filament\Actions\EditAction::make()->label('Sửa')->button()->extraAttributes(['style' => 'min-height:44px'])->databaseTransaction()
             ->using(fn (InventoryBatch $record, array $data, $livewire) => \App\Filament\Support\ActionValidation::run($livewire,
                 fn () => app(\App\Services\InventoryService::class)->updateMetadata($record, $data, auth()->id()))), self::movementAction()])->toolbarActions([])
             ->defaultSort('created_at', 'desc');
@@ -89,6 +94,7 @@ class InventoryBatchResource extends AdminResource
     public static function movementAction(): \Filament\Actions\Action
     {
         return \Filament\Actions\Action::make('move')->label('Nhập / xuất')->icon('heroicon-o-arrows-right-left')
+            ->button()->extraAttributes(['style' => 'min-height:44px'])
             ->authorize(fn () => auth()->user()?->isBackoffice() ?? false)->schema([
                 F\Hidden::make('operation_key')->default(fn () => 'stock:' . \Illuminate\Support\Str::uuid()),
                 F\Placeholder::make('batch_context')->label('Lô đang thao tác')->content(fn(InventoryBatch $record)=>($record->variant->product->name??'').' — '.$record->variant->name.' · '.$record->batch_code.' · HSD '.$record->expiry_date->format('d/m/Y')),

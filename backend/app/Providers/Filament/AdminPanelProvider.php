@@ -7,6 +7,7 @@ class AdminPanelProvider extends PanelProvider {
         return $panel->default()->id('admin')->path('admin')->login()->databaseTransactions()
             ->multiFactorAuthentication([\Filament\Auth\MultiFactor\App\AppAuthentication::make()->recoverable()->brandName('Mya Cosmetics')->codeWindow(1)])
             ->sidebarCollapsibleOnDesktop()
+            ->defaultAvatarProvider(\App\Support\LocalAvatarProvider::class)
             ->brandName('Mya Cosmetics')->profile(\App\Filament\Pages\EditProfile::class, isSimple: false)
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->pages([\App\Filament\Pages\ShopSettings::class, \App\Filament\Pages\StockAlerts::class, \App\Filament\Pages\ImportProducts::class, \App\Filament\Pages\Reports::class])

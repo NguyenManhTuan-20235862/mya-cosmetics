@@ -30,7 +30,8 @@ class PostResource extends AdminResource
             F\Select::make('author_id')->label('Tác giả')->relationship('author', 'name',
                 modifyQueryUsing: fn (Builder $query) => $query->whereIn('role', ['admin', 'staff']))
                 ->searchable()->preload()->default(fn () => auth()->id()),
-            F\Toggle::make('is_published')->label('Xuất bản')->default(false),
+            F\Toggle::make('is_published')->label('Cho phép xuất bản')->default(false)
+                ->helperText('Bài chỉ công khai khi bật và đến ngày xuất bản. Ngày trong tương lai là hẹn lịch.'),
             F\DateTimePicker::make('published_at')->label('Ngày xuất bản')
                 ->helperText('Tự đặt thời gian hiện tại khi xuất bản lần đầu nếu để trống.'),
         ])->columns(2);
@@ -38,14 +39,24 @@ class PostResource extends AdminResource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
-            T\TextColumn::make('title')->label('Tiêu đề')->searchable()->sortable(),
-            T\TextColumn::make('author.name')->label('Tác giả'),
-            T\IconColumn::make('is_published')->label('Xuất bản')->boolean(),
+        return $table->stackedOnMobile()->recordAction(null)->recordUrl(null)->columns([
+            T\TextColumn::make('title')->label('Tiêu đề')->searchable()->sortable()->wrap(),
+            T\TextColumn::make('author.name')->label('Tác giả')->wrap()->toggleable(isToggledHiddenByDefault: true),
+            T\TextColumn::make('publication_status')->label('Trạng thái')
+                ->getStateUsing(fn (Post $record) => !$record->is_published || !$record->published_at
+                    ? 'Bản nháp' : ($record->published_at->isFuture() ? 'Hẹn lịch' : 'Đang công khai'))
+                ->badge()->color(fn (string $state) => match ($state) {
+                    'Đang công khai' => 'success',
+                    'Hẹn lịch' => 'warning',
+                    default => 'gray',
+                }),
             T\TextColumn::make('published_at')->label('Ngày xuất bản')->dateTime('d/m/Y H:i')->sortable(),
-        ])->filters([\Filament\Tables\Filters\TernaryFilter::make('is_published')->label('Xuất bản'),
+        ])->filters([\Filament\Tables\Filters\TernaryFilter::make('is_published')->label('Cho phép xuất bản'),
             \Filament\Tables\Filters\SelectFilter::make('author')->label('Tác giả')->relationship('author', 'name')])
-            ->recordActions([\Filament\Actions\ViewAction::make()->label('Xem nội dung'), \Filament\Actions\EditAction::make()->label('Sửa')->databaseTransaction()])->toolbarActions([])
+            ->recordActions([
+                \Filament\Actions\ViewAction::make()->label('Xem nội dung')->button()->extraAttributes(['style' => 'min-height:44px']),
+                \Filament\Actions\EditAction::make()->label('Sửa')->button()->extraAttributes(['style' => 'min-height:44px'])->databaseTransaction(),
+            ])->toolbarActions([])
             ->defaultSort('created_at', 'desc');
     }
 

@@ -47,27 +47,27 @@ class CategoryResource extends AdminResource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
+        return $table->stackedOnMobile()->columns([
             T\ImageColumn::make('image_path')->label('Ảnh')->getStateUsing(fn(Category $record)=>$record->image_path ? route('admin.media',['path'=>$record->image_path]) : null)->imageSize(48),
-            T\TextColumn::make('name')->label('Tên')->searchable()->sortable(),
+            T\TextColumn::make('name')->label('Tên')->wrap()->searchable()->sortable(),
             T\TextColumn::make('parent.name')->label('Danh mục cha')->visible(fn($livewire)=>$livewire->activeTab==='children'),
             T\TextColumn::make('children_count')->counts('children')->label('Danh mục con')->visible(fn($livewire)=>$livewire->activeTab!=='children'),
             T\TextColumn::make('products_count')->counts('products')->label('Sản phẩm trực tiếp'),
-            T\TextColumn::make('sort_order')->label('Thứ tự')->sortable(),
+            T\TextColumn::make('sort_order')->label('Thứ tự')->sortable()->toggleable(isToggledHiddenByDefault: true),
             T\IconColumn::make('is_active')->label('Hoạt động')->boolean(),
-        ])->filters([
+        ])->recordAction(null)->recordUrl(null)->filters([
             \Filament\Tables\Filters\SelectFilter::make('parent_id')->label('Danh mục cha')->options(fn()=>Category::whereNull('parent_id')->orderBy('sort_order')->pluck('name','id')->all())->searchable()
                 ->visible(fn($livewire)=>$livewire->activeTab==='children'),
             \Filament\Tables\Filters\TernaryFilter::make('is_active')->label('Hoạt động'),
-        ])->recordActions([
-            \Filament\Actions\Action::make('children')->label('Xem danh mục con')->icon('heroicon-o-folder-open')->visible(fn(Category $record)=>$record->parent_id===null)
+        ])->recordActions([\Filament\Actions\ActionGroup::make([
+            \Filament\Actions\Action::make('children')->label('Xem danh mục con')->extraAttributes(['style' => 'min-height:44px'])->icon('heroicon-o-folder-open')->visible(fn(Category $record)=>$record->parent_id===null)
                 ->action(fn(Category $record,$livewire)=>$livewire->showChildren($record->id)),
-            \Filament\Actions\Action::make('banners')->label('Quản lý banner')->icon('heroicon-o-photo')
+            \Filament\Actions\Action::make('banners')->label('Quản lý banner')->extraAttributes(['style' => 'min-height:44px'])->icon('heroicon-o-photo')
                 ->visible(fn()=>BannerResource::canViewAny())->url(fn(Category $record)=>self::bannerUrl($record)),
-            \Filament\Actions\ViewAction::make()->label('Xem'), \Filament\Actions\EditAction::make()->label('Sửa')->databaseTransaction()
+            \Filament\Actions\ViewAction::make()->label('Xem')->extraAttributes(['style' => 'min-height:44px']), \Filament\Actions\EditAction::make()->label('Sửa')->extraAttributes(['style' => 'min-height:44px'])->databaseTransaction()
                 ->extraModalFooterActions(fn(Category $record)=>BannerResource::canViewAny() ? [\Filament\Actions\Action::make('categoryBanners')
                     ->label('Quản lý banner của danh mục này')->url(self::bannerUrl($record))->color('gray')->openUrlInNewTab()] : []),
-        ])->toolbarActions([])
+        ])->label('Thao tác')->button()->extraAttributes(['style' => 'min-height:44px'])])->toolbarActions([])
             ->defaultSort('sort_order', 'asc');
     }
 

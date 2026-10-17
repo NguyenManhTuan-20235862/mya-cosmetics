@@ -45,15 +45,17 @@ class EmployeeResource extends AdminResource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
-            T\TextColumn::make('name')->label('Tên')->searchable(),
-            T\TextColumn::make('email')->label('Email')->searchable(),
+        return $table->stackedOnMobile()->recordAction(null)->recordUrl(null)->columns([
+            T\TextColumn::make('name')->label('Tên')->searchable()->wrap(),
+            T\TextColumn::make('email')->label('Email')->searchable()->wrap(),
             T\TextColumn::make('role')->label('Vai trò')->badge()
                 ->formatStateUsing(fn ($state) => $state === 'admin' ? 'Chủ shop' : 'Nhân viên'),
             T\IconColumn::make('is_active')->label('Hoạt động')->boolean(),
-            T\TextColumn::make('last_login_at')->label('Đăng nhập gần nhất')->dateTime('d/m/Y H:i'),
+            T\TextColumn::make('last_login_at')->label('Đăng nhập gần nhất')->dateTime('d/m/Y H:i')
+                ->placeholder('Chưa đăng nhập')->toggleable(isToggledHiddenByDefault: true),
         ])->recordActions([
             EditAction::make()->label('Sửa')->databaseTransaction()
+                ->button()->extraAttributes(['style' => 'min-height:44px'])
                 ->using(fn (User $record, array $data, $livewire) => \App\Filament\Support\ActionValidation::run($livewire,
                     fn () => app(AccountService::class)->saveEmployee(auth()->user(), $data, $record))),
         ])->toolbarActions([])->defaultSort('id');

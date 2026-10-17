@@ -73,17 +73,17 @@ class OrderResource extends AdminResource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
-            T\TextColumn::make('order_code')->label('Mã đơn')->searchable(),
-            T\TextColumn::make('created_at')->label('Ngày tạo')->dateTime('d/m/Y H:i')->sortable(),
+        return $table->stackedOnMobile()->columns([
+            T\TextColumn::make('order_code')->label('Mã đơn')->wrap()->extraAttributes(['style' => 'overflow-wrap:anywhere;max-width:14rem'])->searchable(),
+            T\TextColumn::make('created_at')->label('Ngày tạo')->dateTime('d/m/Y H:i')->sortable()->toggleable(isToggledHiddenByDefault: true),
             T\TextColumn::make('status')->label('Trạng thái')->badge()->formatStateUsing(fn ($state) => OrderService::STATUSES[$state] ?? $state),
-            T\TextColumn::make('receiver_name')->label('Người nhận'),
-            T\TextColumn::make('receiver_phone')->label('Điện thoại')->formatStateUsing(fn ($state) => \App\Support\ContactMask::phone($state)),
-            T\TextColumn::make('shipping_address.province')->label('Tỉnh / thành'),
-            T\TextColumn::make('shipping_address.ward')->label('Phường / xã'),
-            T\TextColumn::make('items_sum_quantity')->label('Số món'),
+            T\TextColumn::make('receiver_name')->label('Người nhận')->wrap(),
+            T\TextColumn::make('receiver_phone')->label('Điện thoại')->formatStateUsing(fn ($state) => \App\Support\ContactMask::phone($state))->toggleable(isToggledHiddenByDefault: true),
+            T\TextColumn::make('shipping_address.province')->label('Tỉnh / thành')->toggleable(isToggledHiddenByDefault: true),
+            T\TextColumn::make('shipping_address.ward')->label('Phường / xã')->toggleable(isToggledHiddenByDefault: true),
+            T\TextColumn::make('items_sum_quantity')->label('Số món')->toggleable(isToggledHiddenByDefault: true),
             T\TextColumn::make('total')->label('Tổng tiền')->money('VND')->sortable(),
-            T\TextColumn::make('shipping_fee_status')->label('Phí giao')->badge()->formatStateUsing(fn($state)=>$state==='pending' ? 'Chưa chốt (tổng dự kiến)' : 'Đã chốt'),
+            T\TextColumn::make('shipping_fee_status')->label('Phí giao')->wrap()->formatStateUsing(fn($state)=>$state==='pending' ? 'Chưa chốt (tổng dự kiến)' : 'Đã chốt'),
             T\TextColumn::make('tracking_code')->label('Vận đơn')->searchable()->toggleable(isToggledHiddenByDefault: true),
         ])->filters([
             Filters\Filter::make('pending_shipping')->label('Đơn mới cần chốt phí giao')->query(fn(Builder $query)=>$query->where('status','new')->where('shipping_fee_status','pending')),
@@ -95,8 +95,8 @@ class OrderResource extends AdminResource
                     ->when($data['to'] ?? null, fn ($q, $day) => $q->whereDate('created_at', '<=', $day))),
             Filters\Filter::make('sku')->schema([F\TextInput::make('sku')->label('Mã hàng (SKU)')])
                 ->query(fn (Builder $query, array $data) => $query->when($data['sku'] ?? null, fn ($q, $sku) => $q->whereHas('items', fn ($i) => $i->where('sku', 'ilike', '%' . $sku . '%')))),
-        ])->recordUrl(fn (Order $record) => self::getUrl('view', ['record' => $record]))
-            ->recordActions([ViewAction::make()->label('Chi tiết')->url(fn (Order $record) => self::getUrl('view', ['record' => $record]))])
+        ])->recordUrl(null)->recordAction(null)
+            ->recordActions([ViewAction::make()->label('Chi tiết')->button()->extraAttributes(['style' => 'min-height:44px'])->url(fn (Order $record) => self::getUrl('view', ['record' => $record]))])
             ->toolbarActions([self::bulkTransition('confirmed', 'new', 'Xác nhận các đơn đã chọn'), self::bulkTransition('packing', 'confirmed', 'Đóng gói các đơn đã chọn')])
             ->defaultSort('created_at', 'desc')->poll('20s');
     }
