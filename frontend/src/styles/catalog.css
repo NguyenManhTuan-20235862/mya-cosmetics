@@ -1,7 +1,13 @@
 @layer shop-catalog {
-  .catalog-child-categories { margin: 24px 0 32px; }
-  .catalog-child-categories .category-grid > a { min-width: 0; }
-  .catalog-child-categories .category-grid > a > span { display: flex; justify-content: space-between; gap: 12px; padding-top: 12px; font-size: 13px; }
+  .catalog-child-categories { margin: 20px 0 24px; }
+  .catalog-child-grid { display: grid; grid-template-columns: repeat(auto-fill, 240px); gap: 20px; }
+  .catalog-child-grid > a { min-width: 0; }
+  .catalog-child-grid .product-image { aspect-ratio: 4 / 3; }
+  .catalog-child-grid > a > span { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding-block: 10px; font-size: 16px; font-weight: 600; line-height: 1.5; }
+  .catalog-child-grid > a > span > span { color: var(--rose); }
+  .catalog-child-grid > a:hover > span { color: var(--rose); }
+  @media (max-width: 768px) { .catalog-child-grid { grid-template-columns: repeat(auto-fill, 220px); gap: 16px; } }
+  @media (max-width: 480px) { .catalog-child-categories { margin-block: 16px; } .catalog-child-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 372px; } .catalog-child-grid > a > span { font-size: 14px; } }
 /* Product discovery: shared across listing, category and search routes. */
 .desktop-nav a { color: var(--ink); }
 .desktop-nav a:last-child, .desktop-nav a[aria-current=page] { color: var(--rose); }
