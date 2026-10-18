@@ -5,9 +5,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 class PublicCatalog {
     public function available(): Builder {
-        return Product::where('is_active',true)
-            ->where(fn($q)=>$q->whereNull('brand_id')->orWhereHas('brand',fn($b)=>$b->where('is_active',true)))
-            ->where(fn($q)=>$q->whereNull('category_id')->orWhereHas('category',fn($c)=>$c->visibleOnStorefront()))
+        return Product::availableForSale()
             ->whereHas('variants',fn($v)=>$v->where('is_active',true));
     }
     public function variantLoad($v,bool $detail=true) {

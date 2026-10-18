@@ -4,6 +4,14 @@
 
 Cập nhật 12/10/2026. Trang dùng ngay: http://localhost:8080/admin/orders. Admin và staff hoạt động đều được vận hành đơn. Đã có cả form tạo đơn nội bộ và checkout/API đặt hàng từ Next.js; xem [tích hợp](fe-be-integration.md). Đơn website có thể chờ chủ shop chốt phí giao; hướng dẫn thao tác hiện tại ở [admin-usability.md](admin-usability.md). Không có thanh toán hoặc Zalo.
 
+## Danh mục và điều kiện được bán (18/10/2026)
+
+Catalog, báo giá/đặt hàng website, tạo đơn nội bộ và xác nhận đơn dùng chung `Product::availableForSale()`: sản phẩm và thương hiệu (nếu có) phải hoạt động; danh mục trực tiếp và cha (nếu có) phải hiển thị theo `Category::visibleOnStorefront()`. Cây hiện tại có tối đa hai cấp. Sản phẩm không gắn danh mục/thương hiệu vẫn hợp lệ; SKU phải hoạt động, kho được kiểm tra riêng.
+
+Tắt cha sẽ chặn cả sản phẩm trong danh mục con, kể cả giỏ/báo giá có từ trước. Tắt danh mục con hoặc danh mục gốc cũng chặn tạo mới và xác nhận. Khi bị từ chối, đơn vẫn Mới; transaction hoàn tác toàn bộ phân bổ lô, tồn kho, lượt coupon và lịch sử. Bật lại danh mục cho phép tiếp tục nếu các điều kiện còn lại vẫn hợp lệ.
+
+Điều chỉnh dòng đã có giữ snapshot giá/tên/ảnh cũ; xác nhận luôn kiểm lại điều kiện được bán. Retry bằng cùng khóa và cùng nội dung của đơn website đã lưu vẫn trả đơn cũ dù danh mục hiện đã tắt, để khách khôi phục kết quả mà không tạo thêm đơn. Thay đổi này không cần migration.
+
 ## Cách dùng
 
 1. Tạo sản phẩm/SKU và nhập lô ở các mục catalog/kho hiện có. SKU phải hoạt động, có giá; xác nhận đơn cần đủ hàng còn hạn. Staff nhận lô mới không cần biết giá nhập; giá chưa ghi nhận là 0, admin bổ sung sau.
@@ -39,6 +47,10 @@ Mã giảm giá đã triển khai cho customer hoạt động: quote khi new, ti
 Thông báo đơn mới hiện là badge/tab và toast khi danh sách đang mở; chưa phải push toàn panel hoặc thông báo ngoài ứng dụng. Số đếm tăng có thể không phát toast nếu đồng thời có đơn khác rời trạng thái Mới; tab Mới vẫn là nguồn kiểm tra. Hoàn từng phần và bảng returns chưa triển khai. Checkout Next.js và báo cáo/CSV đã có; xem [tích hợp](fe-be-integration.md) và [báo cáo](reports.md).
 
 ## Kiểm chứng
+
+**Lần kiểm tra 18/10/2026 — điều kiện danh mục:** chạy trên image PHP build từ nhánh sửa, PostgreSQL 16.10 và Redis 7.4.6 tạm riêng, không dùng DB/Redis ứng dụng. Mã trước sửa tái hiện lỗi chấp nhận báo giá khi cha tắt. Sau sửa, PHP syntax của 5 file thay đổi và `tools/storefront-smoke.php`, `tools/order-smoke.php`, `tools/storefront-http-smoke.php` đều đạt. Đã kiểm cha/con/gốc tắt, báo giá cũ, tạo nội bộ, xác nhận, rollback đơn nhiều SKU, bật lại, snapshot và retry đơn đã lưu. Fixtures rollback; container/network/volume và image test được dọn sau chạy. Không kiểm browser/production trong lần này.
+
+Các lệnh và kết quả còn lại trong mục này là hướng dẫn/kết quả từ giai đoạn 2, không phải toàn bộ lệnh đã chạy lại ngày 18/10. Khi kiểm tra có ghi, ưu tiên môi trường tạm riêng theo [quy tắc backend](../backend/AGENTS.md).
 
 ```powershell
 docker compose exec php php tools/order-smoke.php

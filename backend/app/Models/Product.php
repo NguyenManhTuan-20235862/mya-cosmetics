@@ -2,6 +2,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -13,6 +14,13 @@ class Product extends Model
     protected function casts(): array
     {
         return ['attributes' => \App\Casts\JsonObject::class, 'skin_types' => \App\Casts\PostgresTextArray::class, 'is_active' => 'boolean', 'is_featured' => 'boolean'];
+    }
+    /** Shared publication rules; null brand/category remain valid. Stock is checked separately. */
+    public function scopeAvailableForSale(Builder $query): Builder
+    {
+        return $query->where('is_active', true)
+            ->where(fn ($q) => $q->whereNull('brand_id')->orWhereHas('brand', fn ($brand) => $brand->where('is_active', true)))
+            ->where(fn ($q) => $q->whereNull('category_id')->orWhereHas('category', fn ($category) => $category->visibleOnStorefront()));
     }
     public function brand(): BelongsTo { return $this->belongsTo(Brand::class); }
     public function category(): BelongsTo { return $this->belongsTo(Category::class); }
