@@ -45,14 +45,14 @@ class OrderStatusService
         $items = $order->items()->orderBy('variant_id')->orderBy('id')->get();
         $ids = $items->pluck('variant_id')->unique()->sort()->values()->all();
         // Uniform locking order; FEFO sorting is applied only after locking.
-        $variants = ProductVariant::with(['product.brand', 'product.category'])->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $variants = ProductVariant::where('is_active', true)
+            ->whereHas('product', fn ($product) => $product->availableForSale())
+            ->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
         $batches = InventoryBatch::whereIn('variant_id', $ids)->orderBy('id')->lockForUpdate()->get();
         $inventory = app(InventoryService::class);
         foreach ($items as $item) {
             $variant = $variants->get($item->variant_id);
-            if (!$variant || !$variant->is_active || !$variant->product->is_active ||
-                ($variant->product->brand && !$variant->product->brand->is_active) ||
-                ($variant->product->category && !$variant->product->category->is_active)) {
+            if (!$variant) {
                 app(OrderService::class)->invalid('SKU đã ngừng bán; không thể xác nhận.');
             }
             if ($item->batch_id) { app(OrderService::class)->invalid('Đơn mới đã có phân bổ lô; cần đối soát.'); }

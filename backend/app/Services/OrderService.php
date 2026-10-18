@@ -76,10 +76,9 @@ class OrderService
             if ($old) {
                 $snapshot = $old->only(['product_id', 'variant_id', 'product_name', 'variant_name', 'sku', 'image_path', 'unit_price']);
             } else {
-                $variant = ProductVariant::with(['product.brand', 'product.category', 'product.images', 'images'])->find($id);
-                if (!$variant || !$variant->is_active || !$variant->product->is_active ||
-                    ($variant->product->brand && !$variant->product->brand->is_active) ||
-                    ($variant->product->category && !$variant->product->category->is_active)) {
+                $variant = ProductVariant::with(['product.images', 'images'])->where('is_active', true)
+                    ->whereHas('product', fn ($product) => $product->availableForSale())->find($id);
+                if (!$variant) {
                     $this->invalid('SKU không tồn tại hoặc đã ngừng bán.');
                 }
                 $snapshot = ['product_id' => $variant->product_id, 'variant_id' => $variant->id,
