@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\{DB,Auth,Cache};
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 function check(bool $ok,string $msg):void{if(!$ok)throw new RuntimeException($msg);}
-function reject(callable $f,int $status=422):void{try{$f();}catch(\Illuminate\Validation\ValidationException $e){check($status===422,'Wrong validation');return;}catch(\Symfony\Component\HttpKernel\Exception\HttpException $e){check($e->getStatusCode()===$status,'Wrong status '.$e->getStatusCode());return;}catch(\Illuminate\Database\Eloquent\ModelNotFoundException $e){check($status===404,'Wrong not found');return;}throw new RuntimeException('Invalid request accepted');}
+function reject(callable $f,int $status=422,string $label='Invalid request accepted'):void{try{$f();}catch(\Illuminate\Validation\ValidationException $e){check($status===422,'Wrong validation');return;}catch(\Symfony\Component\HttpKernel\Exception\HttpException $e){check($e->getStatusCode()===$status,'Wrong status '.$e->getStatusCode());return;}catch(\Illuminate\Database\Eloquent\ModelNotFoundException $e){check($status===404,'Wrong not found');return;}throw new RuntimeException($label);}
 function req(array $data=[],?M\User $u=null,string $secret=''):Request{$r=Request::create('/api/v1','POST',$data,['mya_guest'=>$secret ?: str_repeat('a',64)]);app()->instance('request',$r);$r->setUserResolver(fn()=>$u);return $r;}
 $suffix=bin2hex(random_bytes(6));$quoteKeys=[];DB::beginTransaction();
 try{
@@ -45,5 +45,66 @@ try{
     $post=M\Post::create(['title'=>'Published','slug'=>'post-'.$suffix,'content'=>'Body','is_published'=>true,'published_at'=>now()->subMinute()]);check($ctl->postDetail($post->slug)['data']['content']==='Body','Published post missing');$post->update(['published_at'=>now()->addDay()]);reject(fn()=>$ctl->postDetail($post->slug),404);
     app(StorefrontSession::class)->merge(req([],$u),$u);check($ctl->cart(req([],$u))['data']['entries'][0]['quantity']===1,'Guest merge quantity wrong');app(StorefrontSession::class)->merge(req([],$u),$u);check($ctl->cart(req([],$u))['data']['entries'][0]['quantity']===1,'Guest merge repeated');
     check($ctl->checkoutResult(req(),$key)['data']['id']===$order->id,'Lost response lookup failed');reject(fn()=>$ctl->checkoutResult(req([],null,str_repeat('b',64)),$key),404);
+    // Existing carts/quotes and new orders must obey the same parent/child visibility.
+    $parent=M\Category::create(['name'=>'Order parent probe','slug'=>'order-parent-'.$suffix,'is_active'=>true]);
+    $child=M\Category::create(['name'=>'Order child probe','slug'=>'order-child-'.$suffix,'parent_id'=>$parent->id,'is_active'=>true]);
+    $probe=M\Product::create(['name'=>'Order category probe','slug'=>'order-category-'.$suffix,'category_id'=>$child->id,'is_active'=>true]);
+    $sku=$probe->variants()->create(['sku'=>'BRANCH-'.$suffix,'name'=>'Default','price'=>100000,'is_active'=>true]);
+    $stock=app(InventoryService::class)->receive(['variant_id'=>$sku->id,'batch_code'=>'BRANCH-'.$suffix,'expiry_date'=>now()->addYear()->toDateString()],10,$admin->id);
+    $branchInput=array_replace($input,['items'=>[['variant_id'=>$sku->id,'quantity'=>2]]]);
+    foreach(['parent','child','root-category'] as $case){
+        $probe->update(['category_id'=>$case==='root-category' ? $parent->id : $child->id]);
+        $secret=bin2hex(random_bytes(32));
+        $branchRequest=fn(array $data=[])=>req($data,null,$secret);
+        $ctl->putCart($branchRequest(['quantity'=>2]),$sku->id);
+        $branchQuote=$service->quote($branchRequest($branchInput));$quoteKeys[]=$branchQuote['quote_id'];
+        $createInput=$branchInput+['quote_id'=>$branchQuote['quote_id'],'request_key'=>(string)Str::uuid()];
+        $internalInput=$branchInput+['shipping_fee'=>0,'idempotency_key'=>(string)Str::uuid()];
+        $draft=$os->create($admin,$internalInput);
+        $node=$case==='child' ? $child : $parent;
+        $node->update(['is_active'=>false]);
+        check(!$catalog->available()->whereKey($probe->id)->exists(),'Hidden category leaked catalog: '.$case);
+        reject(fn()=>$service->quote($branchRequest($branchInput)),422,'Hidden category accepted at checkout quote: '.$case);
+        $orderCount=M\Order::count();
+        reject(fn()=>$service->create($branchRequest($createInput)),422,'Stale quote created an order from hidden category: '.$case);
+        reject(fn()=>$os->create($admin,array_replace($internalInput,['idempotency_key'=>(string)Str::uuid()])),422,'Internal order accepted hidden category: '.$case);
+        check(M\Order::count()===$orderCount && $ctl->cart($branchRequest())['data']['entries'][0]['quantity']===2,'Rejected checkout changed orders/cart: '.$case);
+        check(!DB::table('checkout_requests')->where('request_key',$createInput['request_key'])->exists(),'Rejected checkout saved replay result: '.$case);
+        reject(fn()=>app(OrderStatusService::class)->transition($admin,$draft->id,'new','confirmed'),422,'Hidden category accepted at confirmation: '.$case);
+        check($draft->refresh()->status==='new' && $draft->statusHistory()->count()===1 && $draft->inventoryMovements()->count()===0 && $draft->items()->whereNotNull('batch_id')->count()===0 && $stock->refresh()->quantity===10,'Rejected confirmation mutated stock/history/allocation: '.$case);
+        // An adjustment may keep snapshots; it must not reprice old lines.
+        $snapshot=$os->quote($admin,$internalInput,$draft);
+        check($snapshot['total']===200000,'Hidden category changed an existing price snapshot.');
+        $node->update(['is_active'=>true]);
+        check($catalog->available()->whereKey($probe->id)->exists(),'Re-enabled category stayed hidden.');
+        $created=$service->create($branchRequest($createInput));
+        check($created->status==='new' && $stock->refresh()->quantity===10,'Re-enabled checkout failed or reserved stock.');
+        app(OrderStatusService::class)->transition($admin,$draft->id,'new','confirmed');
+        check($stock->refresh()->quantity===8,'Re-enabled confirmation did not allocate stock.');
+        app(OrderStatusService::class)->transition($admin,$draft->id,'confirmed','cancelled',['reason'=>'Synthetic branch cleanup']);
+        check($stock->refresh()->quantity===10,'Cancelled fixture did not restore stock.');
+        $node->update(['is_active'=>false]);
+        check($service->create($branchRequest($createInput))->id===$created->id,'Hidden category blocked recovery of an already saved order.');
+        $node->update(['is_active'=>true]);
+    }
+    // Put the hidden SKU last so a valid line is allocated before rejection.
+    $hiddenProduct=strcmp($v->id,$sku->id)>0 ? $p : $probe;
+    $visibleProduct=$hiddenProduct->id===$p->id ? $probe : $p;
+    $hiddenProduct->update(['category_id'=>$child->id]);$visibleProduct->update(['category_id'=>null]);
+    $mixedInput=$branchInput+['shipping_fee'=>0,'idempotency_key'=>(string)Str::uuid()];
+    $mixedInput['items']=[['variant_id'=>$v->id,'quantity'=>1],['variant_id'=>$sku->id,'quantity'=>1]];
+    $mixed=$os->create($admin,$mixedInput);$oldStock=$batch->refresh()->quantity;
+    $parent->update(['is_active'=>false]);
+    reject(fn()=>app(OrderStatusService::class)->transition($admin,$mixed->id,'new','confirmed'),422,'Mixed order accepted a hidden branch.');
+    check($mixed->refresh()->status==='new' && $mixed->statusHistory()->count()===1 && $mixed->inventoryMovements()->count()===0 && $mixed->items()->whereNotNull('batch_id')->count()===0 && $batch->refresh()->quantity===$oldStock && $stock->refresh()->quantity===10,'Mixed-order rejection did not roll back earlier allocations.');
+    $parent->update(['is_active'=>true]);$p->update(['category_id'=>null]);$probe->update(['category_id'=>$child->id]);
+    $brand=M\Brand::create(['name'=>'Order brand probe','slug'=>'order-brand-'.$suffix,'is_active'=>false]);
+    $probe->update(['brand_id'=>$brand->id]);
+    reject(fn()=>$service->quote(req($branchInput)),422,'Inactive brand accepted after shared visibility change.');
+    $probe->update(['brand_id'=>null]);$sku->update(['is_active'=>false]);
+    reject(fn()=>$service->quote(req($branchInput)),422,'Inactive SKU accepted after shared visibility change.');
+    $sku->update(['is_active'=>true]);$probe->update(['is_active'=>false]);
+    reject(fn()=>$service->quote(req($branchInput)),422,'Inactive product accepted after shared visibility change.');
+    echo "PASS: parent/child/root visibility blocks quote, stale checkout, internal create and confirmation; unchanged cart/stock/history; reactivation, snapshots and durable replay preserved\n";
     echo "PASS: catalog, guest/customer cart+checkout, durable replay+ownership, pending shipping/FEFO, address/wishlist, reviews, contact idempotency, published posts; fixtures rolled back\n";
 }finally{DB::rollBack();Auth::logout();foreach($quoteKeys as $id)Cache::forget('checkout:quote:'.$id);}
