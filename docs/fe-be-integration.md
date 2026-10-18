@@ -31,7 +31,7 @@ URL: shop `http://localhost:3000`, API health `http://localhost:8080/api/v1/heal
 
 `STOREFRONT_MODE=live` ở env gốc (Compose) và frontend. `preview` là chế độ duyệt fixture tách riêng; không chuyển ID/giỏ/tài khoản DEMO vào DB. Đổi chế độ bằng `docker compose up -d --force-recreate frontend`. Môi trường production cố định live. SSR dùng `API_URL=http://nginx/api/v1`; browser dùng `NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1`.
 
-Admin và customer cùng dùng web session trong v1. Mở shop bằng trình duyệt/profile khác với admin để thử customer/guest. Endpoint customer không biến admin thành customer hoặc tự logout admin. Không lưu password/token/địa chỉ/order snapshot vào localStorage trong live mode. SessionStorage chỉ giữ request UUID và hash của checkout chưa rõ kết quả.
+Admin và customer cùng dùng web session trong v1. Mở shop bằng trình duyệt/profile khác với admin để thử customer/guest. Endpoint customer không biến admin thành customer hoặc tự logout admin. Không lưu password/token/địa chỉ/order snapshot vào localStorage trong live mode. SessionStorage chỉ giữ request UUID của checkout chưa rõ kết quả; vẫn đọc được bản pending cũ có thêm hash.
 
 ## Luồng đơn website
 
@@ -46,6 +46,12 @@ Admin và customer cùng dùng web session trong v1. Mở shop bằng trình duy
 Guest không dùng coupon/điểm. Tài khoản mới không tự nhận đơn guest cũ. Đơn guest đọc được bằng cookie đã đặt trong tối đa 30 ngày; mất cookie không thể lấy lại chỉ bằng mã/SĐT. Đây là giới hạn kỹ thuật của v1, chưa có luồng xác minh số điện thoại.
 
 Khóa checkout unique theo chủ + UUID; cùng key/nội dung trả lại đơn đã lưu kể cả quote hết hạn, khác nội dung trả 409. Khi timeout/500, giữ giỏ và cùng key, không tuyên bố chắc chắn thất bại. Khi tải lại checkout, API tra cứu kết quả theo key và chủ. Sau thành công chỉ trừ các lượng đã duyệt khỏi giỏ, giữ lượng thêm sau đó.
+
+Sửa khôi phục checkout ngày 18/10/2026: frontend tra cứu pending trước mỗi lần kiểm tra/gửi lại đơn, kể cả khách đã sửa người nhận hoặc quote đã hết hạn. Không thay khóa pending khi sửa nội dung hoặc tính lại quote. GET kết quả trả 404 chỉ có nghĩa chưa thấy đơn ở thời điểm đó, không phải bằng chứng request trước chắc chắn thất bại; lần POST tiếp theo vẫn dùng khóa cũ. Nếu request trước commit muộn, backend giữ nguyên quy tắc 409 khi nội dung khác; frontend tra cứu lại để mở đúng đơn cũ thay vì tạo yêu cầu với khóa mới. Chỉ bỏ pending sau khi nhận được đơn thành công; lỗi làm mới giỏ không biến đơn đã lưu thành thất bại. Có nút **Kiểm tra kết quả đơn trước** khi còn pending, cả lúc giỏ đã trống. Đơn khôi phục giữ thông tin đã lưu trên server; sửa form sau timeout không sửa ngược đơn cũ.
+
+Kiểm tra hồi quy frontend dùng API/storage giả lập, không gửi request hoặc ghi DB: `docker compose exec -T frontend node tools/check-api-client.mjs`. Bao gồm timeout → sửa địa chỉ → quote mới → 404/409 do commit muộn, retry cùng khóa khi chưa có đơn, pending định dạng cũ, tải lại/giỏ trống, lỗi storage/network và lỗi refresh giỏ sau thành công. Kiểm tra này không thay thế nghiệm thu xuyên suốt với backend hoặc thao tác timeout trên browser thật.
+
+Ngày 18/10/2026: bộ kiểm trên, `check-catalog.mjs`, ESLint, TypeScript và build production trong image tạm đều đạt. Browser kiểm trang checkout giỏ trống ở 1280×720 và 390×844 không thấy tràn ngang/lỗi Console; banner khôi phục và tình huống timeout được kiểm bằng component/API giả lập, chưa thử xuyên suốt browser + backend. Không tạo đơn thử trên DB local.
 
 Không sửa tiền/tồn/điểm bằng CRUD công khai. Tổng của đơn pending là dự kiến chưa gồm phí giao; trang admin, phiếu in và CSV ghi rõ trạng thái phí. Nội dung chính sách và thông tin cửa hàng vẫn cần chủ shop duyệt trước public.
 
