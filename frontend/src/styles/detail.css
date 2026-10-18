@@ -40,6 +40,16 @@
 .detail-description > div + div { margin-top: 30px; }
 .detail-description p { font-size: 13px; color: var(--muted); line-height: 1.9; white-space: pre-line; }
 .detail-description .detail-content-note { margin-top: 25px; font-size: 11px; }
+.product-review-list { min-width: 0; }
+.product-review-card { padding-block: 20px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.product-review-card:first-child { padding-top: 0; }
+.product-review-card h3 { font-size: 14px; font-weight: 600; }
+.product-review-card p { white-space: pre-wrap; margin-top: 8px; }
+.product-review-card time { display: block; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.product-review-reply { margin-top: 16px; padding: 16px 20px; background: var(--blush); border-left: 2px solid var(--rose); }
+.product-review-reply h4 { margin: 0; font-size: 13px; font-weight: 600; }
+.product-review-pagination { display: flex; flex-wrap: wrap; gap: 16px; }
+.product-review-pagination button { min-height: 44px; margin-top: 16px; }
 .detail-review-empty { background: #f7f1ef; padding: 27px 30px; }
 .detail-review-empty h3 { font-size: 14px; font-weight: 500; }
 .detail-review-empty p { font-size: 12px; line-height: 1.9; color: var(--muted); margin-top: 14px; }
