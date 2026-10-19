@@ -68,6 +68,24 @@ class StorefrontController extends Controller {
     public function contact(Request $r){$v=$r->validate(['request_key'=>'required|uuid','name'=>'required|string|max:150','phone'=>['nullable','string','regex:/^(0[35789][0-9]{8}|\+84[35789][0-9]{8})$/D'],'email'=>'nullable|required_without:phone|email|max:255','message'=>'required|string|min:10|max:5000']);$key=$v['request_key'];unset($v['request_key']);$principal=$this->session()->principal($r);$fp=hash('sha256',json_encode($v));
         DB::transaction(function()use($v,$key,$principal,$fp){DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?,0))',['contact:'.$principal.':'.$key]);$old=DB::table('contact_requests')->where('principal_hash',$principal)->where('request_key',$key)->first();if($old){abort_unless(hash_equals($old->fingerprint,$fp),409,'Key đã dùng cho nội dung khác.');return;}$contact=(new ContactMessage())->forceFill($v+['status'=>'new','source'=>'website']);$contact->save();DB::table('contact_requests')->insert(['principal_hash'=>$principal,'request_key'=>$key,'fingerprint'=>$fp,'contact_id'=>$contact->id,'created_at'=>now(),'updated_at'=>now()]);});return response()->json(['message'=>'Shop đã nhận yêu cầu tư vấn.'],201);
     }
-    public function reviews(Request $r,string $slug){$r->validate(['page'=>'nullable|integer|min:1|max:100000']);$page=(int)$r->input('page',1);return app(\App\Services\PublicContentCache::class)->remember('catalog',['reviews'=>$slug,'page'=>$page],function()use($slug,$page){$product=app(PublicCatalog::class)->available()->where('slug',$slug)->firstOrFail();$p=$product->reviews()->where('is_approved',true)->select(['id','rating','content','created_at'])->orderByDesc('created_at')->orderBy('id')->paginate(10,['*'],'page',$page);return ['data'=>$p->getCollection()->map(fn($v)=>['id'=>$v->id,'rating'=>$v->rating,'content'=>$v->content,'created_at'=>$v->created_at->toIso8601String(),'author'=>'Khách đã mua hàng'])->all(),'meta'=>['page'=>$p->currentPage(),'last_page'=>$p->lastPage(),'total'=>$p->total(),'per_page'=>10]];});}
+    public function reviews(Request $r, string $slug)
+    {
+        $r->validate(['page' => 'nullable|integer|min:1|max:100000']);
+        $page = (int) $r->input('page', 1);
+        return app(\App\Services\PublicContentCache::class)->remember('catalog', ['reviews' => $slug, 'page' => $page], function () use ($slug, $page) {
+            $product = app(PublicCatalog::class)->available()->where('slug', $slug)->firstOrFail();
+            $p = $product->reviews()->where('is_approved', true)
+                ->select(['id', 'rating', 'content', 'admin_reply', 'created_at'])
+                ->orderByDesc('created_at')->orderBy('id')->paginate(10, ['*'], 'page', $page);
+            return [
+                'data' => $p->getCollection()->map(fn ($v) => [
+                    'id' => $v->id, 'rating' => $v->rating, 'content' => $v->content,
+                    'admin_reply' => $v->admin_reply,
+                    'created_at' => $v->created_at->toIso8601String(), 'author' => 'Khách đã mua hàng',
+                ])->all(),
+                'meta' => ['page' => $p->currentPage(), 'last_page' => $p->lastPage(), 'total' => $p->total(), 'per_page' => 10],
+            ];
+        });
+    }
     public function review(Request $r,string $id){$u=$this->user($r);$v=$r->validate(['product_id'=>'required|uuid','rating'=>'required|integer|min:1|max:5','content'=>'nullable|string|max:2000']);return DB::transaction(function()use($u,$v,$id){$o=$u->orders()->whereKey($id)->lockForUpdate()->firstOrFail();abort_unless($o->status==='delivered',422,'Chỉ đánh giá đơn đã giao.');abort_unless($o->items()->where('product_id',$v['product_id'])->exists(),404);if(Review::where('user_id',$u->id)->where('order_id',$id)->where('product_id',$v['product_id'])->exists())throw ValidationException::withMessages(['product_id'=>'Bạn đã đánh giá sản phẩm trong đơn này.']);$review=(new Review())->forceFill($v+['user_id'=>$u->id,'order_id'=>$id,'order_item_id'=>$o->items()->where('product_id',$v['product_id'])->orderBy('id')->firstOrFail()->id,'is_approved'=>false]);$review->save();return response()->json(['message'=>'Đánh giá đã gửi và đang chờ duyệt.'],201);},3);}
 }

@@ -24,6 +24,10 @@ Nếu tạm tắt cờ coupon để ngừng áp mới, đơn cũ có coupon vẫ
 
 Staff/admin xem nội dung, ảnh raster private, số sao và chứng cứ đơn/SKU. Chỉ sửa hiển thị/ẩn và phản hồi shop; không đổi rating/content/owner/đơn thay khách, không tạo/xóa đánh giá giả. Có bulk duyệt, mỗi review qua transaction riêng. Danh sách không có email/SĐT khách.
 
+**Phản hồi trên website (18/10/2026):** `GET /api/v1/products/{slug}/reviews` trả thêm `admin_reply: string | null` trong từng đánh giá đã duyệt. Đánh giá đang chờ hoặc bị ẩn không công khai cả nội dung lẫn phản hồi; DTO không thêm tên thật, email, ID khách/đơn hoặc đường dẫn ảnh private. Dữ liệu và metadata phân trang giữ nguyên.
+
+Trang sản phẩm hiển thị phản hồi có nội dung dưới nhãn **Phản hồi từ shop**, trong cùng đánh giá của khách. Phản hồi rỗng/chỉ có khoảng trắng không tạo khối trống. Nội dung là văn bản được escape, giữ xuống dòng và tự ngắt chuỗi dài trên mobile. Sau khi lưu duyệt/ẩn/phản hồi, cache công khai được vô hiệu hóa sau commit theo observer hiện có; khách tải lại trang để xem thay đổi.
+
 DB trigger hiện có yêu cầu review mới thuộc đúng buyer/product/order_item và đơn delivered. Admin resource không mở form tạo review. Đơn returned vẫn giữ review để kiểm duyệt, không tự xóa. View product_review_stats tính rating_count/rating_avg từ review đã duyệt, không đếm lặp do tách lô. Catalog đã hiển thị hai giá trị này; không có điểm thưởng review.
 
 Endpoint ảnh theo review/index yêu cầu staff/admin hoạt động, chỉ đọc key trong reviews/ và MIME ảnh raster, response private/no-store. Không phát URL nội bộ MinIO hoặc credentials. Upload ảnh đánh giá/submit của khách làm cùng API website sau; resource chỉ đọc ảnh đã có. Export hàng loạt/báo cáo để giai đoạn 5.
@@ -38,6 +42,10 @@ Endpoint ảnh theo review/index yêu cầu staff/admin hoạt động, chỉ đ
 - Audit không ghi raw nội dung liên hệ/ghi chú. Không xóa/bulk phân công tùy ý. Chưa có form tư vấn public Next.js; không tạo yêu cầu giả từ admin.
 
 ## Kiểm chứng
+
+**Kiểm tra phản hồi shop ngày 18/10/2026:** mã cũ tái hiện thiếu phản hồi ở cả API và component. Sau sửa, PHP syntax, `tools/storefront-smoke.php`, `tools/promotions-smoke.php`, `frontend/tools/check-api-client.mjs`, ESLint và TypeScript đều đạt. Đã thử phản hồi null/trống/xuống dòng/chứa HTML, cập nhật/ẩn đánh giá, DTO chỉ chứa field công khai, phân trang và lỗi/thử lại. Kiểm tra riêng bằng dữ liệu đã commit xác nhận approve/reply/edit/hide làm mới cache; đọc cache nóng không truy vấn DB.
+
+Browser đã xác minh dữ liệu API thật hiển thị trên trang sản phẩm, bố cục desktop và mobile 375 px không tràn ngang khi phản hồi dài, phân trang bằng bàn phím; console không có lỗi/cảnh báo. Tất cả dùng container, PostgreSQL và Redis tạm riêng, không ghi DB/Redis/MinIO của shop. Môi trường và fixtures tạm đã dọn sau kiểm tra. Không chạy production build/CI trong lần này. Các kết quả và lệnh giai đoạn 4 phía dưới là thông tin lịch sử/hướng dẫn, không phải toàn bộ đã chạy lại ngày 18/10.
 
 ```powershell
 docker compose exec php php tools/promotions-smoke.php
