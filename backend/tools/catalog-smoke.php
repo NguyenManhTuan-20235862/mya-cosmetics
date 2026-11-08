@@ -4,7 +4,7 @@ $app = require __DIR__ . '/../bootstrap/app.php'; $app->make(\Illuminate\Contrac
 if (!app()->environment('local')) { throw new RuntimeException('Local only.'); }
 use App\Models as M;
 use App\Services\{CatalogService, ProductCsvService, SettingsService, InventoryAlerts, InventoryService};
-use App\Filament\Pages\{ShopSettings, StockAlerts, ImportProducts};
+use App\Filament\Pages\{ShopSettings, StockAlerts, ExpiryAlerts, ImportProducts};
 use Illuminate\Support\Facades\{DB, Cache, Auth};
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -33,8 +33,9 @@ try {
     catalogCheck((int) $available->sellable_stock === 2 && InventoryAlerts::batches()->where('variant_id', $sku->id)->count() === 2, 'Expired stock counted as sellable or alerts missing.');
     Livewire::actingAs($staff);
     catalogCheck(StockAlerts::canAccess() && !ShopSettings::canAccess() && !ImportProducts::canAccess(), 'Page staff permissions.');
-    $alerts = Livewire::test(StockAlerts::class);
+    $alerts = Livewire::test(ExpiryAlerts::class);
     catalogCheck(str_contains($alerts->html(), "OLD-$suffix") && !str_contains($alerts->html(), '37111'), 'Stock alerts leak cost or omit expiry.');
+    catalogCheck(!str_contains(Livewire::test(StockAlerts::class)->html(), '37111'), 'Stock overview leaks cost.');
     $view = Livewire::test(\App\Filament\Resources\ProductResource\Pages\ViewProduct::class, ['record' => $product->id]);
     catalogCheck(!str_contains($view->html(), '37111'), 'Product view leaks cost.');
     $manager = Livewire::test(\App\Filament\Resources\ProductResource\RelationManagers\VariantsRelationManager::class,

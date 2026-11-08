@@ -15,10 +15,9 @@ class InventoryBatchResource extends AdminResource
 {
     protected static ?string $model = InventoryBatch::class;
     protected static \BackedEnum|string|null $navigationIcon = 'heroicon-o-archive-box';
-    protected static \UnitEnum|string|null $navigationGroup = 'Kho';
+    protected static bool $shouldRegisterNavigation = false;
     protected static ?string $modelLabel = 'Lô hàng';
     protected static ?string $pluralModelLabel = 'Lô hàng';
-    protected static ?int $navigationSort = 1;
 
     public static function getEloquentQuery(): Builder
     {
