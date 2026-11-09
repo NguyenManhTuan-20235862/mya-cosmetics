@@ -1,5 +1,55 @@
 # Hiệu năng: triển khai, kết quả và kế hoạch
 
+## Baseline G4 local — 09/11/2026
+
+Đo commit `7be073e` bằng image production Next.js 15.5.29, PHP 8.3 và Nginx trên Docker Desktop (12 vCPU, khoảng 7,60 GiB RAM). Dữ liệu cô lập gồm 10.001 sản phẩm, 30.001 biến thể/lô, 1.500 đơn giả lập và ảnh placeholder. Các lượt dựng stack dùng cùng mã và cách tạo dữ liệu. Local chạy HTTP trên loopback. Các kết quả bên dưới tách riêng HTTP trong Docker và render bằng Chrome trên máy host.
+
+### HTTP trong Docker
+
+| Trang hoặc API | Số mẫu | TTFB trung vị [min–max] | Nhận đủ response trung vị [min–max] |
+|---|---:|---:|---:|
+| Trang chủ | 5 | 59 [54–82] ms | 72 [68–93] ms |
+| Danh sách sản phẩm | 5 | 20 [19–31] ms | 85 [69–106] ms |
+| Chi tiết sản phẩm | 5 | 17 [14–18] ms | 62 [60–87] ms |
+| API danh sách | 5 | 32 [27–37] ms | 35 [30–38] ms |
+| API chi tiết | 5 | 32 [18–34] ms | 33 [19–36] ms |
+| Giỏ khách | 3 | 38 [36–50] ms | 47 [45–57] ms |
+| Đặt hàng khách | 3 | 36 [34–37] ms | 46 [39–50] ms |
+
+Mỗi endpoint được làm nóng trước nhóm đo HTTP. Ở bài thử trì hoãn API liên quan 3 giây, HTML sản phẩm chính đến trước khoảng 2,93–2,98 giây, kể cả khi API liên quan lỗi. Nginx nén JSON catalog bằng gzip. Phản hồi giỏ giữ `private, no-store`. Smoke test về giỏ, checkout, phiên khách/admin, cache, ảnh, báo cáo và render admin đều đạt trên stack tạm.
+
+Chạy lại HTTP bằng `pwsh -File scripts/verify-performance.ps1 -Samples 5`. Có thể thêm `-BrowserSeconds 300` để mở cổng loopback tạm cho DevTools sau khi đo HTTP.
+
+### Chrome lab
+
+Chrome headless 156 với profile tạm. Desktop 1365×768, DPR 1, không throttle. Mobile 390×844, DPR 2, CPU 4× chậm, mô phỏng độ trễ 80 ms, tải xuống 4 Mb/s và tải lên 1 Mb/s. Ba cặp mỗi trang và thiết bị. Xóa browser cache trước lượt lạnh, tải lại ngay để lấy lượt nóng. Redis/PostgreSQL được giữ nguyên trong từng lượt đo. Số liệu quan sát đến khoảng 1,3 giây sau sự kiện load trên desktop và 1,9 giây trên mobile.
+
+| Trang | Desktop LCP lạnh / nóng (giây) | Mobile LCP lạnh / nóng (giây) |
+|---|---:|---:|
+| Trang chủ | 0,56 [0,28–7,89] / 0,20 [0,20–0,22] | 1,52 [1,32–4,14] / 0,90 [0,78–1,12] |
+| Danh sách | 0,74 [0,60–0,82] / 0,40 [0,33–0,40] | 5,05 [4,30–5,07] / 3,62 [2,99–3,85] |
+| Chi tiết | 0,38 [0,29–0,56] / 0,40 [0,36–0,47] | 1,56 [1,54–3,50] / 2,31 [2,19–3,85] |
+
+Mỗi ô LCP là trung vị [min–max]. Giữ cả lượt đầu trang chủ desktop mất 7,89 giây. CLS tối đa 0,00031 trong cửa sổ quan sát. Chrome ghi nhận hai phản hồi HTTP lỗi chưa phân loại, không thấy ảnh lỗi hoặc ngoại lệ JavaScript chưa bắt trong các lượt tải đã thu thập. Header của HTML cho thấy gzip, kết nối browser là HTTP/1.1.
+
+| Trang mobile lạnh | Request | Tổng KiB | Font | JS | CSS | Ảnh |
+|---|---:|---:|---:|---:|---:|---:|
+| Trang chủ | 42 | 341,7 | 165,5 | 141,3 | 10,2 | 0,8 |
+| Danh sách | 32 | 289,5 | 117,4 | 134,4 | 12,5 | 0,8 |
+| Chi tiết | 42 | 349,8 | 172,9 | 139,2 | 11,1 | 0,8 |
+
+Bảng tài nguyên dùng trung vị ba lượt, gồm các response Chrome quan sát được. KiB là số byte truyền đo bởi DevTools. Trang chủ và chi tiết có LCP là tiêu đề H1. Danh sách có LCP là ảnh placeholder. Trên mobile lạnh, trung vị TTFB danh sách là 48 ms. Ảnh LCP được yêu cầu ở khoảng 0,61 giây và tải xong ở khoảng 0,71 giây, trong khi LCP trung vị là 5,05 giây.
+
+Phép thử thao tác mobile chưa xác nhận mở bộ lọc hoặc thêm vào giỏ qua Chrome. Smoke HTTP giỏ và checkout đã qua. Chưa có thời gian tương tác đại diện từ browser.
+
+### Chọn việc tối ưu theo số đo
+
+- **Ưu tiên trace render danh sách mobile.** LCP còn 3,62 giây với cache nóng, và ảnh placeholder đã tải sớm trong nhóm lạnh. Cần Performance trace/Coverage để tách thời gian xử lý JavaScript, layout và vẽ. Font chiếm khoảng 117–173 KiB ở lượt lạnh. Đối chiếu preload/weight với đoạn chữ tiếng Việt thật trước khi thử giảm tải.
+- **Tách chi phí catalog khi cache miss.** Trên 10.001 sản phẩm, năm lượt gọi trực tiếp service bỏ qua cache kết quả, giữ DB cùng trạng thái, cho danh sách trung vị 364 ms [195–674] và tìm kiếm trung vị 838 ms [784–923], mỗi lượt chín query. Count và truy vấn lấy sản phẩm thay nhau chậm nhất. Lượt đầu ngay sau nạp dữ liệu lớn có catalog khoảng 2,50 và 4,24 giây trong hai lần dựng. Đo tiếp hai truy vấn này riêng trên staging trước khi chỉnh query hoặc index.
+- **Chưa áp dụng thay đổi runtime.** Baseline dùng ảnh placeholder và chưa có trace chỉ ra tác vụ render cụ thể. Giữ cấu hình ảnh, font, cache và SQL hiện tại cho đến khi có thử nghiệm trước/sau cùng điều kiện.
+
+Staging vẫn cần ảnh catalog/banner thực, HTTPS và mạng tương đương người dùng, Coverage, trace lọc/chọn biến thể/thêm giỏ, và cache lạnh/nóng qua CDN nếu có. Kết quả ở đây là số đo lab. Chưa có Lighthouse, INP hoặc p75 từ người dùng thực tế. [Web Vitals](https://web.dev/articles/vitals)
+
 ## Triển khai hiện hành — 16–17/10/2026
 
 Thực hiện kế hoạch H0–H7 bên dưới trên nhánh `fix/toi-uu-hieu-nang`, từ commit `e3895a9` cùng các thay đổi chưa commit. Không thêm package, migration, demo vào dữ liệu shop hoặc thay đổi CI. Phần ngày 13/10 ở cuối là lịch sử.
