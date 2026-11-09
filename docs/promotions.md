@@ -30,7 +30,7 @@ Trang sản phẩm hiển thị phản hồi có nội dung dưới nhãn **Ph�
 
 DB trigger hiện có yêu cầu review mới thuộc đúng buyer/product/order_item và đơn delivered. Admin resource không mở form tạo review. Đơn returned vẫn giữ review để kiểm duyệt, không tự xóa. View product_review_stats tính rating_count/rating_avg từ review đã duyệt, không đếm lặp do tách lô. Catalog đã hiển thị hai giá trị này; không có điểm thưởng review.
 
-Endpoint ảnh theo review/index yêu cầu staff/admin hoạt động, chỉ đọc key trong reviews/ và MIME ảnh raster, response private/no-store. Không phát URL nội bộ MinIO hoặc credentials. Upload ảnh đánh giá/submit của khách làm cùng API website sau; resource chỉ đọc ảnh đã có. Export hàng loạt/báo cáo để giai đoạn 5.
+Endpoint ảnh theo review/index yêu cầu staff/admin hoạt động, đọc key `reviews/` từ disk `private_reviews`, chỉ trả MIME ảnh raster, response private/no-store. Không tìm lại ảnh trong bucket công khai nếu object bị thiếu. Không phát URL nội bộ MinIO hoặc credentials. Upload ảnh đánh giá/submit của khách làm cùng API website sau; resource chỉ đọc ảnh đã có. Export hàng loạt/báo cáo để giai đoạn 5.
 
 ## Tư vấn
 
