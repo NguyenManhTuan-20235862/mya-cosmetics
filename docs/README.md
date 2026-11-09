@@ -24,6 +24,7 @@ Cập nhật 17/10/2026. Đây là mục lục hướng dẫn hiện hành. Kế
 | Cấu trúc DB, thay đổi mới, đối chiếu SQL và migrate/audit | [Database hợp nhất](database-complete.md) |
 | Phạm vi và kết quả kiểm tra DB theo từng mốc | [Tính toàn vẹn DB](database-integrity.md) |
 | Bảo mật và chuẩn bị production | [Bảo mật](security.md) |
+| Kế hoạch thực hiện audit bảo mật, hiệu năng và network trước deploy | [Kế hoạch audit trước deploy](ke-hoach-audit-truoc-deploy.md) |
 | Triển khai H0–H7, cache, ảnh, bundle và cách kiểm trên stack tạm | [Hiệu năng](performance.md) |
 | Nguồn bộ ảnh minh họa trong repository | [Ảnh trang chủ](homepage-assets.md) |
 
