@@ -5,15 +5,23 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-24.04
+    env:
+      COMPOSE_PROJECT_NAME: mya-ci-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22.20.0'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: python3 tools/scan-secrets.py
       - run: npm ci && npm audit --omit=dev --audit-level=moderate && npm run lint && npx tsc --noEmit && npm run build
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8080/api/v1
+          NEXT_PUBLIC_STORAGE_URL: http://localhost:9000/mya
+      - name: Run frontend regression checks
+        run: node tools/check-catalog.mjs && node tools/check-api-client.mjs
         working-directory: frontend
       - name: Report development dependency advisories (including unpatched braces)
         run: npm audit --audit-level=moderate
@@ -31,6 +39,7 @@ jobs:
               source = pathlib.Path(folder + '.env.example').read_text()
               for key, value in values.items():
                   source = source.replace(key + '=\n', key + '=' + value + '\n')
+              source = source.replace('DB_DATABASE=mya\n', 'DB_DATABASE=mya_ci\n')
               pathlib.Path(folder + '.env').write_text(source)
           PY
       - name: Run security integration checks with disposable data
@@ -47,6 +56,22 @@ jobs:
           docker compose exec -T php php tools/security-smoke.php
           docker compose exec -T php php tools/foundation-smoke.php
           docker compose exec -T php php tools/admin-page-smoke.php
+          docker compose exec -T php php tools/order-smoke.php
+          docker compose exec -T php php tools/promotions-smoke.php
+      - name: Install Chromium for browser checks
+        run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Run live storefront browser check
+        env:
+          MYA_E2E_ISOLATED: '1'
+        run: |
+          set -euo pipefail
+          export MYA_E2E_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
+          echo "::add-mask::$MYA_E2E_PASSWORD"
+          curl --fail --retry 8 --retry-all-errors --silent --output /dev/null http://localhost:8080/api/v1/health
+          docker compose exec -T -e MYA_E2E_ISOLATED -e MYA_E2E_PASSWORD php php tools/seed-storefront-ci.php
+          cd frontend
+          npx playwright test
       - name: Stop isolated services
         if: always()
         run: docker compose down --volumes
