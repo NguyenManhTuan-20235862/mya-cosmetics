@@ -16,9 +16,15 @@ docker compose restart nginx
 docker compose exec -T php php tools/admin-page-smoke.php
 ```
 
-Script kiểm tra compile Blade qua CLI rồi tải `/admin` có đăng nhập qua nginx/FPM; dữ liệu thử audit rollback và session riêng được dọn. Chỉ chạy local. Không dùng `migrate:fresh` hoặc xóa dữ liệu để sửa lỗi cache giao diện.
+Script biên dịch Blade bằng CLI rồi kiểm tra trang đích của /admin qua Nginx/PHP-FPM. Với admin chưa đăng ký MFA, script kiểm tra trang thiết lập và việc chặn các URL riêng tư. Session thử được dọn sau khi chạy. Chỉ chạy local. Không dùng `migrate:fresh` hoặc xóa dữ liệu để sửa lỗi cache giao diện.
 
-Mở http://localhost:8080/admin. Tài khoản dev ban đầu là ADMIN_EMAIL/ADMIN_PASSWORD trong backend/.env; nếu đã đổi mật khẩu ở giao diện thì dùng mật khẩu mới. Staff đọc catalog, vận hành đơn/kho, duyệt review và nhận/xử lý tư vấn của mình; admin quản lý coupon, phân công tư vấn, giảm tay/adjust kho. Horizon và audit vẫn chỉ admin. Xem [tiến độ](archive/admin-progress.md), [đơn hàng](orders.md) và [coupon/review/tư vấn](promotions.md).
+## Đăng nhập quản trị với Authenticator
+
+1. Mở [trang quản trị local](http://localhost:8080/admin), đăng nhập bằng email và mật khẩu của bạn. Lần đầu, chọn thiết lập ứng dụng Authenticator và dùng điện thoại quét mã QR.
+2. Nhập mã 6 số đang hiện trong ứng dụng, lưu recovery codes ở nơi riêng tư rồi tiếp tục vào trang quản trị.
+3. Khi đăng nhập lại bằng mật khẩu, nhập mã mới từ Authenticator. Nếu mất điện thoại, chọn dùng recovery code. Mỗi mã khôi phục chỉ dùng một lần. Để chuyển sang điện thoại mới, mở Hồ sơ và xác nhận tắt Authenticator bằng mật khẩu kèm OTP hoặc một recovery code chưa dùng. Thiết lập ngay trên máy mới và lưu bộ mã mới trước khi đăng xuất.
+
+Tài khoản dev ban đầu là ADMIN_EMAIL/ADMIN_PASSWORD trong backend/.env; nếu đã đổi mật khẩu ở giao diện thì dùng mật khẩu mới. Staff đọc catalog, vận hành đơn/kho, duyệt review và nhận/xử lý tư vấn của mình; admin quản lý coupon, phân công tư vấn, giảm tay/adjust kho. Horizon và audit vẫn chỉ admin. Xem [tiến độ](archive/admin-progress.md), [đơn hàng](orders.md) và [coupon/review/tư vấn](promotions.md).
 
 ## Các màn hình
 

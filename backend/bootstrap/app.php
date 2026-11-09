@@ -8,6 +8,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend(\App\Http\Middleware\IsolateStorefrontSession::class);
         $middleware->web(replace: [\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class => \App\Http\Middleware\StorefrontCsrfToken::class]);
         $middleware->statefulApi();
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\RequireBackofficeMfa::class);
         if ($proxies=env('TRUSTED_PROXIES')) $middleware->trustProxies(at: array_filter(explode(',', $proxies)));
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
     })

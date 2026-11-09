@@ -5,7 +5,7 @@ use Filament\PanelProvider;
 class AdminPanelProvider extends PanelProvider {
     public function panel(Panel $panel): Panel {
         return $panel->default()->id('admin')->path('admin')->login()->databaseTransactions()
-            ->multiFactorAuthentication([\Filament\Auth\MultiFactor\App\AppAuthentication::make()->recoverable()->brandName('Mya Cosmetics')->codeWindow(1)])
+            ->multiFactorAuthentication([\Filament\Auth\MultiFactor\App\AppAuthentication::make()->recoverable()->brandName('Mya Cosmetics')->codeWindow(1)], isRequired: true)
             ->sidebarCollapsibleOnDesktop()
             ->defaultAvatarProvider(\App\Support\LocalAvatarProvider::class)
             ->brandName('Mya Cosmetics')->profile(\App\Filament\Pages\EditProfile::class, isSimple: false)
