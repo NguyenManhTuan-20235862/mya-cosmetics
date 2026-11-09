@@ -69,7 +69,7 @@ try {
         $checkExit = $LASTEXITCODE
         $checkOutput | ForEach-Object { Write-Output $_.ToString() }
         # admin-page-smoke deliberately exits after its own success/failure cleanup.
-        $completion = if ($check -eq 'admin-page-smoke.php') { '^PASS: CLI Blade cache then authenticated HTTP /admin rendered 200 through nginx/FPM\.$' } else { '^PERFORMANCE_CHECK_COMPLETE$' }
+        $completion = if ($check -eq 'admin-page-smoke.php') { '^PASS: CLI Blade cache and admin MFA routing through nginx/FPM\.$' } else { '^PERFORMANCE_CHECK_COMPLETE$' }
         if ($checkExit -ne 0 -or !($checkOutput -match $completion)) { throw "Integration check did not complete: $check" }
     }
     Invoke-Stack @('exec', '-T', 'php', 'php', 'tools/performance-profile.php', '--scale')

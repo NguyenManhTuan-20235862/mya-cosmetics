@@ -32,6 +32,7 @@ try {
     // Do not depend on the seeder password after the owner changes it in the UI.
     $admin = (new M\User())->forceFill(['name' => 'Chủ shop thử', 'email' => "admin-$suffix@example.test",
         'password' => $adminPassword, 'role' => 'admin', 'is_active' => true]);
+    $admin->app_authentication_secret = (new \PragmaRX\Google2FA\Google2FA())->generateSecretKey();
     $admin->save();
     Livewire::actingAs($admin);
     $employees = Livewire::test(R\EmployeeResource\Pages\ManageEmployees::class);
@@ -41,6 +42,7 @@ try {
     ])->call('callMountedAction');
     verifyFoundation($employees->instance()->getErrorBag()->isEmpty(), 'Employee create form has validation errors.');
     $staff = M\User::where('email', "staff-$suffix@example.test")->firstOrFail();
+    $staff->forceFill(['app_authentication_secret' => (new \PragmaRX\Google2FA\Google2FA())->generateSecretKey()])->save();
     verifyFoundation(Hash::check($password, $staff->password), 'Employee password not hashed correctly.');
     verifyFoundation(M\AuditLog::where('entity_id', (string) $staff->id)->where('action', 'account.created')->exists(), 'Employee creation missing audit.');
     verifyFoundation($staff->canAccessPanel($panel) && !$staff->isAdmin(), 'Staff panel access elevated isAdmin.');

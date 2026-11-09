@@ -16,13 +16,18 @@ $inactive = clone $admin;
 $inactive->is_active = false;
 if ($inactive->canAccessPanel($panel) || \Illuminate\Support\Facades\Gate::forUser($inactive)->allows('viewHorizon')) { throw new RuntimeException('Inactive admin was allowed'); }
 if (!$admin->canAccessPanel($panel) || $ordinary->canAccessPanel($panel)) { throw new RuntimeException('Panel authorization failed'); }
-if (!\Illuminate\Support\Facades\Gate::forUser($admin)->allows('viewHorizon') || \Illuminate\Support\Facades\Gate::forUser($ordinary)->allows('viewHorizon')) { throw new RuntimeException('Horizon gate failed'); }
+$enrolled = clone $admin;
+$enrolled->app_authentication_secret = (new \PragmaRX\Google2FA\Google2FA())->generateSecretKey();
+$unenrolled = clone $admin;
+$unenrolled->app_authentication_secret = null;
+if (\Illuminate\Support\Facades\Gate::forUser($unenrolled)->allows('viewHorizon')) { throw new RuntimeException('Horizon accepted an unenrolled admin'); }
+if (!\Illuminate\Support\Facades\Gate::forUser($enrolled)->allows('viewHorizon') || \Illuminate\Support\Facades\Gate::forUser($ordinary)->allows('viewHorizon')) { throw new RuntimeException('Horizon gate failed'); }
 // Also verify the callback does not bypass authorization in APP_ENV=local.
-foreach ([null, $ordinary, $admin] as $user) {
+foreach ([null, $ordinary, $unenrolled, $enrolled] as $user) {
     $request = \Illuminate\Http\Request::create('/horizon');
     $request->setUserResolver(fn () => $user);
     \Illuminate\Support\Facades\Auth::setUser($user ?? $ordinary);
-    if ((bool) \Laravel\Horizon\Horizon::check($request) !== ($user === $admin)) { throw new RuntimeException('Horizon callback failed'); }
+    if ((bool) \Laravel\Horizon\Horizon::check($request) !== ($user === $enrolled)) { throw new RuntimeException('Horizon callback failed'); }
 }
 $storage = \Illuminate\Support\Facades\Storage::disk('s3');
 $path = '.infrastructure/smoke-'.bin2hex(random_bytes(8)).'.txt';

@@ -7,7 +7,7 @@
 - Có nosniff, DENY framing, referrer policy, permissions policy; bỏ X-Powered-By frontend và ẩn phiên bản nginx. API/admin/Horizon không cache công khai.
 - Ảnh upload được giải mã và tái mã hóa, giới hạn 5 MB/16 triệu pixel, loại bỏ metadata/payload dư; GIF chuyển thành PNG tĩnh, codec GD không hỗ trợ bị từ chối.
 - Production PHP/FPM, Horizon, scheduler chạy `www-data`; frontend chạy `node`.
-- Admin có MFA ứng dụng Authenticator tùy chọn, dùng khả năng Filament đã cài, không thêm package. Bật trong Hồ sơ; lưu recovery codes ngoài trình duyệt ở nơi an toàn. Secret mã hóa bằng APP_KEY, recovery codes được Filament hash và mã hóa khi lưu; không hiện trong JSON/audit. Chưa ép mọi tài khoản bật MFA để không khóa tài khoản hiện tại.
+- Admin và staff phải thiết lập MFA bằng Authenticator trước khi vào panel. URL trực tiếp cho ảnh quản trị, báo cáo, phiếu giao và Horizon cũng kiểm tra MFA đã được thiết lập. Horizon chỉ dành cho admin. Filament mã hóa secret bằng APP_KEY, hash và mã hóa recovery codes khi lưu. Secret và mã khôi phục được ẩn khỏi JSON và audit.
 - Production tách tài khoản DB runtime chỉ DML khỏi owner/migration. Không đổi tài khoản hay dữ liệu local đang sử dụng.
 - Redis production tắt user default, ứng dụng đăng nhập user `app`, chỉ truy cập key `mya_*`; chặn nhóm lệnh admin/dangerous (ACL/CONFIG/FLUSHALL). Cache DB 1, session/queue DB 0 có prefix riêng. Không cấp quyền `KEYS`/flush cho ứng dụng; thao tác vận hành đặc biệt thực hiện ngoài app. Local giữ cấu hình Redis cũ.
 - Export cho phép credentials riêng, bucket export riêng tư riêng. Phân quyền tải file vẫn kiểm tra tài khoản hiện tại.
@@ -34,11 +34,19 @@ Chạy db-provision lại sau khi đổi mật khẩu runtime. Migration dùng o
 
 Không publish PostgreSQL/Redis ra host; frontend/API bind 127.0.0.1, chỉ host proxy mở 80/443. Chỉ mở SSH theo nguồn quản trị cần thiết; SSH key, tắt password/root login sau khi kiểm tra phiên quản trị thay thế hoạt động.
 
+## Triển khai MFA cho trang quản trị
+
+1. Giới hạn truy cập trang quản trị trong lúc đăng ký. Cho ít nhất một admin đăng ký Authenticator, cất recovery codes ở nơi an toàn và thử đăng nhập lại bằng OTP trước khi mở quản trị. Cho từng staff đăng ký trên thiết bị riêng.
+2. Trên staging, thử đăng ký mới, đăng nhập bằng OTP và dùng recovery code một lần cho cả hai vai trò. Thử URL quản trị trực tiếp và kiểm tra phiên khách vẫn hoạt động độc lập. Giữ QR, OTP và recovery codes ngoài log, HAR, ảnh chụp và Git.
+3. Nếu nâng từ bản MFA tùy chọn đã có người dùng, đăng xuất các phiên quản trị cũ và thu hồi trạng thái ghi nhớ đăng nhập của các tài khoản quản trị trong đợt chuyển đổi. Các phiên đã có từ trước có thể được Filament tiếp tục dùng nếu tài khoản đã đăng ký MFA. Yêu cầu đăng nhập lại trước khi mở truy cập từ Internet.
+4. Nếu mất điện thoại, dùng một recovery code để đăng nhập và một mã chưa dùng khác để [thay Authenticator trong Hồ sơ](admin.md#đăng-nhập-quản-trị-với-authenticator). Nếu thiếu mã, liên hệ admin dự phòng hoặc người vận hành đã được xác minh danh tính. Xác nhận quy trình khôi phục trên staging trước khi mở Internet.
+
 ## Kiểm tra
 
 ```sh
 docker compose exec -T php php tools/storefront-http-smoke.php
 docker compose exec -T php php tools/security-smoke.php
+docker compose exec -T php php tools/admin-page-smoke.php
 docker compose exec -T php composer audit
 cd frontend
 npm audit --omit=dev
