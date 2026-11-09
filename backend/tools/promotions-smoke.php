@@ -24,6 +24,11 @@ try{
     promotionCheck($couponPage->instance()->getErrorBag()->isEmpty(),'Coupon create form: '.json_encode($couponPage->instance()->getErrorBag()->toArray()));
     $coupon=M\Coupon::where('code',$couponData['code'])->firstOrFail();
     promotionCheck($coupons->quote(strtolower($coupon->code),$buyer->id,100005)['discount_amount']===12500,'Coupon rounding/CITEXT wrong.');
+    $fixed = $coupons->save($admin, array_replace($couponData, ['code' => "FIXED-$suffix", 'type' => 'fixed', 'value' => 20000]));
+    promotionCheck($coupons->quote($fixed->code, $buyer->id, 10005)['discount_amount'] === 10005, 'Fixed coupon must not exceed subtotal.');
+    promotionCheck($coupons->quote($fixed->code, $buyer->id, 100005)['discount_amount'] === 20000, 'Fixed coupon amount incorrect.');
+    $capped = $coupons->save($admin, array_replace($couponData, ['code' => "CAP-$suffix", 'max_discount' => 5000]));
+    promotionCheck($coupons->quote($capped->code, $buyer->id, 100005)['discount_amount'] === 5000, 'Percentage coupon maximum discount ignored.');
     promotionReject(fn()=>$coupons->quote($coupon->code,null,100005)); promotionDeny(fn()=>$coupons->save($staff,$couponData));
     $product=M\Product::create(['name'=>'Promotion product','slug'=>"promo-$suffix",'is_active'=>true]);
     $sku=$product->variants()->create(['sku'=>"P-$suffix",'name'=>'Default','price'=>100005,'is_active'=>true]);
