@@ -18,7 +18,6 @@
   .search { background: var(--surface-card); border-color: var(--line); }
   :where(.search-results, .category-dropdown, .modal) { background: var(--surface-card); }
   :where(.hero-copy, .editorial-copy) { background: #f6f1f4; }
-  .hero-footnote { border-color: var(--line); }
   :where(.product-image, .gallery-empty, .detail-loading > div, .catalog-skeleton div) { background: var(--surface-soft); }
   :where(.offers, .catalog-category-links a, .empty-state, .account-empty, .address-form,
     .account-form-section input[readonly]) { background: var(--surface-soft); }
@@ -129,9 +128,6 @@
     .header-account, .header-cart { width:44px; min-height:44px; justify-content:center; }
     .header-cart { right:16px; }
     .header-account { right:64px; }
-    .hero-copy { padding-top:26px; padding-bottom:20px; }
-    .hero-footnote { display:none; }
-    .hero-image { aspect-ratio:1.8; }
   }
   @media (prefers-reduced-motion: reduce) {
     .product-card, .quick-button { transition: none; }

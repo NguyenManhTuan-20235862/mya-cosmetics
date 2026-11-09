@@ -12,7 +12,7 @@
 .checkout-field { min-width: 0; }
 .checkout-field label { display: block; font-size: 12px; font-weight: 500; margin-bottom: 9px; }
 .checkout-field label span { color: var(--muted); font-weight: 400; }
-.checkout-field input, .checkout-field textarea { display: block; width: 100%; background: white; border: 1px solid var(--line); border-radius: 0; padding: 13px 14px; color: var(--ink); font: inherit; font-size: 13px; min-height: 48px; }
+.checkout-field input, .checkout-field textarea, .receiver-fields .checkout-field select { display: block; width: 100%; background: white; border: 1px solid var(--line); border-radius: 0; padding: 13px 14px; color: var(--ink); font: inherit; font-size: 13px; min-height: 48px; }
 .checkout-field textarea { resize: vertical; }
 .checkout-field [aria-invalid=true] { border-color: var(--rose); }
 .field-street, .field-customer_note { grid-column: 1 / -1; }

@@ -17,7 +17,7 @@ test('customer logs in, adds a SKU and receives one order for simultaneous check
 
   await page.getByLabel('Họ và tên người nhận').fill('Khách kiểm thử CI');
   await page.getByLabel('Số điện thoại').fill('0901234567');
-  await page.getByLabel('Tỉnh / thành phố').fill('Hồ Chí Minh');
+  await page.getByLabel('Tỉnh / thành phố').selectOption({ label: 'Hồ Chí Minh' });
   await page.getByLabel('Phường / xã').fill('Phường kiểm thử');
   await page.getByLabel('Số nhà, tên đường').fill('1 Đường kiểm thử');
   await page.getByRole('button', { name: 'Kiểm tra đơn hàng' }).click();
@@ -36,7 +36,7 @@ test('customer logs in, adds a SKU and receives one order for simultaneous check
   await expect.poll(() => submissions?.map(result => result.status)).toEqual([201, 201]);
   expect(submissions[0].id).toBeTruthy();
   expect(submissions[1].id).toBe(submissions[0].id);
-  await expect(page.getByRole('heading', { name: 'Đặt hàng thành công.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Đã nhận yêu cầu đặt hàng' })).toBeVisible();
 
   const apiPort = process.env.MYA_E2E_API_PORT || '8080';
   const orders = await page.request.get(`http://localhost:${apiPort}/api/v1/customer/orders`, {

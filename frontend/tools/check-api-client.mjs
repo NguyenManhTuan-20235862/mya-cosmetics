@@ -106,7 +106,7 @@ function checkoutHarness(storage,request,{emptyCart=false,refreshFails=false}={}
   const cart={entries:emptyCart ? [] : [{variantId:variant.id,quantity:1}],products:[product],ready:true,live:true,refresh:async()=>{if(refreshFails)throw new Error('Refresh unavailable');}};
   const service=loadCheckout('src/services/checkout.ts',{'@/lib/api':{api:request,ApiError:ApiFailure}},{crypto:{randomUUID:()=>originalKey}});
   const {CheckoutForm}=loadCheckout('src/components/features/checkout/checkout-form.tsx',{
-    'react':hooks,'react/jsx-runtime':{jsx,jsxs:jsx},'@/styles/checkout.css':{},'next/link':{default:'link',__esModule:true},
+    'react':hooks,'react/jsx-runtime':{jsx,jsxs:jsx},'@/styles/checkout.css':{},'@/data/vietnam-provinces':loadCheckout('src/data/vietnam-provinces.ts',{}),'next/link':{default:'link',__esModule:true},
     'next/navigation':{useRouter:()=>router},'../cart/cart-context':{useCart:()=>cart},'../account/account-context':{useAccountPreview:()=>({demo:false,addresses:[]})},
     '@/lib/cart':cartModule,'@/lib/checkout':checkoutModule,'@/lib/catalog':{formatPrice:value=>String(value)},'./order-items':{OrderItems:'order-items'},
     '@/lib/api':{api:request,ApiError:ApiFailure},'@/types/storefront':{displayLines:()=>[]},'@/services/checkout':service,
@@ -130,6 +130,10 @@ const ui=checkoutHarness(uiStorage,async(path,init)=>{
 },{refreshFails:true});
 ui.render();
 for(const [name,value] of Object.entries({receiver_name:'Synthetic receiver',receiver_phone:'0900000001',province:'Test',ward:'Test',street:'Synthetic street A'}))ui.field(name,value);
+assert.equal(ui.find(node=>node.props?.name==='province').type,'select');
+ui.field('province','Hà Nội');
+assert.equal(ui.find(node=>node.props?.name==='ward').props.value,'');
+ui.field('ward','Test');
 await ui.submit();await ui.submit();
 const uiPending=uiStorage.getItem(pendingKey);
 assert.equal(uiPosts,1);assert(uiPending);

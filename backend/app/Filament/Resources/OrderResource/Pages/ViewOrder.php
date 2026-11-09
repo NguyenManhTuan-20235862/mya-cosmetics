@@ -5,6 +5,7 @@ use App\Filament\Resources\OrderResource;
 use App\Filament\Support\ActionValidation;
 use App\Services\{AuditService, OrderService, OrderStatusService};
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Forms\Components as F;
 use Filament\Schemas\Components\Utilities\{Get, Set};
 
@@ -21,14 +22,15 @@ class ViewOrder extends \Filament\Resources\Pages\ViewRecord
 
     protected function getHeaderActions(): array
     {
-        $actions = [Action::make('print')->label('In phiếu giao')->color('gray')->url(fn () => route('admin.orders.print', $this->getRecord()))->openUrlInNewTab(),
+        $actions = [$this->shippingAction()];
+        $secondaryActions = [Action::make('print')->label('In phiếu giao')->color('gray')->url(fn () => route('admin.orders.print', $this->getRecord()))->openUrlInNewTab(),
             Action::make('contact')->label('Sửa liên hệ')->color('gray')->visible(fn () => $this->getRecord()->status === 'new')
                 ->schema([F\Hidden::make('expected_revision'), ...OrderResource::contactFields()])->fillForm(fn () => $this->contactData())
                 ->action(fn (array $data, $livewire) => $this->execute($livewire, fn () => app(OrderService::class)->updateContact(auth()->user(), $this->getRecord()->id, $data),'Đã cập nhật thông tin liên hệ')),
             Action::make('note')->label('Ghi chú nội bộ')->color('gray')->schema([F\Textarea::make('internal_note')->label('Ghi chú')->maxLength(2000)])
                 ->fillForm(fn () => ['internal_note' => $this->getRecord()->internal_note])
                 ->action(fn (array $data, $livewire) => $this->execute($livewire, fn () => app(OrderService::class)->note(auth()->user(), $this->getRecord()->id, $data['internal_note'] ?? null),'Đã lưu ghi chú nội bộ')),
-            $this->shippingAction(), $this->adjustAction()];
+            $this->adjustAction()];
         foreach (array_keys(OrderService::STATUSES) as $next) {
             if ($next === 'new') { continue; }
             $fields = [F\Hidden::make('expected_status')];
@@ -46,15 +48,25 @@ class ViewOrder extends \Filament\Resources\Pages\ViewRecord
             $messages=['confirmed'=>'Xác nhận sẽ trừ hàng còn hạn và tiêu lượt mã giảm giá. Đơn mới chưa giữ hàng.',
                 'cancelled'=>$this->getRecord()->status==='new'?'Đơn mới chưa trừ kho. Hủy đơn không phát sinh hoàn kho.':'Hàng đã trừ sẽ được hoàn theo lô; lượt mã giảm giá đã dùng không được hoàn.',
                 'returned'=>'Chỉ xác nhận khi đã nhận đủ hàng về shop. Khai báo hàng đã mở/hỏng; lượt mã giảm giá đã dùng không được hoàn.'];
-            $actions[] = Action::make($next)->label($labels[$next])->color(in_array($next,['cancelled','returned'])?'danger':'primary')
+            $isSecondary = in_array($next, ['cancelled', 'returned'], true);
+            $action = Action::make($next)->label($labels[$next])->color($isSecondary ? 'danger' : 'primary')
                 ->modalHeading($labels[$next])->modalDescription($messages[$next]??'Kiểm tra thông tin trước khi cập nhật trạng thái đơn.')
                 ->modalSubmitActionLabel($labels[$next])->requiresConfirmation()->schema($fields)
-                ->disabled(fn()=> $next==='confirmed' && $this->getRecord()->shipping_fee_status==='pending')
-                ->visible(fn () => in_array($next, OrderStatusService::NEXT[$this->getRecord()->status] ?? [], true))
+                ->disabled(fn () => $next === 'confirmed' && $this->getRecord()->shipping_fee_status === 'pending')
+                ->visible(fn () => in_array($next, OrderStatusService::NEXT[$this->getRecord()->status] ?? [], true)
+                    && ($next !== 'confirmed' || $this->getRecord()->shipping_fee_status !== 'pending'))
                 ->fillForm(fn () => ['expected_status' => $this->getRecord()->status])
                 ->action(fn (array $data, $livewire) => $this->execute($livewire, fn () => app(OrderStatusService::class)->transition(
                     auth()->user(), $this->getRecord()->id, $data['expected_status'], $next, $data)));
+
+            if ($isSecondary) {
+                $secondaryActions[] = $action;
+            } else {
+                $actions[] = $action;
+            }
         }
+        $actions[] = ActionGroup::make($secondaryActions)->label('Thao tác khác')->button()->color('gray');
+
         return $actions;
     }
 

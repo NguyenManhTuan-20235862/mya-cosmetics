@@ -160,6 +160,8 @@ Sao lưu một ảnh catalog và một CSV giả lập vào thư mục tạm, sa
 
 Cập nhật tài liệu 14/10/2026 theo working tree: middleware IsolateStorefrontSession đặt cookie riêng cho api/* và sanctum/csrf-cookie trước khi session bắt đầu; admin giữ cookie riêng. Cần nghiệm thu admin/customer cùng trình duyệt và CORS/cookie trên domain thực tế. Đây là ghi nhận mã hiện tại, không báo đã deploy hoặc kiểm thử mới trong lần dọn docs.
 
+Container PHP hiện chạy PHP-FPM. `IsolateStorefrontSession` đổi tên cookie session và middleware CSRF trong request storefront, rồi khôi phục cấu hình trong `finally`. Trước khi chuyển sang Laravel Octane hoặc runtime tái sử dụng worker, cần nghiệm thu xen kẽ admin/storefront trên cùng worker: từng phiên phải dùng đúng cookie và CSRF, đăng xuất một bên không ảnh hưởng bên kia, và request sau lỗi vẫn dùng cấu hình đúng.
+
 ## Nghiệm thu bảo mật G3 local — 09/11/2026
 
 Phạm vi: commit nền `7be073e`, build image production PHP, Nginx và Next.js. Kiểm tra qua edge theo mẫu G2 trên Docker cô lập với hai hostname mẫu và CA thử. Stack dùng DB, Redis và tài khoản giả lập riêng. Kết quả áp dụng cho bản nền đã thử. Thay đổi G1.1 và G1.2 nằm ở nhánh riêng, cần kiểm lại sau khi tích hợp.

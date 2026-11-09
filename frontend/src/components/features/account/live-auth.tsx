@@ -64,7 +64,8 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
       for (const input of form.querySelectorAll<HTMLInputElement>('input[name=password], input[name=password_confirmation]')) input.value = '';
       setVisiblePasswords({});
       if (mode === 'login' || mode === 'register') {
-        window.dispatchEvent(new Event('mya:session')); router.replace('/tai-khoan');
+        window.dispatchEvent(new Event('mya:session'));
+        router.replace(mode === 'login' && params.get('from') === 'checkout' ? '/dat-hang' : '/tai-khoan');
       } else setNotice(response.message ?? 'Đã xử lý yêu cầu.');
     } catch (error) {
       if (error instanceof ApiError) {

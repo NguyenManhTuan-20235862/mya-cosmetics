@@ -44,7 +44,7 @@ Khóa lô theo ID ổn định rồi mới chọn FEFO; không dùng float tính
 
 Mã giảm giá đã triển khai cho customer hoạt động: quote khi new, tiêu lượt khi confirmed, không hoàn lượt sau xác nhận. Guest không dùng mã; điểm vẫn tắt. Đơn legacy có điểm cần đối soát, không tự bỏ điểm. Xem [promotions.md](promotions.md).
 
-Thông báo đơn mới hiện là badge/tab và toast khi danh sách đang mở; chưa phải push toàn panel hoặc thông báo ngoài ứng dụng. Số đếm tăng có thể không phát toast nếu đồng thời có đơn khác rời trạng thái Mới; tab Mới vẫn là nguồn kiểm tra. Hoàn từng phần và bảng returns chưa triển khai. Checkout Next.js và báo cáo/CSV đã có; xem [tích hợp](fe-be-integration.md) và [báo cáo](reports.md).
+Danh sách đơn dùng badge/tab và toast khi đang mở. Khi cấu hình email nhận thông báo, đơn mới từ website còn được gửi qua Horizon sau khi lưu. Tab **Mới** là nơi kiểm tra các đơn chờ xử lý. Hoàn từng phần và bảng returns chưa triển khai. Checkout Next.js và báo cáo/CSV đã có. Xem [cấu hình email và tích hợp](fe-be-integration.md) và [báo cáo](reports.md).
 
 ## Kiểm chứng
 
