@@ -107,7 +107,7 @@ docker compose -f docker-compose.prod.yml exec php php artisan migrate --force
 docker compose -f docker-compose.prod.yml up -d
 ```
 
-Dev seeder không chạy production. Tạo admin bằng `php artisan make:filament-user`, sau đó cấp `role=admin`, `is_active=true` qua SQL có kiểm soát trước khi mở public. TLS terminate bằng reverse proxy trên VPS; chuyển tiếp host/protocol đúng và cấu hình trusted proxies theo địa chỉ proxy thực. Port HTTP production chỉ bind loopback. Scheduler đã có trong Compose; TLS và backup VPS cần cấu hình khi deploy.
+Dev seeder không chạy production. Tạo admin bằng `php artisan make:filament-user`, sau đó cấp `role=admin`, `is_active=true` qua SQL có kiểm soát trước khi mở public. Thiết lập TLS, trusted proxies và kiểm tra cookie/CORS theo [hướng dẫn Nginx và HTTPS](docs/security.md#edge-nginx-và-https-trên-vps). Cổng HTTP của ứng dụng chỉ bind loopback. Scheduler đã có trong Compose; TLS và backup VPS cần cấu hình khi deploy.
 
 Chọn Horizon thay queue:work vì đã yêu cầu dashboard, không chạy thêm worker trùng. Laravel dùng cấu hình mặc định của framework cho app/cache/session/logging; config riêng chỉ cho phần cần override. Chưa cài Scout/Meilisearch. Công cụ npm/Composer kéo dependency bắc cầu cần thiết của các package đã yêu cầu. MinIO Docker Hub/Quay trả access denied khi kiểm tra, nên Dockerfile build release upstream cố định 2025-04-22 bằng Go (chỉ nằm trong build stage, không thêm thư viện ứng dụng). Release này giữ console quản trị bucket cho local.
 
