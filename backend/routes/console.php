@@ -1,4 +1,5 @@
 <?php
+use App\Support\PrivateReviewStorage;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\{DB,Schedule};
@@ -17,14 +18,16 @@ Artisan::command('storage:initialize', function () {
     }
     $client = Storage::disk('s3')->getClient();
     $bucket = config('filesystems.disks.s3.bucket');
-    if (!$client->doesBucketExistV2($bucket)) { $client->createBucket(['Bucket' => $bucket]); }
     $exports = config('filesystems.disks.private_exports.bucket');
+    $reviews = PrivateReviewStorage::bucket();
     if ($exports === $bucket) { throw new RuntimeException('Export bucket must differ from catalog image bucket.'); }
-    if (!$client->doesBucketExistV2($exports)) { $client->createBucket(['Bucket' => $exports]); }
-    // Public storefront media only. Keep legacy review photos and all exports private.
+    foreach ([$bucket, $exports, $reviews] as $name) {
+        if (!$client->doesBucketExistV2($name)) { $client->createBucket(['Bucket' => $name]); }
+    }
+    // Only catalog prefixes receive an anonymous policy; private buckets are never published here.
     $client->putBucketPolicy(['Bucket'=>$bucket,'Policy'=>json_encode([
         'Version'=>'2012-10-17','Statement'=>[['Effect'=>'Allow','Principal'=>'*','Action'=>['s3:GetObject'],
             'Resource'=>array_map(fn($prefix)=>"arn:aws:s3:::$bucket/$prefix/*",['products','banners','posts','categories'])]],
     ],JSON_UNESCAPED_SLASHES)]);
-    $this->info('Local image and private export buckets are ready.');
+    $this->info('Local catalog, private review and private export buckets are ready.');
 })->purpose('Initialize the local MinIO bucket');

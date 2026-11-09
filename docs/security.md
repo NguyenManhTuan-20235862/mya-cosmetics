@@ -7,7 +7,7 @@
 - Có nosniff, DENY framing, referrer policy, permissions policy; bỏ X-Powered-By frontend và ẩn phiên bản nginx. API/admin/Horizon không cache công khai.
 - Ảnh upload được giải mã và tái mã hóa, giới hạn 5 MB/16 triệu pixel, loại bỏ metadata/payload dư; GIF chuyển thành PNG tĩnh, codec GD không hỗ trợ bị từ chối.
 - Production PHP/FPM, Horizon, scheduler chạy `www-data`; frontend chạy `node`.
-- Admin có MFA ứng dụng Authenticator tùy chọn, dùng khả năng Filament đã cài, không thêm package. Bật trong Hồ sơ; lưu recovery codes ngoài trình duyệt ở nơi an toàn. Secret mã hóa bằng APP_KEY, recovery codes được Filament hash và mã hóa khi lưu; không hiện trong JSON/audit. Chưa ép mọi tài khoản bật MFA để không khóa tài khoản hiện tại.
+- Admin và staff phải thiết lập MFA bằng Authenticator trước khi vào panel. URL trực tiếp cho ảnh quản trị, báo cáo, phiếu giao và Horizon cũng kiểm tra MFA đã được thiết lập. Horizon chỉ dành cho admin. Filament mã hóa secret bằng APP_KEY, hash và mã hóa recovery codes khi lưu. Secret và mã khôi phục được ẩn khỏi JSON và audit.
 - Production tách tài khoản DB runtime chỉ DML khỏi owner/migration. Không đổi tài khoản hay dữ liệu local đang sử dụng.
 - Redis production tắt user default, ứng dụng đăng nhập user `app`, chỉ truy cập key `mya_*`; chặn nhóm lệnh admin/dangerous (ACL/CONFIG/FLUSHALL). Cache DB 1, session/queue DB 0 có prefix riêng. Không cấp quyền `KEYS`/flush cho ứng dụng; thao tác vận hành đặc biệt thực hiện ngoài app. Local giữ cấu hình Redis cũ.
 - Export cho phép credentials riêng, bucket export riêng tư riêng. Phân quyền tải file vẫn kiểm tra tài khoản hiện tại.
@@ -18,7 +18,8 @@
 1. Điền `.env` gốc: `DB_USERNAME`/`DB_PASSWORD` là owner đã khởi tạo DB; `DB_APP_USERNAME` là tên mới (ví dụ `mya_app`), `DB_APP_PASSWORD` là mật khẩu riêng mạnh. Không đổi POSTGRES_USER của volume cũ để mong nó tự tạo user.
 2. Trong `backend/.env`: APP_ENV=production, APP_DEBUG=false, APP_KEY riêng môi trường; APP_URL/FRONTEND_URL/AWS_ENDPOINT/AWS_URL dùng HTTPS; MAIL_MAILER và SMTP thực tế; SESSION_SECURE_COOKIE=true, SESSION_HTTP_ONLY=true, SESSION_SAME_SITE=lax. Hai domain shop/API cần chung parent domain; SESSION_DOMAIN=.your-domain.example, CORS_ALLOWED_ORIGINS=https://shop.your-domain.example, SANCTUM_STATEFUL_DOMAINS=shop.your-domain.example,api.your-domain.example. Nếu khác site cần thiết kế lại cookie/CORS.
 3. Credentials media chỉ được đọc/ghi/xóa trong bucket media, không dùng root R2/MinIO. Export dùng AWS_EXPORT_ACCESS_KEY_ID/AWS_EXPORT_SECRET_ACCESS_KEY riêng và bucket export không có public domain/policy. Local có thể dùng credential MinIO sẵn để phát triển.
-4. Đặt IP/CIDR proxy thực tế trong TRUSTED_PROXIES, không dùng `*`. Host proxy phải ghi đè X-Forwarded-For/Proto; không tin header IP từ khách. Có mẫu `docker/nginx/vps.conf.example`; thay domain/certificate. Khi dùng Cloudflare, chọn Full (strict), cấu hình chứng chỉ origin và firewall theo IP Cloudflare thực tế; không tự tin CF-Connecting-IP từ Internet.
+4. Tạo bucket riêng cho ảnh review, khác cả catalog và CSV; không bật public domain, public development URL hoặc anonymous read. Điền `AWS_REVIEW_BUCKET`, `AWS_REVIEW_ACCESS_KEY_ID`, `AWS_REVIEW_SECRET_ACCESS_KEY` bằng credential riêng giới hạn ở bucket này. Ứng dụng từ chối trùng bucket, thiếu hoặc dùng chung credential production. Nếu có object `reviews/` cũ, sao lưu, sao chép giữ nguyên key sang bucket private, đối chiếu và thử quyền trước khi đổi phiên bản. Không có migration DB hay tự động xóa object. Nếu quay lại bản cũ, giữ ảnh private và tạm tắt đường xem nếu cần.
+5. Thiết lập reverse proxy, chứng chỉ và cookie theo [hướng dẫn Nginx và HTTPS](#edge-nginx-và-https-trên-vps).
 
 Sau backup, chạy từ root dự án (file production độc lập):
 
@@ -34,11 +35,70 @@ Chạy db-provision lại sau khi đổi mật khẩu runtime. Migration dùng o
 
 Không publish PostgreSQL/Redis ra host; frontend/API bind 127.0.0.1, chỉ host proxy mở 80/443. Chỉ mở SSH theo nguồn quản trị cần thiết; SSH key, tắt password/root login sau khi kiểm tra phiên quản trị thay thế hoạt động.
 
+## Edge Nginx và HTTPS trên VPS
+
+Mẫu [Nginx VPS](../docker/nginx/vps.conf.example) dành cho host chạy Nginx từ 1.25.1 có module SSL và HTTP/2. Hai host dùng cùng parent domain. Shop đi tới Next.js, API và `/admin` đi tới Laravel qua Nginx trong Compose. Nginx VPS là điểm public duy nhất. Cổng upstream 3000 và 8080 của Compose chỉ bind loopback.
+
+1. Thay mọi `shop.example.com` và `api.example.com` trong mẫu. Cài fullchain và khóa riêng của chứng chỉ có SAN cho cả hai host. Nếu VPS đã có default vhost trên cổng 80/443, giữ đúng một default cho mỗi địa chỉ và cổng. Lưu bản cấu hình cũ trước khi thay, chạy `sudo nginx -t` rồi mới `sudo systemctl reload nginx`.
+2. Với VPS kết nối trực tiếp, edge dùng địa chỉ TCP client để ghi đè `X-Forwarded-For` và `X-Real-IP`. Đặt `TRUSTED_PROXIES` theo địa chỉ peer Nginx trong Compose thực sự chuyển tới PHP qua `REMOTE_ADDR`. Địa chỉ này có thể là gateway Docker. Xác minh từ mạng khác rằng log ứng dụng ghi đúng IP khách và header tự gửi không thay được IP đó. Nếu có CDN, cấu hình real IP theo CIDR chính thức của CDN trước khi nhận địa chỉ client từ header của họ, xác thực TLS tới origin và giới hạn đường vào origin theo sơ đồ đã chốt.
+3. Để HSTS tắt trong lần chạy đầu. Khi cả hai host và quy trình gia hạn chứng chỉ đã được xác minh, bật dòng HSTS ở cả hai vhost HTTPS với `max-age=300` rồi tăng dần sau khi theo dõi. Giữ phạm vi từng host tới khi rà hết các subdomain. Khi quay lại cấu hình trước, giữ một đường HTTPS hoạt động cho trình duyệt đã ghi nhớ HSTS.
+
+Ví dụ giá trị staging, dùng hostname thực trước khi build:
+
+```dotenv
+# .env gốc (Docker Compose)
+NEXT_PUBLIC_API_URL=https://api.example.com/api/v1
+NEXT_PUBLIC_STORAGE_URL=https://media.example.com
+STORAGE_INTERNAL_URL=
+
+# backend/.env (Laravel)
+APP_URL=https://api.example.com
+FRONTEND_URL=https://shop.example.com
+AWS_URL=https://media.example.com
+SANCTUM_STATEFUL_DOMAINS=shop.example.com,api.example.com
+SESSION_DOMAIN=.example.com
+SESSION_SECURE_COOKIE=true
+SESSION_HTTP_ONLY=true
+SESSION_SAME_SITE=lax
+CORS_ALLOWED_ORIGINS=https://shop.example.com
+```
+
+Điền `AWS_ENDPOINT` theo nhà cung cấp S3/R2 qua HTTPS. Giữ `API_URL` nội bộ của frontend theo Compose. Sau khi đổi biến `NEXT_PUBLIC_*`, build lại frontend và cập nhật container trước khi kiểm browser. Chỉ đặt cookie ở parent domain dùng chung với các subdomain do shop quản lý.
+
+### Kiểm lại trên staging
+
+```sh
+curl -sSI 'http://shop.example.com/san-pham?q=son'
+curl -sSI 'http://api.example.com/api/v1/health'
+curl -sS -o /dev/null -w 'DNS=%{time_namelookup} TCP=%{time_connect} TLS=%{time_appconnect} HTTP=%{http_version} redirects=%{num_redirects}\n' 'https://api.example.com/api/v1/health'
+openssl s_client -connect api.example.com:443 -servername api.example.com -verify_hostname api.example.com -verify_return_error -alpn h2 -tls1_2 </dev/null
+openssl s_client -connect api.example.com:443 -servername api.example.com -verify_hostname api.example.com -verify_return_error -alpn h2 -tls1_3 </dev/null
+for host in shop.example.com api.example.com; do
+  for record in A AAAA CNAME; do dig "$host" "$record" +noall +answer +stats; done
+done
+curl -si -X OPTIONS 'https://api.example.com/api/v1/customer/login' \
+  -H 'Origin: https://shop.example.com' \
+  -H 'Access-Control-Request-Method: POST' \
+  -H 'Access-Control-Request-Headers: content-type,x-xsrf-token'
+```
+
+- Mỗi URL HTTP trả 308 một lần sang HTTPS đúng hostname, giữ path/query. Host lạ qua HTTP bị từ chối, SNI lạ qua TLS bị từ chối. Kiểm tra chain, SAN, cipher và ALPN trên cả hai host. Lưu TTL từ kết quả dig và phân biệt mốc tích lũy của curl khi tính thời gian từng chặng. Nếu dùng CDN, kiểm cả đường tới CDN và từ CDN tới origin theo hạ tầng thực tế.
+- Lặp preflight với một origin ngoài allowlist. Origin hợp lệ nhận đúng `Access-Control-Allow-Origin` và `Access-Control-Allow-Credentials: true`. Origin ngoài allowlist không được trình duyệt cấp quyền. Khi allowlist chỉ có một origin, phản hồi có thể vẫn trả hostname shop cố định. Giá trị đó phải khác origin ngoài allowlist.
+- Trên cùng trình duyệt, dùng tài khoản thử để đăng nhập admin và khách, thêm giỏ, đặt đơn thử rồi đăng xuất từng bên. Phiên admin và khách phải độc lập. Hai cookie phiên có Secure, HttpOnly, SameSite=Lax. `MYA-XSRF-TOKEN` có Secure, SameSite=Lax và JavaScript cần đọc được. Kiểm Console/Network để phát hiện mixed content. Khi ghi kết quả, giữ tên và cờ cookie, loại bỏ giá trị.
+
+## Triển khai MFA cho trang quản trị
+
+1. Giới hạn truy cập trang quản trị trong lúc đăng ký. Cho ít nhất một admin đăng ký Authenticator, cất recovery codes ở nơi an toàn và thử đăng nhập lại bằng OTP trước khi mở quản trị. Cho từng staff đăng ký trên thiết bị riêng.
+2. Trên staging, thử đăng ký mới, đăng nhập bằng OTP và dùng recovery code một lần cho cả hai vai trò. Thử URL quản trị trực tiếp và kiểm tra phiên khách vẫn hoạt động độc lập. Giữ QR, OTP và recovery codes ngoài log, HAR, ảnh chụp và Git.
+3. Nếu nâng từ bản MFA tùy chọn đã có người dùng, đăng xuất các phiên quản trị cũ và thu hồi trạng thái ghi nhớ đăng nhập của các tài khoản quản trị trong đợt chuyển đổi. Các phiên đã có từ trước có thể được Filament tiếp tục dùng nếu tài khoản đã đăng ký MFA. Yêu cầu đăng nhập lại trước khi mở truy cập từ Internet.
+4. Nếu mất điện thoại, dùng một recovery code để đăng nhập và một mã chưa dùng khác để [thay Authenticator trong Hồ sơ](admin.md#đăng-nhập-quản-trị-với-authenticator). Nếu thiếu mã, liên hệ admin dự phòng hoặc người vận hành đã được xác minh danh tính. Xác nhận quy trình khôi phục trên staging trước khi mở Internet.
+
 ## Kiểm tra
 
 ```sh
 docker compose exec -T php php tools/storefront-http-smoke.php
 docker compose exec -T php php tools/security-smoke.php
+docker compose exec -T php php tools/admin-page-smoke.php
 docker compose exec -T php composer audit
 cd frontend
 npm audit --omit=dev

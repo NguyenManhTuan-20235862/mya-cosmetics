@@ -33,7 +33,7 @@ Tài khoản admin hiện có giữ nguyên. Staff/customer demo dùng `DEMO_SEE
 | Khách có giỏ lỗi | `demo.customer02@example.test`, `demo.customer03@example.test` | Dòng vượt tồn/SKU không còn bán |
 | Khách khác | `demo.customer04@example.test` → `demo.customer20@example.test` | Nhiều lịch sử mua; khách 18–20 chưa có đơn |
 
-Mở customer bằng browser/profile khác với admin. Không seed secret MFA hoặc tắt kiểm tra MFA hiện có. Staff/admin có thể tự cấu hình MFA trong hồ sơ theo cơ chế hiện hành.
+Mở customer bằng browser/profile khác với admin. Không seed secret MFA hoặc tắt kiểm tra MFA hiện có. Staff/admin phải [đăng ký Authenticator](admin.md#đăng-nhập-quản-trị-với-authenticator) khi đăng nhập lần đầu.
 
 ## Số lượng và tình huống
 

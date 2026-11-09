@@ -52,7 +52,7 @@ docker compose exec php php artisan horizon:status
 
 Health trả 200 với `status`, `database`, `redis` là `ok`; lỗi dependency trả 503 và không tiết lộ exception ra response. `/admin` cho admin/staff hoạt động, quyền qua Policy: staff đọc catalog, vận hành đơn và nhập/xuất/hỏng kho; giảm tay/adjust kho chỉ admin. Horizon chỉ admin; chưa đăng nhập/staff/customer nhận 403, kể cả local. Khách đăng ký/đăng nhập bằng session cookie Sanctum qua các endpoint customer; xem hướng dẫn tích hợp.
 
-`make install` gọi `storage:initialize` để tạo bucket ảnh `mya` và bucket xuất CSV riêng tư `mya-exports` trên MinIO local. Lệnh chỉ cấp anonymous GetObject cho các prefix products/, banners/, posts/ của bucket ảnh; ảnh review và bucket CSV luôn private. Không mở anonymous read toàn bucket. Không bật anonymous write. AWS_URL là URL công khai, AWS_ENDPOINT là URL nội bộ container. Chạy `docker compose exec php php tools/smoke.php` để kiểm tra DB/Redis, tài khoản seed, quyền admin và đọc/ghi S3 (object test được xóa).
+`make install` gọi `storage:initialize` để tạo bucket ảnh catalog và hai bucket riêng tư cho ảnh review/CSV trên MinIO local. Bucket catalog chỉ cấp anonymous GetObject cho `products/`, `banners/`, `posts/`, `categories/`; không mở cả bucket hoặc cho phép anonymous write. Với local đã cài, sau khi cập nhật code, chạy `docker compose exec -T php php artisan storage:initialize` để tạo bucket review còn thiếu; kiểm kê ảnh cũ trước và không tự sao chép/xóa object. `AWS_URL` là URL công khai, `AWS_ENDPOINT` là URL nội bộ container. Xem [hướng dẫn storage riêng tư](docs/security.md).
 
 ## 3. Kiểm tra Next.js
 
@@ -98,7 +98,7 @@ Compose production là file độc lập, không merge development. Không bind 
 3. Đặt AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY cho R2, AWS_DEFAULT_REGION=auto, AWS_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com, AWS_BUCKET, AWS_URL là custom/public domain, AWS_USE_PATH_STYLE_ENDPOINT=false. Với S3 dùng region/endpoint phù hợp. Đặt NEXT_PUBLIC_STORAGE_URL ở env gốc cùng public URL.
 4. Đặt NEXT_PUBLIC_API_URL ở env gốc bằng URL API công khai HTTPS. Build lại khi đổi URL public. Production không ghi đè credentials R2 bằng credentials MinIO. Khi thử production image với MinIO local, `STORAGE_INTERNAL_URL` cần đúng cả lúc build vì rewrite được tạo lúc build; Compose production đã truyền build arg này. Với public domain R2/S3, rewrite MinIO không được tạo.
 
-5. Tạo bucket R2 riêng tư cho CSV quản trị, đặt `AWS_EXPORT_BUCKET` trong `backend/.env` khác `AWS_BUCKET` ảnh. Không gắn public domain cho bucket CSV; hướng dẫn ở [báo cáo](docs/reports.md).
+5. Tạo bucket R2 riêng tư cho CSV quản trị, đặt `AWS_EXPORT_BUCKET` trong `backend/.env` khác `AWS_BUCKET` ảnh. Dùng bucket riêng thứ ba cho ảnh review: `AWS_REVIEW_BUCKET`, `AWS_REVIEW_ACCESS_KEY_ID`, `AWS_REVIEW_SECRET_ACCESS_KEY`. Không gắn public domain cho bucket CSV/review; xem [bảo mật](docs/security.md) và [báo cáo](docs/reports.md).
 
 ```sh
 docker compose -f docker-compose.prod.yml build
@@ -107,7 +107,7 @@ docker compose -f docker-compose.prod.yml exec php php artisan migrate --force
 docker compose -f docker-compose.prod.yml up -d
 ```
 
-Dev seeder không chạy production. Tạo admin bằng `php artisan make:filament-user`, sau đó cấp `role=admin`, `is_active=true` qua SQL có kiểm soát trước khi mở public. TLS terminate bằng reverse proxy trên VPS; chuyển tiếp host/protocol đúng và cấu hình trusted proxies theo địa chỉ proxy thực. Port HTTP production chỉ bind loopback. Scheduler đã có trong Compose; TLS và backup VPS cần cấu hình khi deploy.
+Dev seeder không chạy production. Tạo admin bằng `php artisan make:filament-user`, sau đó cấp `role=admin`, `is_active=true` qua SQL có kiểm soát trước khi mở public. Thiết lập TLS, trusted proxies và kiểm tra cookie/CORS theo [hướng dẫn Nginx và HTTPS](docs/security.md#edge-nginx-và-https-trên-vps). Cổng HTTP của ứng dụng chỉ bind loopback. Scheduler đã có trong Compose; TLS và backup VPS cần cấu hình khi deploy.
 
 Chọn Horizon thay queue:work vì đã yêu cầu dashboard, không chạy thêm worker trùng. Laravel dùng cấu hình mặc định của framework cho app/cache/session/logging; config riêng chỉ cho phần cần override. Chưa cài Scout/Meilisearch. Công cụ npm/Composer kéo dependency bắc cầu cần thiết của các package đã yêu cầu. MinIO Docker Hub/Quay trả access denied khi kiểm tra, nên Dockerfile build release upstream cố định 2025-04-22 bằng Go (chỉ nằm trong build stage, không thêm thư viện ứng dụng). Release này giữ console quản trị bucket cho local.
 
