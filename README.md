@@ -99,6 +99,7 @@ Compose production là file độc lập, không merge development. Không bind 
 4. Đặt NEXT_PUBLIC_API_URL ở env gốc bằng URL API công khai HTTPS. Build lại khi đổi URL public. Production không ghi đè credentials R2 bằng credentials MinIO. Khi thử production image với MinIO local, `STORAGE_INTERNAL_URL` cần đúng cả lúc build vì rewrite được tạo lúc build; Compose production đã truyền build arg này. Với public domain R2/S3, rewrite MinIO không được tạo.
 
 5. Tạo bucket R2 riêng tư cho CSV quản trị, đặt `AWS_EXPORT_BUCKET` trong `backend/.env` khác `AWS_BUCKET` ảnh. Dùng bucket riêng thứ ba cho ảnh review: `AWS_REVIEW_BUCKET`, `AWS_REVIEW_ACCESS_KEY_ID`, `AWS_REVIEW_SECRET_ACCESS_KEY`. Không gắn public domain cho bucket CSV/review; xem [bảo mật](docs/security.md) và [báo cáo](docs/reports.md).
+6. Đặt `STOREFRONT_INTERNAL_KEY` ngẫu nhiên trong `.env` gốc và `TRUSTED_PROXIES` trong `backend/.env`. Cập nhật cấu hình edge để loại header nội bộ từ request công khai. Xem [giới hạn request storefront](docs/security.md#giới-hạn-request-storefront).
 
 ```sh
 docker compose -f docker-compose.prod.yml build

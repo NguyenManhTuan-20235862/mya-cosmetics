@@ -4,7 +4,7 @@ const image = (index: number, alt: string) => ({ url: '/images/makeup-products.w
 const category = (slug: string, name: string, index: number): Category => ({ id: `preview-${slug}`, slug, name, image_index: index, is_active: true });
 const categories = [category('son-moi', 'Son môi', 0), category('nen-cushion', 'Nền & cushion', 1), category('phan-ma', 'Phấn má', 2), category('phan-phu', 'Phấn phủ', 3), category('trang-diem-mat', 'Trang điểm mắt', 4), category('dung-cu', 'Dụng cụ', 5)];
 const variant = (sku: string, name: string, price: number, comparePrice: number | null, stock: number, index: number, options: Record<string, string> = {}): ProductVariant => ({
-  id: `preview-${sku}`, sku, name, price, compare_price: comparePrice, sellable_stock: stock, is_active: true,
+  id: `preview-${sku}`, sku, name, price, compare_price: comparePrice, stock_status: stock === null ? null : stock === 0 ? 'out' : stock <= 5 ? 'low' : 'in', previewStock: stock ?? undefined, is_active: true,
   option_values: options, image: image(index, `${name} — hình sản phẩm minh họa`),
 });
 const product = (slug: string, name: string, categoryIndex: number, brand: string, description: string, variants: ProductVariant[], featured = false): Product => ({

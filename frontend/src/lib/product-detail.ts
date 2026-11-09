@@ -3,7 +3,7 @@ import type { CatalogImage, Product, ProductVariant } from '@/types/catalog';
 export function initialVariant(product: Product, requested?: string) {
   const variants = product.variants.filter(v => v.is_active);
   return variants.find(v => v.id === requested || v.sku === requested)
-    ?? variants.find(v => v.sellable_stock !== null && v.sellable_stock > 0)
+    ?? variants.find(v => v.stock_status === 'in' || v.stock_status === 'low')
     ?? variants[0];
 }
 export function variantGallery(product: Product, variant: ProductVariant): CatalogImage[] {

@@ -86,6 +86,13 @@ curl -si -X OPTIONS 'https://api.example.com/api/v1/customer/login' \
 - Lặp preflight với một origin ngoài allowlist. Origin hợp lệ nhận đúng `Access-Control-Allow-Origin` và `Access-Control-Allow-Credentials: true`. Origin ngoài allowlist không được trình duyệt cấp quyền. Khi allowlist chỉ có một origin, phản hồi có thể vẫn trả hostname shop cố định. Giá trị đó phải khác origin ngoài allowlist.
 - Trên cùng trình duyệt, dùng tài khoản thử để đăng nhập admin và khách, thêm giỏ, đặt đơn thử rồi đăng xuất từng bên. Phiên admin và khách phải độc lập. Hai cookie phiên có Secure, HttpOnly, SameSite=Lax. `MYA-XSRF-TOKEN` có Secure, SameSite=Lax và JavaScript cần đọc được. Kiểm Console/Network để phát hiện mixed content. Khi ghi kết quả, giữ tên và cờ cookie, loại bỏ giá trị.
 
+## Giới hạn request storefront
+
+- Tạo `STOREFRONT_INTERNAL_KEY` ngẫu nhiên riêng cho mỗi môi trường, tối thiểu 32 ký tự (ví dụ dùng `openssl rand -hex 32`). Đặt trong `.env` gốc của Compose production. Next.js và Laravel cần nhận cùng giá trị. Không đặt vào biến `NEXT_PUBLIC_*`, URL hoặc log. Khi đổi khóa, triển khai lại cả hai container cùng đợt.
+- Catalog công khai giữ 120 request/phút/IP. GET nội bộ đã xác thực có trần 1200 request/phút cho cả nhóm SSR. Edge Nginx xóa header `X-Mya-Storefront-Key` từ bên ngoài. Nếu dùng edge khác, cấu hình tương đương và đo 429 trên staging trước khi mở public.
+- Login và quên mật khẩu giới hạn riêng theo IP, email chuẩn hóa + IP và email trên nhiều IP. Các khóa giới hạn theo email dùng HMAC để không ghi địa chỉ thô vào cache.
+- Health production trả 503 với `trusted_proxy_config: error` nếu không có danh sách IP/CIDR hợp lệ. Wildcard và CIDR `/0` bị bỏ qua. Kiểm thêm IP khách thực tế từ mạng bên ngoài vì health chỉ xác minh cấu hình.
+
 ## Triển khai MFA cho trang quản trị
 
 1. Giới hạn truy cập trang quản trị trong lúc đăng ký. Cho ít nhất một admin đăng ký Authenticator, cất recovery codes ở nơi an toàn và thử đăng nhập lại bằng OTP trước khi mở quản trị. Cho từng staff đăng ký trên thiết bị riêng.

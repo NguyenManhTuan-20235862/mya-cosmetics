@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Order;
+use App\Models\InventoryBatch;
 use App\Models\ProductVariant;
 use App\Rules\VietnameseMobileNumber;
 use Illuminate\Http\Request;
@@ -68,8 +69,11 @@ class PublicCheckout
         $service = $this->orders;
         $u = $this->session->customer($r);
         $quote = $service->quote($u, $data + ['shipping_fee' => 0, 'user_id' => $u?->id]);
+        $stocks = InventoryAlerts::available(InventoryBatch::query())
+            ->whereIn('variant_id', array_column($quote['rows'], 'variant_id'))
+            ->groupBy('variant_id')->selectRaw('variant_id, SUM(quantity) AS stock')->pluck('stock', 'variant_id');
         foreach ($quote['rows'] as $row) {
-            $stock = ProductVariant::findOrFail($row['variant_id'])->batches()->where('expiry_date', '>=', InventoryAlerts::today())->where('quantity', '>', 0)->sum('quantity');
+            $stock = (int) ($stocks[$row['variant_id']] ?? 0);
             if ($stock < $row['quantity']) {
                 $service->invalid('Không đủ hàng còn hạn cho SKU '.$row['sku'].'.', 'items');
             }

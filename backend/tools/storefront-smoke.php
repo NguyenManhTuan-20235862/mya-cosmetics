@@ -27,7 +27,9 @@ try{
     $v=$p->variants()->create(['sku'=>'LIVE-'.$suffix,'name'=>'Đỏ','price'=>100000,'compare_price'=>120000,'is_active'=>true]);
     $batch=app(InventoryService::class)->receive(['variant_id'=>$v->id,'batch_code'=>'L-'.$suffix,'expiry_date'=>now()->addYear()->toDateString()],10,$admin->id);
     $catalog=app(PublicCatalog::class);$found=$catalog->products(['q'=>'Son Do '.$suffix,'min'=>90000,'max'=>110000,'sale'=>'1','stock'=>'in']);check(count($found['data'])===1,'Accent/same-SKU search failed');
-    check($found['data'][0]['brand']===null && $found['data'][0]['variants'][0]['sellable_stock']===10,'Nullable DTO/stock wrong');check(!str_contains(json_encode($found),'cost_price') && !str_contains(json_encode($found),'batch_code'),'Private catalog leaked');
+    $publicVariant = $found['data'][0]['variants'][0];
+    check($found['data'][0]['brand']===null && in_array($publicVariant['stock_status'], ['in', 'low'], true),'Nullable DTO/stock wrong');
+    check(!array_key_exists('sellable_stock', $publicVariant) && !str_contains(json_encode($found),'cost_price') && !str_contains(json_encode($found),'batch_code'),'Private catalog leaked');
     check(count($catalog->products(['q'=>$suffix,'min'=>130000])['data'])===0,'Price filter failed');
     $guest=req();app(CartController::class)->putCart(form(UpdateCartItemRequest::class, req(['quantity'=>3])),$v->id);check(count(app(CartController::class)->cart($guest)['data']['entries'])===1,'Guest cart failed');
     $input=['receiver_name'=>'Test','receiver_phone'=>'0900000001','province'=>'Test','ward'=>'Test','street'=>'Test','items'=>[['variant_id'=>$v->id,'quantity'=>2]],'coupon_code'=>null];

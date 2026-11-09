@@ -18,6 +18,7 @@ services:
       REDIS_USERNAME: app
       REDIS_PREFIX: mya_
       SESSION_SECURE_COOKIE: "true"
+      STOREFRONT_INTERNAL_KEY: ${STOREFRONT_INTERNAL_KEY:?Set a random STOREFRONT_INTERNAL_KEY}
     restart: unless-stopped
     depends_on:
       postgres: {condition: service_healthy}
@@ -91,6 +92,7 @@ services:
         STORAGE_INTERNAL_URL: ${STORAGE_INTERNAL_URL:-}
     environment:
       API_URL: http://nginx/api/v1
+      STOREFRONT_INTERNAL_KEY: ${STOREFRONT_INTERNAL_KEY:?Set a random STOREFRONT_INTERNAL_KEY}
       STOREFRONT_MODE: live
       NEXT_PUBLIC_STORAGE_URL: ${NEXT_PUBLIC_STORAGE_URL}
     ports: ["127.0.0.1:3000:3000"]

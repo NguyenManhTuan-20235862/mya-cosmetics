@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Cart;
 use App\Models\CartItem;
+use App\Models\ProductVariant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -37,9 +38,11 @@ class StorefrontCartService
             $c = Cart::whereKey($c->id)->lockForUpdate()->firstOrFail();
             $old = $c->items()->where('variant_id', $variant)->first();
             if (! $old || $quantity > $old->quantity) {
-                $p = $this->catalog->hydrate([$variant]);
-                $v = collect($p)->flatMap(fn ($p) => $p['variants'])->firstWhere('id', $variant);
-                if (! $v || $v['sellable_stock'] < $quantity) {
+                $sku = ProductVariant::whereKey($variant)->where('is_active', true)
+                    ->whereHas('product', fn ($product) => $product->availableForSale())
+                    ->withSum(['batches' => fn ($batches) => InventoryAlerts::available($batches)], 'quantity')
+                    ->first();
+                if (! $sku || (int) $sku->batches_sum_quantity < $quantity) {
                     throw ValidationException::withMessages(['quantity' => 'SKU ngừng bán hoặc không đủ tồn hiện tại.']);
                 }
             }

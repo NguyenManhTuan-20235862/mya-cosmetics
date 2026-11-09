@@ -70,8 +70,9 @@ Route::prefix('v1')->group(function () {
             report($e);
             $redis = 'error';
         }
-        $ok = $database === 'ok' && $redis === 'ok';
+        $proxy = app()->isProduction() && config('app.trusted_proxies') === [] ? 'error' : 'ok';
+        $ok = $database === 'ok' && $redis === 'ok' && $proxy === 'ok';
 
-        return response()->json(['status' => $ok ? 'ok' : 'degraded', 'database' => $database, 'redis' => $redis], $ok ? 200 : 503);
+        return response()->json(['status' => $ok ? 'ok' : 'degraded', 'database' => $database, 'redis' => $redis, 'trusted_proxy_config' => $proxy], $ok ? 200 : 503);
     });
 });

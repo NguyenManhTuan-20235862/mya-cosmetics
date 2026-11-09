@@ -24,16 +24,17 @@ class PublicCatalog {
     public function categories(): array { return Category::visibleOnStorefront()->orderBy('sort_order')->orderBy('id')->get()->map(fn($c)=>$this->category($c))->all(); }
     public function brands(): array { return Brand::where('is_active',true)->orderBy('name')->get()->map(fn($b)=>['id'=>(string)$b->id,'name'=>$b->name])->all(); }
     private function pairs($value): array {return collect((array)$value)->filter(fn($v)=>is_string($v)||is_numeric($v))->map(fn($v)=>(string)$v)->all();}
-    public function product(Product $p,bool $detail=true): array {
+    public function product(Product $p,bool $detail=true,?int $threshold=null): array {
         $gallery=$p->images->whereNull('variant_id')->map(fn($i)=>$this->image($i->storage_path,$i->alt_text))->values()->all();
+        $threshold ??= app(SettingsService::class)->read()['low_stock_threshold'];
         $result=['id'=>$p->id,'slug'=>$p->slug,'name'=>$p->name,'short_desc'=>$p->short_desc ?? '',
             'category'=>$p->category ? $this->category($p->category) : null,'brand'=>$p->brand ? ['id'=>(string)$p->brand->id,'name'=>$p->brand->name] : null,
             'is_active'=>true,'is_featured'=>(bool)$p->is_featured,'description'=>$p->description ?? '', 'how_to_use'=>$p->how_to_use ?? '',
             'ingredients_raw'=>$p->ingredients_raw ?? '', 'attributes'=>$this->pairs($p->attributes),'origin_country'=>$p->origin_country,'gallery'=>$gallery,
             'rating_count'=>$p->reviewStats?->rating_count ?? 0,'rating_avg'=>(float)($p->reviewStats?->rating_avg ?? 0),
-            'variants'=>$p->variants->map(function($v) use($gallery){$images=$v->images->sortBy('sort_order')->map(fn($i)=>$this->image($i->storage_path,$i->alt_text))->values()->all(); return [
+            'variants'=>$p->variants->map(function($v) use($gallery, $threshold){$stock = (int) ($v->batches_sum_quantity ?? 0); $images=$v->images->sortBy('sort_order')->map(fn($i)=>$this->image($i->storage_path,$i->alt_text))->values()->all(); return [
                 'id'=>$v->id,'sku'=>$v->sku,'name'=>$v->name,'option_values'=>$this->pairs($v->option_values),'price'=>(int)$v->price,'compare_price'=>$v->compare_price===null ? null : (int)$v->compare_price,
-                'sellable_stock'=>(int)($v->batches_sum_quantity ?? 0),'is_active'=>true,'image'=>$images[0] ?? $gallery[0] ?? $this->image(null),'gallery'=>$images ?: $gallery];})->values()->all()];
+                'stock_status'=>$stock === 0 ? 'out' : ($stock <= $threshold ? 'low' : 'in'),'is_active'=>true,'image'=>$images[0] ?? $gallery[0] ?? $this->image(null),'gallery'=>$images ?: $gallery];})->values()->all()];
         if(!$detail){foreach(['description','how_to_use','ingredients_raw','attributes','origin_country','gallery'] as $key)unset($result[$key]);foreach($result['variants'] as &$variant)unset($variant['gallery']);unset($variant);}
         return $result;
     }
@@ -50,14 +51,19 @@ class PublicCatalog {
         if(in_array($f['sort'] ?? '',['price-asc','price-desc'],true))$q->orderBy('variants_min_price',$f['sort']==='price-asc' ? 'asc' : 'desc');else $q->orderByDesc('is_featured');
         $this->load($q,false)->with(['variants'=>function($v)use($match){$match($v);$this->variantLoad($v,false);}]);
         $q->withMin(['variants'=>$match],'price');
-        $page=$q->orderBy('id')->paginate((int)($f['per_page'] ?? 12),['*'],'page',(int)($f['page'] ?? 1));return ['data'=>$page->getCollection()->map(fn($p)=>$this->product($p,false))->all(),'meta'=>['page'=>$page->currentPage(),'per_page'=>$page->perPage(),'total'=>$page->total(),'last_page'=>$page->lastPage()], 'banner'=>app(PublicBanner::class)->forPlacement($root ? 'category' : 'products',$root)];
+        $threshold=app(SettingsService::class)->read()['low_stock_threshold'];
+        $page=$q->orderBy('id')->paginate((int)($f['per_page'] ?? 12),['*'],'page',(int)($f['page'] ?? 1));return ['data'=>$page->getCollection()->map(fn($p)=>$this->product($p,false,$threshold))->all(),'meta'=>['page'=>$page->currentPage(),'per_page'=>$page->perPage(),'total'=>$page->total(),'last_page'=>$page->lastPage()], 'banner'=>app(PublicBanner::class)->forPlacement($root ? 'category' : 'products',$root)];
     }
     public function detail(string $slug): array { return $this->product($this->load($this->available()->where('slug',$slug))->firstOrFail()); }
-    public function hydrate(array $ids): array { return $this->load($this->available()->whereHas('variants',fn($v)=>$v->whereIn('id',$ids)),false)->get()->map(fn($p)=>$this->product($p,false))->all(); }
+    public function hydrate(array $ids): array {
+        $threshold=app(SettingsService::class)->read()['low_stock_threshold'];
+        return $this->load($this->available()->whereHas('variants',fn($v)=>$v->whereIn('id',$ids)),false)->get()->map(fn($p)=>$this->product($p,false,$threshold))->all();
+    }
     public function navigation(): array {return ['source'=>'live','categories'=>$this->categories(),'products'=>[],'low_stock_threshold'=>app(SettingsService::class)->read()['low_stock_threshold'],'hero'=>['image'=>'/images/product-placeholder.svg','alt'=>'Mya Cosmetics']];}
     public function storefront(): array {
         $hero=app(PublicBanner::class)->forPlacement('home_hero');
-        return ['source'=>'live','categories'=>$this->categories(),'products'=>$this->load($this->available(),false)->orderByDesc('is_featured')->orderBy('id')->limit(12)->get()->map(fn($p)=>$this->product($p,false))->all(),
-            'low_stock_threshold'=>app(SettingsService::class)->read()['low_stock_threshold'],'hero'=>$hero ?? ['image'=>'/images/product-placeholder.svg','alt'=>'Mya Cosmetics']];
+        $threshold=app(SettingsService::class)->read()['low_stock_threshold'];
+        return ['source'=>'live','categories'=>$this->categories(),'products'=>$this->load($this->available(),false)->orderByDesc('is_featured')->orderBy('id')->limit(12)->get()->map(fn($p)=>$this->product($p,false,$threshold))->all(),
+            'low_stock_threshold'=>$threshold,'hero'=>$hero ?? ['image'=>'/images/product-placeholder.svg','alt'=>'Mya Cosmetics']];
     }
 }
