@@ -7,6 +7,7 @@
 - Đọc hướng dẫn áp dụng, chạy `git branch --show-current`, `git status --short`; xem staged, unstaged và untracked trước khi chỉnh sửa.
 - Tìm implementation, service, component, kiểm tra và tài liệu đang có bằng `rg` trước khi tạo file hoặc viết lại chức năng.
 - Nêu ngắn gọn mục tiêu và phần sẽ thay đổi. Chỉ hỏi khi thiếu quyết định ảnh hưởng hành vi, quyền, dữ liệu hoặc phạm vi; lựa chọn kỹ thuật nhỏ tự xử lý theo code hiện có.
+- Trước khi sửa, xác định hành vi mong đợi và cách kiểm chứng để biết task đã xong. Với task mơ hồ hoặc có quyết định chưa chốt về schema, quyền, phiên, tiền, đơn hàng hay tồn kho, khảo sát mã trước và chốt phương án với người dùng. Khi phạm vi và tiêu chí đã rõ, agent tự triển khai, kiểm tra, review và sửa lỗi thuộc task.
 - Giữ thay đổi ngoài nhiệm vụ, kể cả file untracked. Không tự reset, stash, checkout đè file, dọn working tree hoặc định dạng hàng loạt. Không coi mọi file đang dirty là của nhiệm vụ hiện tại.
 
 ## 2. Cấu trúc và nguyên tắc triển khai
@@ -50,7 +51,9 @@ Monorepo dùng Next.js 15 / App Router / TypeScript / Tailwind, Laravel 13 / PHP
 
 - Mọi thay đổi đi qua nhánh công việc và PR vào `main`. Tạo nhánh mới cho công việc mới theo `feature/<mo-ta>`, `fix/<mo-ta>` hoặc `chore/<mo-ta>`; tái dùng đúng nhánh đang tiếp tục công việc đó.
 - Nếu đang ở `main`/`master`, cập nhật bằng `git pull` rồi `git checkout -b <nhanh>` trước khi sửa. Nếu dirty/conflict cản trở, giữ nguyên thay đổi và giải quyết tình trạng Git trước, không ép reset để pull.
-- Chỉ commit/push khi được yêu cầu. Stage đúng phần được giao, kiểm tra `git diff --cached` và file untracked; không vô tình kèm thay đổi của nhiệm vụ khác. Commit message rõ, một commit cho một thay đổi có nghĩa.
+- **Review trước khi commit.** Đọc diff và toàn bộ nội dung file mới thuộc task. Đối chiếu với tiêu chí hoàn thành, kiểm các bên gọi bị ảnh hưởng, lỗi và retry, quyền và dữ liệu theo rủi ro. Tự sửa phát hiện trong phạm vi, xem lại phần đã sửa và chạy lại các kiểm tra bị ảnh hưởng. Báo rõ phát hiện còn mở hoặc kiểm tra bắt buộc chưa đạt và dừng trước commit/push.
+- **Kiểm đúng nội dung sẽ commit.** Khi đã được yêu cầu commit, chỉ stage phần thuộc task, kể cả khi một file có thay đổi từ việc khác. Đọc `git diff --cached`, chạy `git diff --cached --check` và đối chiếu trạng thái file untracked. Commit message rõ, một commit cho một thay đổi có nghĩa.
+- **Kiểm đúng nội dung sẽ push.** Khi đã được yêu cầu push, xác nhận nhánh và đích `origin`, rồi xem danh sách commit và diff sắp gửi so với nhánh đích. Nếu là lần push đầu, đối chiếu các commit sẽ vào PR với `origin/main`. Dừng nếu có commit ngoài phạm vi hoặc không xác định được phần sắp gửi. Nếu người dùng yêu cầu duyệt bản thay đổi trước, gửi tóm tắt diff và kết quả kiểm tra rồi chờ duyệt trước thao tác Git tương ứng. Khi thao tác đã được yêu cầu và các bước review đều đạt, agent tự thực hiện.
 - Chỉ push nhánh công việc bằng `git push -u origin <nhanh>`; báo tên nhánh và đề nghị PR vào `main`. Không push trực tiếp/gián tiếp, force push hoặc tự merge rồi push vào `main`/`master`.
 - Nếu người dùng yêu cầu push main, nhắc quy tắc và đề xuất nhánh/PR; chỉ thực hiện khác khi họ cho phép ngoại lệ rõ ràng cho đúng lần đó.
 - PR mô tả vấn đề, hành vi cuối cùng, kiểm chứng, ảnh UI khi phù hợp, tác động migration/cấu hình và giới hạn còn lại. Không tự mở PR, merge hoặc deploy ngoài phạm vi đã được cho phép.
@@ -68,5 +71,5 @@ make logs     # Đọc log, không đưa bí mật vào báo cáo
 
 - CLI PHP/render/test chạy bằng user mặc định `www-data` trong Docker để dùng chung quyền cache với FPM. Composer/assets có thể cần `--user root`; chỉ thao tác quyền trong storage/bootstrap/cache theo quy trình Makefile, không chạy toàn bộ ứng dụng/test bằng root để né lỗi.
 - Trước khi báo hoàn thành: xem diff và file mới, dọn debug/artifact tạm của mình, chạy kiểm tra phù hợp và `git diff --check`; kiểm tra link khi sửa docs. Hướng dẫn kiểm tra chuyên biệt xem file AGENTS của từng phần.
-- Bàn giao ngắn gọn: **đã đổi gì → kiểm tra nào đạt/thất bại/chưa chạy → giới hạn hoặc việc còn lại → nhánh và trạng thái commit/push**. Không tuyên bố browser, CI, production hoặc luồng xuyên suốt đã đạt nếu chưa xác minh.
+- Bàn giao ngắn gọn: **đã đổi gì → kết quả review và kiểm tra đạt/thất bại/chưa chạy → giới hạn hoặc việc còn lại → nhánh và trạng thái commit/push**. Không tuyên bố browser, CI, production hoặc luồng xuyên suốt đã đạt nếu chưa xác minh.
 - Đây là hướng dẫn làm việc, không tự động thêm enforcement vào CI. CI hiện có lint/type/build, PHP syntax, secrets, dependency audit và kiểm tra tích hợp; chỉ thay đổi CI/Makefile khi thuộc yêu cầu được duyệt.
