@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Jobs\SendNewWebsiteOrderEmail;
 use App\Models\Order;
 use App\Models\ProductVariant;
 use App\Rules\VietnameseMobileNumber;
+use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -147,6 +149,16 @@ class PublicCheckout
                 }
             }
             $cart->touch();
+            if (config('order-notifications.shop_email')) {
+                $orderId = (string) $order->id;
+                DB::afterCommit(static function () use ($orderId): void {
+                    try {
+                        app(Dispatcher::class)->dispatch(new SendNewWebsiteOrderEmail($orderId));
+                    } catch (\Throwable $error) {
+                        report($error);
+                    }
+                });
+            }
 
             return $order->refresh();
         }, 3);

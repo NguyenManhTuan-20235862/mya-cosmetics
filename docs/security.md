@@ -121,3 +121,5 @@ HTTP smoke dùng fixtures rollback, kiểm tra CSRF/ownership và hai phiên đ�
 ## Session storefront hiện tại
 
 Cập nhật tài liệu 14/10/2026 theo working tree: middleware IsolateStorefrontSession đặt cookie riêng cho api/* và sanctum/csrf-cookie trước khi session bắt đầu; admin giữ cookie riêng. Cần nghiệm thu admin/customer cùng trình duyệt và CORS/cookie trên domain thực tế. Đây là ghi nhận mã hiện tại, không báo đã deploy hoặc kiểm thử mới trong lần dọn docs.
+
+Container PHP hiện chạy PHP-FPM. `IsolateStorefrontSession` đổi tên cookie session và middleware CSRF trong request storefront, rồi khôi phục cấu hình trong `finally`. Trước khi chuyển sang Laravel Octane hoặc runtime tái sử dụng worker, cần nghiệm thu xen kẽ admin/storefront trên cùng worker: từng phiên phải dùng đúng cookie và CSRF, đăng xuất một bên không ảnh hưởng bên kia, và request sau lỗi vẫn dùng cấu hình đúng.

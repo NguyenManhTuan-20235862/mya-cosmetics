@@ -1,5 +1,6 @@
 'use client';
 import '@/styles/checkout.css';
+import { vietnamProvinces } from '@/data/vietnam-provinces';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -80,7 +81,8 @@ const fields: {
 ];
 export function CheckoutForm() {
   const { entries, products, ready, complete, live, refresh } = useCart();
-  const { demo, addresses } = useAccountPreview();
+  const { demo, addresses, ready: accountReady, user } = useAccountPreview();
+  const canUseSavedAddresses = live ? Boolean(user) : demo;
   const router = useRouter();
   const [receiver, setReceiver] = useState<Receiver>(emptyReceiver);
   const [errors, setErrors] = useState<ReceiverErrors>({});
@@ -94,7 +96,7 @@ export function CheckoutForm() {
   const receiverSignature = JSON.stringify(receiver);
   useEffect(() => {
     setQuote(null);
-  }, [cartSignature, receiverSignature, coupon]);
+  }, [cartSignature, receiverSignature, coupon, user?.id]);
   const locked = useRef(false);
   const requestKey = useRef<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -237,7 +239,7 @@ export function CheckoutForm() {
             variant_id: i.variantId,
             quantity: i.quantity,
           })),
-          coupon_code: coupon.trim() || null,
+          coupon_code: user ? coupon.trim() || null : null,
         };
         const serialized = JSON.stringify(body);
         if (!quote || quoteInput.current !== serialized) {
@@ -360,7 +362,7 @@ export function CheckoutForm() {
               Không cần tài khoản. Các trường có dấu * là bắt buộc.
             </p>
             <div>
-              {demo && addresses.length > 0 && (
+              {canUseSavedAddresses && addresses.length > 0 && (
                 <div className="checkout-field saved-address-picker">
                   <label htmlFor="saved-address">Điền từ địa chỉ đã lưu</label>
                   <select
@@ -404,6 +406,31 @@ export function CheckoutForm() {
                   <label htmlFor={field.key}>
                     {field.label} <span aria-hidden="true">*</span>
                   </label>
+                  {field.key === 'province' ? (
+                    <select
+                      id={field.key}
+                      name={field.key}
+                      required
+                      autoComplete={field.autocomplete}
+                      value={receiver.province}
+                      disabled={busy}
+                      aria-invalid={!!errors.province}
+                      aria-describedby={errors.province ? 'province-error' : undefined}
+                      onChange={(event) => {
+                        const province = event.target.value;
+                        setReceiver({ ...receiver, province, ward: '' });
+                        setErrors({ ...errors, province: undefined, ward: undefined });
+                      }}
+                    >
+                      <option value="">Chọn tỉnh hoặc thành phố</option>
+                      {receiver.province && !vietnamProvinces.includes(receiver.province) && (
+                        <option value={receiver.province}>{receiver.province} (địa chỉ đã lưu)</option>
+                      )}
+                      {vietnamProvinces.map((province) => (
+                        <option key={province} value={province}>{province}</option>
+                      ))}
+                    </select>
+                  ) : (
                   <input
                     id={field.key}
                     name={field.key}
@@ -427,6 +454,7 @@ export function CheckoutForm() {
                       setErrors({ ...errors, [field.key]: undefined });
                     }}
                   />
+                  )}
                   {errors[field.key] && (
                     <p className="field-error" id={`${field.key}-error`}>
                       {errors[field.key]}
@@ -466,8 +494,7 @@ export function CheckoutForm() {
               </div>
             </div>
             <p className="checkout-help">
-              Địa chỉ nhập bằng văn bản. Chưa sử dụng danh sách địa giới hoặc
-              tính phí giao tự động.
+              Chọn tỉnh hoặc thành phố rồi nhập phường, xã và địa chỉ. Shop sẽ liên hệ để chốt phí giao.
             </p>
           </section>
           <aside
@@ -512,10 +539,10 @@ export function CheckoutForm() {
             </p>
             {live ? (
               <div className="checkout-field">
-                <label htmlFor="coupon">
-                  Mã ưu đãi (chỉ cho tài khoản khách)
-                </label>
-                <input
+                {accountReady && (user ? (
+                  <>
+                    <label htmlFor="coupon">Mã ưu đãi</label>
+                    <input
                   id="coupon"
                   value={coupon}
                   maxLength={50}
@@ -524,7 +551,13 @@ export function CheckoutForm() {
                     setCoupon(e.target.value);
                     setQuote(null);
                   }}
-                />
+                    />
+                  </>
+                ) : (
+                  <Link className="text-link" href="/tai-khoan/dang-nhap?from=checkout">
+                    Đăng nhập để dùng mã ưu đãi
+                  </Link>
+                ))}
                 {quote && (
                   <p role="status">
                     Shop đã tính lại giá. Giảm{' '}

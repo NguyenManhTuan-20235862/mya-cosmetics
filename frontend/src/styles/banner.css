@@ -5,7 +5,6 @@
   .banner-picture img { object-fit: cover; object-position: center; }
   .banner-link:focus-visible { outline: 3px solid var(--rose); outline-offset: -5px; }
   .hero-image > .banner-picture, .hero-image > .banner-link { position: absolute; inset: 0; }
-  .hero-caption { pointer-events: none; }
   @media (max-width: 768px) {
     .catalog-banner { height: clamp(130px, 38vw, 160px); margin-bottom: 24px; }
     .catalog-banner--compact { height: clamp(130px, 34vw, 150px); }

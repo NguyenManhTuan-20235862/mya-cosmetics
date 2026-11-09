@@ -31,14 +31,15 @@ URL: shop `http://localhost:3000`, API health `http://localhost:8080/api/v1/heal
 
 `STOREFRONT_MODE=live` ở env gốc (Compose) và frontend. `preview` là chế độ duyệt fixture tách riêng; không chuyển ID/giỏ/tài khoản DEMO vào DB. Đổi chế độ bằng `docker compose up -d --force-recreate frontend`. Môi trường production cố định live. SSR dùng `API_URL=http://nginx/api/v1`; browser dùng `NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1`.
 
-Admin và customer cùng dùng web session trong v1. Mở shop bằng trình duyệt/profile khác với admin để thử customer/guest. Endpoint customer không biến admin thành customer hoặc tự logout admin. Không lưu password/token/địa chỉ/order snapshot vào localStorage trong live mode. SessionStorage chỉ giữ request UUID của checkout chưa rõ kết quả; vẫn đọc được bản pending cũ có thêm hash.
+Admin và customer dùng cookie phiên và CSRF riêng. Có thể kiểm tra hai luồng trong cùng trình duyệt. Endpoint customer không biến admin thành customer hoặc tự logout admin. Không lưu password/token/địa chỉ/order snapshot vào localStorage trong live mode. SessionStorage chỉ giữ request UUID của checkout chưa rõ kết quả; vẫn đọc được bản pending cũ có thêm hash.
 
 ## Luồng đơn website
 
 1. Thêm SKU → giỏ lưu DB. Giỏ guest theo cookie opaque HttpOnly; customer theo user đã xác thực.
-2. Nhập người nhận → **Kiểm tra đơn hàng**. Server đọc giá/tồn/coupon thật, không tin giá và user ID từ trình duyệt.
-3. Xem số tiền và phí giao **chưa xác định** → **Xác nhận đặt hàng**.
-4. Đơn `new` xuất hiện trong **Bán hàng → Đơn hàng**. Chưa trừ kho hoặc tiêu lượt coupon.
+2. Nhập người nhận, chọn tỉnh/thành và nhập phường/xã cùng số nhà, tên đường → **Kiểm tra đơn hàng**. Địa chỉ đã lưu vẫn dùng được với tên tỉnh cũ. Server đọc giá/tồn/coupon thật, không tin giá và user ID từ trình duyệt.
+3. Xem **Tiền hàng, chưa gồm phí giao** → **Gửi yêu cầu đặt hàng**. Nếu sửa thông tin sau bước kiểm tra, checkout nhắc kiểm tra lại trước khi gửi.
+4. Khách thấy **Đã nhận yêu cầu đặt hàng** và mã đơn. Shop liên hệ qua số điện thoại nhận hàng để báo phí giao và xác nhận. Đơn `new` xuất hiện trong **Bán hàng → Đơn hàng**. Chưa trừ kho hoặc tiêu lượt coupon.
+   Nếu đã cấu hình `SHOP_NEW_ORDER_EMAIL`, Horizon gửi email báo đơn mới cho shop sau khi đơn website được lưu. Email chỉ có mã đơn và liên kết admin. Khách nhận xác nhận và mã đơn trên website.
 5. Chủ shop mở đơn → **Điều chỉnh / chốt phí giao** → nhập phí, lý do, xem tổng mới rồi lưu. Phí 0 chỉ là miễn phí sau bước chốt này.
 6. Staff/admin xác nhận → FEFO trừ kho và coupon consume cùng transaction. Chưa chốt phí hoặc hết kho/lượt mã thì giữ đơn mới, báo lỗi.
 7. Khách xem trạng thái ở đơn thành công/lịch sử. Các dòng bị tách theo lô được gộp khi hiển thị. Sau `delivered`, customer gửi đánh giá; staff duyệt ở admin.
@@ -115,6 +116,7 @@ Script storefront kiểm tra search/filter, DTO không lộ dữ liệu, giá/t�
 
 - Domain frontend/API cùng parent domain, HTTPS, `SESSION_DOMAIN=.your-domain`, secure cookie, Sanctum hosts, CORS origin cụ thể. Chuyển tiếp Host/protocol và chỉ tin proxy thực.
 - Cấu hình SMTP (`MAIL_MAILER=smtp`, host/port/credentials/from) và `FRONTEND_URL` để link reset đúng shop. Local mail dùng log; chưa gửi mail ra dịch vụ bên ngoài.
+- Đặt `SHOP_NEW_ORDER_EMAIL` trong `backend/.env` để bật email báo đơn mới. Đặt `APP_URL` thành địa chỉ backend mà nhân viên dùng để mở admin. Nạp lại cấu hình và khởi động lại Horizon sau khi đổi các biến này. Tác vụ gửi thử tối đa 3 lần và dùng cache để tránh gửi lại sau khi mailer báo thành công. Nếu không đưa được tác vụ vào hàng đợi, lỗi được ghi log và đơn vẫn nằm trong tab **Mới**. Với lỗi gửi hết lượt thử, kiểm tra failed jobs của Horizon và thử lại sau khi xử lý nguyên nhân.
 - R2/public ảnh và bucket riêng private cho CSV/ảnh review; không gắn public domain cho bucket có ảnh review riêng tư; endpoint/public URL/browser remotePatterns đúng domain. Backup PostgreSQL, thử migration trên bản sao, kiểm tra Horizon/scheduler.
 - Chủ shop nhập catalog thật, duyệt chính sách/địa chỉ/kênh liên hệ. Nghiệm thu browser với tài khoản customer và admin riêng, kiểm tra layout mobile và tình huống mất mạng.
 - Giữ robots noindex đến khi duyệt phát hành. Chưa nâng cấp SEO/cache/notifications/payment ngoài phạm vi.
