@@ -15,10 +15,9 @@ class InventoryMovementResource extends AdminResource
 {
     protected static ?string $model = InventoryMovement::class;
     protected static \BackedEnum|string|null $navigationIcon = 'heroicon-o-clock';
-    protected static \UnitEnum|string|null $navigationGroup = 'Kho';
+    protected static bool $shouldRegisterNavigation = false;
     protected static ?string $modelLabel = 'Lịch sử kho';
     protected static ?string $pluralModelLabel = 'Lịch sử kho';
-    protected static ?int $navigationSort = 2;
 
     public static function form(Schema $form): Schema
     {

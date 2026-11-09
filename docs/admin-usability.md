@@ -22,7 +22,7 @@ Khi người khác vừa sửa đơn, tải lại và đối chiếu thay đổi
 
 ## Nhập hàng, xuất ngoài đơn và hàng hỏng
 
-Trang **Cảnh báo tồn kho** tách từng SKU/lô và có liên kết tìm lô tương ứng. Bảng **Lô hàng** và **Lịch sử kho** chuyển thành bản ghi có nhãn trên điện thoại. Trong lịch sử, bấm **Xem** để đọc SKU, mã lô, thời gian và người thao tác; các cột đơn hàng/người thao tác có thể bật trong **Quản lý cột**. Lịch sử chỉ cho xem.
+Bấm **Kho** ở thanh bên, sau đó chọn **Tổng quan tồn kho**, **Hạn dùng**, **Lô hàng** hoặc **Lịch sử kho** ở đầu trang. Trang tổng quan đếm theo SKU và cho lọc kết hợp tình trạng tồn với danh mục cha (gồm các danh mục con). Dùng **Xem lô hàng** ở từng SKU hoặc mở tab **Hạn dùng** để xem lô gần hết hạn hoặc đã hết hạn còn tồn. Bảng **Lô hàng** và **Lịch sử kho** chuyển thành bản ghi có nhãn trên điện thoại. Trong lịch sử, bấm **Xem** để đọc SKU, mã lô, thời gian và người thao tác; các cột đơn hàng/người thao tác có thể bật trong **Quản lý cột**. Lịch sử chỉ cho xem.
 
 1. Vào **Kho → Lô hàng**, tìm bằng tên sản phẩm, màu hoặc mã hàng.
 2. Mở **Nhập / xuất**, đối chiếu tên/màu, mã lô và hạn dùng.

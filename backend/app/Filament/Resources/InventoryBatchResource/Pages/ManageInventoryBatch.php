@@ -3,9 +3,12 @@ namespace App\Filament\Resources\InventoryBatchResource\Pages;
 
 use App\Filament\Pages\ManageAdminRecords;
 use App\Filament\Resources\InventoryBatchResource;
+use App\Filament\Support\HasInventoryNavigation;
 
 class ManageInventoryBatch extends ManageAdminRecords
 {
+    use HasInventoryNavigation;
+
     protected static string $resource = InventoryBatchResource::class;
 
     protected function getHeaderActions(): array
