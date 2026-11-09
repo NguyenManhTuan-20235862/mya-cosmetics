@@ -2,7 +2,7 @@
 require __DIR__.'/../vendor/autoload.php';$app=require __DIR__.'/../bootstrap/app.php';$app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 if(!app()->environment('local'))throw new RuntimeException('Local only.');
 use App\Models as M;
-use App\Services\{PublicCatalog,PublicContentCache,PublicCheckout,StorefrontImage};
+use App\Services\{PublicCatalog,PublicContentCache,StorefrontOrderLines,StorefrontImage};
 use App\Http\Controllers\PublicCatalogController;
 use Illuminate\Support\Facades\{DB,Storage,Http};
 use Illuminate\Http\Request;
@@ -26,7 +26,7 @@ try{
     app(\App\Services\InventoryService::class)->move($batch,-1,'export','Performance fixture',$admin->id);
     perfCheck($read()['variants'][0]['sellable_stock']===4,'Export did not invalidate stock cache.');
     $post=M\Post::create(['title'=>'Performance fixture','slug'=>'performance-'.$suffix,'content'=>'Public fixture','is_published'=>true,'author_id'=>$admin->id]);
-    $content=app(\App\Http\Controllers\StorefrontController::class);$content->postDetail($post->slug);$post->update(['is_published'=>false]);
+    $content=app(\App\Http\Controllers\StorefrontPostController::class);$content->postDetail($post->slug);$post->update(['is_published'=>false]);
     try{$content->postDetail($post->slug);throw new RuntimeException('Unpublished post still cached.');}catch(\Illuminate\Database\Eloquent\ModelNotFoundException){}
     $list=$catalog->products(['q'=>'son do '.$suffix,'sort'=>'price-asc']);perfCheck(count($list['data'])===1,'Indexed accent search/sort failed.');
     perfCheck(!isset($list['data'][0]['description']) && !isset($list['data'][0]['variants'][0]['gallery']),'List contains detail payload.');
@@ -38,7 +38,7 @@ try{
     DB::beginTransaction();try{
         $admin=M\User::where('role','admin')->where('is_active',true)->firstOrFail();$buyer=(new M\User())->forceFill(['name'=>'Performance customer','email'=>'perf-'.$suffix.'@example.test','password'=>bin2hex(random_bytes(20)),'role'=>'customer','is_active'=>true]);$buyer->save();
         for($i=0;$i<8;$i++)app(\App\Services\OrderService::class)->create($admin,['idempotency_key'=>(string)\Illuminate\Support\Str::uuid(),'user_id'=>$buyer->id,'receiver_name'=>'Fixture','receiver_phone'=>'0900000001','province'=>'Test','ward'=>'Test','street'=>'Test','shipping_fee'=>0,'items'=>[['variant_id'=>$variant->id,'quantity'=>1]]]);
-        $queries=0;$orders=$buyer->orders()->with(['items','statusHistory'])->get();foreach($orders as $order)app(PublicCheckout::class)->dto($order);$metrics['eight_order_dto_queries']=$queries;perfCheck($queries===3,'Order DTO has N+1 queries.');
+        $queries=0;$orders=$buyer->orders()->with(['items','statusHistory'])->get();foreach($orders as $order)(new \App\Http\Resources\OrderResource($order,app(StorefrontOrderLines::class)))->resolve(Request::create('/api/v1/customer/orders'));$metrics['eight_order_dto_queries']=$queries;perfCheck($queries===3,'Order DTO has N+1 queries.');
     }finally{DB::rollBack();}
 
     $source=imagecreatetruecolor(3200,1600);$color=imagecolorallocate($source,200,80,100);imagefill($source,0,0,$color);ob_start();imagejpeg($source,null,95);$jpeg=ob_get_clean();imagedestroy($source);

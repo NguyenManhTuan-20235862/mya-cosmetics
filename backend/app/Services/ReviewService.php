@@ -14,4 +14,18 @@ class ReviewService
             return $row;
         });
     }
+
+    public function submitFromStorefront(User $u, string $id, array $v): void
+    {
+        DB::transaction(function () use ($u, $v, $id) {
+            $o = $u->orders()->whereKey($id)->lockForUpdate()->firstOrFail();
+            abort_unless($o->status === 'delivered', 422, 'Chỉ đánh giá đơn đã giao.');
+            abort_unless($o->items()->where('product_id', $v['product_id'])->exists(), 404);
+            if (Review::where('user_id', $u->id)->where('order_id', $id)->where('product_id', $v['product_id'])->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['product_id' => 'Bạn đã đánh giá sản phẩm trong đơn này.']);
+            }
+            $review = (new Review)->forceFill($v + ['user_id' => $u->id, 'order_id' => $id, 'order_item_id' => $o->items()->where('product_id', $v['product_id'])->orderBy('id')->firstOrFail()->id, 'is_approved' => false]);
+            $review->save();
+        }, 3);
+    }
 }

@@ -20,7 +20,7 @@ if($worker){
     $request=Illuminate\Http\Request::create('/api/v1/cart','PUT',['quantity'=>1],$sessionId ? [] : ['mya_guest'=>getenv('PERFORMANCE_CART_SECRET')]);
     if($sessionId){$session=app('session')->driver();$session->setId($sessionId);$request->setLaravelSession($session);}
     $request->setUserResolver(fn()=>null);
-    app(App\Http\Controllers\StorefrontController::class)->putCart($request,$argv[2]);
+    app(App\Services\StorefrontCartService::class)->putCart($request,1,$argv[2]);
     echo "ADDED\n";exit(0);
 }
 $count=0;$sqlMs=0;$slowest=null;

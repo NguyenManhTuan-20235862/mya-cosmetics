@@ -49,4 +49,23 @@ class ConsultationService
             return $row;
         });
     }
+
+    public function submitFromStorefront(array $v, string $principal): void
+    {
+        $key = $v['request_key'];
+        unset($v['request_key']);
+        $fp = hash('sha256', json_encode($v));
+        DB::transaction(function () use ($v, $key, $principal, $fp) {
+            DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?,0))', ['contact:'.$principal.':'.$key]);
+            $old = DB::table('contact_requests')->where('principal_hash', $principal)->where('request_key', $key)->first();
+            if ($old) {
+                abort_unless(hash_equals($old->fingerprint, $fp), 409, 'Key đã dùng cho nội dung khác.');
+
+                return;
+            }
+            $contact = (new ContactMessage)->forceFill($v + ['status' => 'new', 'source' => 'website']);
+            $contact->save();
+            DB::table('contact_requests')->insert(['principal_hash' => $principal, 'request_key' => $key, 'fingerprint' => $fp, 'contact_id' => $contact->id, 'created_at' => now(), 'updated_at' => now()]);
+        });
+    }
 }
