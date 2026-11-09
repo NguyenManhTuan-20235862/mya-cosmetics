@@ -58,6 +58,7 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-Prefix "";
         proxy_set_header Forwarded "";
+        proxy_set_header X-Mya-Storefront-Key "";
     }
 }
 
@@ -84,5 +85,6 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-Prefix "";
         proxy_set_header Forwarded "";
+        proxy_set_header X-Mya-Storefront-Key "";
     }
 }

@@ -31,7 +31,7 @@ export function filterCatalog(products: Product[], categories: Category[], filte
   const scope = categoryScope(categories, category);
   const result = products.filter(p => p.is_active && scope.has(p.category.id) && matchesProduct(p, filters.q) && (!filters.brands.length || filters.brands.includes(p.brand.id))).flatMap(p => {
     // All variant filters must match the SAME SKU. Cards show that SKU's price.
-    const variants = p.variants.filter(v => v.is_active && matchesProduct({ ...p, variants: [v] }, filters.q) && (filters.min === null || v.price >= filters.min) && (filters.max === null || v.price <= filters.max) && (!filters.sale || (v.compare_price !== null && v.compare_price > v.price)) && (filters.stock === 'in' ? v.sellable_stock !== null && v.sellable_stock > 0 : filters.stock === 'out' ? v.sellable_stock !== null && v.sellable_stock <= 0 : true));
+    const variants = p.variants.filter(v => v.is_active && matchesProduct({ ...p, variants: [v] }, filters.q) && (filters.min === null || v.price >= filters.min) && (filters.max === null || v.price <= filters.max) && (!filters.sale || (v.compare_price !== null && v.compare_price > v.price)) && (filters.stock === 'in' ? (v.stock_status === 'in' || v.stock_status === 'low') : filters.stock === 'out' ? v.stock_status === 'out' : true));
     return variants.length ? [{ ...p, variants }] : [];
   });
   if (filters.sort !== 'default') result.sort((a, b) => (productPricing(a).variant.price - productPricing(b).variant.price) * (filters.sort === 'price-desc' ? -1 : 1) || a.name.localeCompare(b.name, 'vi'));

@@ -14,4 +14,4 @@ export function productPricing(product: Product) {
   const variant = variants[0];
   return { variant, ranged: variants.some(v => v.price !== variant.price), discount: variant.compare_price && variant.compare_price > variant.price ? Math.round((1 - variant.price / variant.compare_price) * 100) : 0 };
 }
-export const stockLabel = (quantity: number | null, threshold: number) => quantity === null ? 'Chưa xác định tồn kho' : quantity <= 0 ? 'Tạm hết hàng' : quantity <= threshold ? 'Tồn thấp' : 'Còn hàng';
+export const stockLabel = (status: Product['variants'][number]['stock_status']) => status === null ? 'Chưa xác định tồn kho' : status === 'out' ? 'Tạm hết hàng' : status === 'low' ? 'Tồn thấp' : 'Còn hàng';

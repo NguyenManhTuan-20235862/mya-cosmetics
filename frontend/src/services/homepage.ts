@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import type { HomepageData, Product, StoreBanner } from '@/types/catalog';
-import { serverApi as api } from '@/lib/server-api';
+import { serverApi as api, serverNavigation } from '@/lib/server-api';
 import { adaptProduct, type PublicProduct } from '@/lib/live-catalog';
 import { parseFilters } from '@/lib/catalog-list';
 
@@ -13,7 +13,7 @@ export const getHomepageData=cache(async (): Promise<HomepageData> => {
 });
 export const getNavigationData=cache(async():Promise<HomepageData>=>{
   if(process.env.STOREFRONT_MODE==='preview')return getHomepageData();
-  return (await api<{data:HomepageData}>('navigation')).data;
+  return serverNavigation();
 });
 export const getBrands=cache(async()=> (await api<{data:{id:string;name:string}[]}>('brands')).data);
 export const getProduct=cache(async(slug:string):Promise<Product | null> => {
