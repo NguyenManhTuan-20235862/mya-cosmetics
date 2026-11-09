@@ -61,3 +61,23 @@ HTTP smoke dùng fixtures rollback, kiểm tra CSRF/ownership và hai phiên đ�
 ## Session storefront hiện tại
 
 Cập nhật tài liệu 14/10/2026 theo working tree: middleware IsolateStorefrontSession đặt cookie riêng cho api/* và sanctum/csrf-cookie trước khi session bắt đầu; admin giữ cookie riêng. Cần nghiệm thu admin/customer cùng trình duyệt và CORS/cookie trên domain thực tế. Đây là ghi nhận mã hiện tại, không báo đã deploy hoặc kiểm thử mới trong lần dọn docs.
+
+## Nghiệm thu bảo mật G3 local — 09/11/2026
+
+Phạm vi: commit nền `7be073e`, build image production PHP, Nginx và Next.js. Kiểm tra qua edge theo mẫu G2 trên Docker cô lập với hai hostname mẫu và CA thử. Stack dùng DB, Redis và tài khoản giả lập riêng. Kết quả áp dụng cho bản nền đã thử. Thay đổi G1.1 và G1.2 nằm ở nhánh riêng, cần kiểm lại sau khi tích hợp.
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Header và lỗi HTTP | Trang chủ, chi tiết sản phẩm, API health, trang đăng nhập admin và các URL 404 mẫu trả CSP, chặn nhúng khung, `nosniff`, Referrer-Policy và Permissions-Policy. Lỗi API 500 có thông báo công khai chung. Edge ẩn phiên bản Nginx và giữ HSTS tắt trong cấu hình thử. |
+| Nội dung public trong image | Kiểm kê `public` và `_next/static` không thấy source map, file môi trường, bản backup hoặc lockfile trong các thư mục được phục vụ. Request mẫu tới `/.env` bị từ chối hoặc trả 404. |
+| Nonce, script và cache | Nonce trong HTML khớp CSP và thay đổi giữa các lần tải. RSC có nonce mới trong header và `no-store`. HTML mẫu không chứa thẻ script trỏ sang origin ngoài. Asset Next.js có hash trả `public, immutable`. API tài khoản, giỏ và đơn thử trả `private, no-store`. Hai phiên khách thử truy cập cùng URL đơn hàng, chủ đơn nhận 200 và khách còn lại nhận 404. Yêu cầu ảnh review và CSV khi chưa đăng nhập không nhận nội dung và không được cache. |
+| Kiểm tra backend có ghi | `security-smoke.php` trên PostgreSQL tạm xác nhận role ứng dụng có quyền DML và bị từ chối DDL, pipeline loại payload đính kèm và SVG, bí mật MFA được mã hóa, recovery code chỉ dùng được một lần. Đây là kiểm tra cơ chế MFA hiện có tại commit nền. |
+| Audit backend | `composer audit --locked` không ghi nhận advisory hoặc package bị đánh dấu bỏ duy trì. Lockfile dùng Symfony HttpFoundation/HtmlSanitizer `7.4.23` và Livewire `4.4.8`. |
+| Audit frontend | `npm audit --omit=dev` báo 0. `npm audit` báo 6 mục Trung bình từ một advisory ở `minimatch@10.2.6` qua `@typescript-eslint/typescript-estree@8.71.1`. Gói bị báo thuộc dependency phát triển của frontend dùng Next.js `15.5.29`. [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) |
+
+`minimatch` bị báo nằm trong chuỗi ESLint/TypeScript và không có trong dependency runtime theo audit production. Bản vá công bố là `11.0.1`, ngoài dải `^10.2.2` mà bản `typescript-estree` hiện tại yêu cầu. Tiếp tục giữ công cụ lint trong build/CI, không đưa glob từ khách vào công cụ đó và theo dõi bản cập nhật tương thích. Không ép đổi major dependency bằng `npm audit fix --force`.
+
+### Còn nghiệm thu trên staging
+
+- Giữ CSP admin hiện tại trong lúc thử policy chặt hơn qua `Content-Security-Policy-Report-Only`. Dùng điểm nhận báo cáo do shop kiểm soát, bật `Reporting-Endpoints` và `report-to` trong thời gian thử. Kiểm đăng nhập, MFA, upload và form chính của Filament/Livewire. Chỉ thay policy thực thi sau khi đã kiểm luồng; lưu các vi phạm cần xử lý mà không lưu dữ liệu khách, OTP hoặc recovery codes. [CSP Report-Only](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy-Report-Only)
+- Kiểm lại HTTPS/HSTS trên hostname thật theo cấu hình triển khai. Nếu dùng CDN, xác nhận không cache chung HTML/RSC và các URL tài khoản, giỏ, đơn, admin, ảnh review và CSV. Dùng hai tài khoản giả lập. Đo cache lạnh/nóng của ảnh và asset công khai, kiểm URL đổi khi thay ảnh. Kiểm Console và Network để phát hiện mixed content và tài nguyên phát sinh từ script.
