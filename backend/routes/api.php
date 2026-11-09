@@ -1,44 +1,51 @@
 <?php
 
+use App\Http\Controllers\AddressController;
+use App\Http\Controllers\CartController;
+use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\CustomerAuthController;
+use App\Http\Controllers\StorefrontContactController;
+use App\Http\Controllers\StorefrontPostController;
+use App\Http\Controllers\StorefrontReviewController;
+use App\Http\Controllers\WishlistController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
-    $store = \App\Http\Controllers\StorefrontController::class;
-    Route::middleware(['throttle:storefront', \App\Http\Middleware\RequireStorefrontSession::class])->group(function () use ($store) {
-        Route::get('cart', [$store, 'cart']);
-        Route::put('cart/items/{variant}', [$store, 'putCart'])->whereUuid('variant');
-        Route::delete('cart/items/{variant}', [$store, 'deleteCart'])->whereUuid('variant');
-        Route::post('checkout/quote', [$store, 'quote'])->middleware('throttle:checkout-quote');
-        Route::post('checkout', [$store, 'checkout'])->middleware('throttle:checkout-submit');
-        Route::get('orders/{id}', [$store, 'order'])->whereUuid('id');
-        Route::get('checkout/requests/{key}', [$store, 'checkoutResult'])->whereUuid('key');
-        Route::post('contact', [$store, 'contact'])->middleware('throttle:storefront-contact');
-        Route::get('customer/me', [$store, 'me']);
-        Route::patch('customer/me', [$store, 'updateProfile']);
-        Route::post('customer/logout', [$store, 'logout']);
-        Route::put('customer/password', [$store, 'password']);
-        Route::get('customer/addresses', [$store, 'addresses']);
-        Route::post('customer/addresses', [$store, 'saveAddress']);
-        Route::put('customer/addresses/{id}', [$store, 'saveAddress'])->whereUuid('id');
-        Route::delete('customer/addresses/{id}', [$store, 'deleteAddress'])->whereUuid('id');
-        Route::put('customer/addresses/{id}/default', [$store, 'defaultAddress'])->whereUuid('id');
-        Route::get('customer/orders', [$store, 'orders']);
-        Route::post('customer/orders/{id}/reviews', [$store, 'review'])->whereUuid('id');
-        Route::get('customer/wishlist', [$store, 'wishlist']);
-        Route::put('customer/wishlist/{id}', [$store, 'putWishlist'])->whereUuid('id');
-        Route::delete('customer/wishlist/{id}', [$store, 'deleteWishlist'])->whereUuid('id');
+    Route::middleware(['throttle:storefront', \App\Http\Middleware\RequireStorefrontSession::class])->group(function () {
+        Route::get('cart', [CartController::class, 'cart']);
+        Route::put('cart/items/{variant}', [CartController::class, 'putCart'])->whereUuid('variant');
+        Route::delete('cart/items/{variant}', [CartController::class, 'deleteCart'])->whereUuid('variant');
+        Route::post('checkout/quote', [CheckoutController::class, 'quote'])->middleware('throttle:checkout-quote');
+        Route::post('checkout', [CheckoutController::class, 'checkout'])->middleware('throttle:checkout-submit');
+        Route::get('orders/{id}', [CheckoutController::class, 'order'])->whereUuid('id');
+        Route::get('checkout/requests/{key}', [CheckoutController::class, 'checkoutResult'])->whereUuid('key');
+        Route::post('contact', [StorefrontContactController::class, 'contact'])->middleware('throttle:storefront-contact');
+        Route::get('customer/me', [CustomerAuthController::class, 'me']);
+        Route::patch('customer/me', [CustomerAuthController::class, 'updateProfile']);
+        Route::post('customer/logout', [CustomerAuthController::class, 'logout']);
+        Route::put('customer/password', [CustomerAuthController::class, 'password']);
+        Route::get('customer/addresses', [AddressController::class, 'addresses']);
+        Route::post('customer/addresses', [AddressController::class, 'saveAddress']);
+        Route::put('customer/addresses/{id}', [AddressController::class, 'saveAddress'])->whereUuid('id');
+        Route::delete('customer/addresses/{id}', [AddressController::class, 'deleteAddress'])->whereUuid('id');
+        Route::put('customer/addresses/{id}/default', [AddressController::class, 'defaultAddress'])->whereUuid('id');
+        Route::get('customer/orders', [CheckoutController::class, 'orders']);
+        Route::post('customer/orders/{id}/reviews', [StorefrontReviewController::class, 'review'])->whereUuid('id');
+        Route::get('customer/wishlist', [WishlistController::class, 'wishlist']);
+        Route::put('customer/wishlist/{id}', [WishlistController::class, 'putWishlist'])->whereUuid('id');
+        Route::delete('customer/wishlist/{id}', [WishlistController::class, 'deleteWishlist'])->whereUuid('id');
     });
-    Route::middleware(['throttle:customer-auth', \App\Http\Middleware\RequireStorefrontSession::class])->group(function () use ($store) {
+    Route::middleware(['throttle:customer-auth', \App\Http\Middleware\RequireStorefrontSession::class])->group(function () {
         foreach (['login', 'register', 'forgot', 'reset'] as $action) {
-            Route::post('customer/'.$action, [$store, $action]);
+            Route::post('customer/'.$action, [CustomerAuthController::class, $action]);
         }
     });
-    Route::middleware('throttle:catalog')->group(function () use ($store) {
-        Route::get('posts', [$store, 'posts']);
-        Route::get('posts/{slug}', [$store, 'postDetail']);
-        Route::get('products/{slug}/reviews', [$store, 'reviews']);
+    Route::middleware('throttle:catalog')->group(function () {
+        Route::get('posts', [StorefrontPostController::class, 'posts']);
+        Route::get('posts/{slug}', [StorefrontPostController::class, 'postDetail']);
+        Route::get('products/{slug}/reviews', [StorefrontReviewController::class, 'reviews']);
     });
     Route::middleware('throttle:catalog')->group(function () {
         Route::get('/storefront', [\App\Http\Controllers\PublicCatalogController::class, 'storefront']);

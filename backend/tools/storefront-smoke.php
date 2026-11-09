@@ -3,13 +3,23 @@ require __DIR__.'/../vendor/autoload.php';$app=require __DIR__.'/../bootstrap/ap
 if(!app()->environment('local'))throw new RuntimeException('Local only; fixtures are rolled back.');
 use App\Models as M;
 use App\Services\{PublicCatalog,PublicCheckout,StorefrontSession,OrderService,OrderStatusService,InventoryService};
-use App\Http\Controllers\StorefrontController;
+use App\Http\Controllers\{AddressController,CartController,CheckoutController,StorefrontContactController,StorefrontPostController,StorefrontReviewController,WishlistController};
+use App\Http\Requests\{SaveCustomerAddressRequest,StorefrontContactRequest,SubmitStorefrontReviewRequest,UpdateCartItemRequest};
+use App\Http\Resources\OrderResource;
+use App\Services\StorefrontOrderLines;
 use Illuminate\Support\Facades\{DB,Auth,Cache};
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 function check(bool $ok,string $msg):void{if(!$ok)throw new RuntimeException($msg);}
 function reject(callable $f,int $status=422,string $label='Invalid request accepted'):void{try{$f();}catch(\Illuminate\Validation\ValidationException $e){check($status===422,'Wrong validation');return;}catch(\Symfony\Component\HttpKernel\Exception\HttpException $e){check($e->getStatusCode()===$status,'Wrong status '.$e->getStatusCode());return;}catch(\Illuminate\Database\Eloquent\ModelNotFoundException $e){check($status===404,'Wrong not found');return;}throw new RuntimeException($label);}
 function req(array $data=[],?M\User $u=null,string $secret=''):Request{$r=Request::create('/api/v1','POST',$data,['mya_guest'=>$secret ?: str_repeat('a',64)]);app()->instance('request',$r);$r->setUserResolver(fn()=>$u);return $r;}
+function form(string $type, Request $request): Request
+{
+    $form = $type::createFrom($request)->setContainer(app())->setRedirector(app('redirect'));
+    $form->validateResolved();
+
+    return $form;
+}
 $suffix=bin2hex(random_bytes(6));$quoteKeys=[];DB::beginTransaction();
 try{
     $admin=M\User::where('role','admin')->where('is_active',true)->firstOrFail();$u=(new M\User())->forceFill(['name'=>'Smoke customer','email'=>"storefront-$suffix@example.test",'password'=>bin2hex(random_bytes(20)),'role'=>'customer','is_active'=>true]);$u->save();
@@ -19,52 +29,65 @@ try{
     $catalog=app(PublicCatalog::class);$found=$catalog->products(['q'=>'Son Do '.$suffix,'min'=>90000,'max'=>110000,'sale'=>'1','stock'=>'in']);check(count($found['data'])===1,'Accent/same-SKU search failed');
     check($found['data'][0]['brand']===null && $found['data'][0]['variants'][0]['sellable_stock']===10,'Nullable DTO/stock wrong');check(!str_contains(json_encode($found),'cost_price') && !str_contains(json_encode($found),'batch_code'),'Private catalog leaked');
     check(count($catalog->products(['q'=>$suffix,'min'=>130000])['data'])===0,'Price filter failed');
-    $ctl=app(StorefrontController::class);$guest=req();$ctl->putCart(req(['quantity'=>3]),$v->id);check(count($ctl->cart($guest)['data']['entries'])===1,'Guest cart failed');
+    $guest=req();app(CartController::class)->putCart(form(UpdateCartItemRequest::class, req(['quantity'=>3])),$v->id);check(count(app(CartController::class)->cart($guest)['data']['entries'])===1,'Guest cart failed');
     $input=['receiver_name'=>'Test','receiver_phone'=>'0900000001','province'=>'Test','ward'=>'Test','street'=>'Test','items'=>[['variant_id'=>$v->id,'quantity'=>2]],'coupon_code'=>null];
     reject(fn()=>app(PublicCheckout::class)->input(req(array_replace($input,['items'=>[['variant_id'=>$v->id,'quantity'=>1],['variant_id'=>strtoupper($v->id),'quantity'=>1]]]))));
     $service=app(PublicCheckout::class);$quote=$service->quote(req($input));$quoteKeys[]=$quote['quote_id'];$key=(string)Str::uuid();$r=req($input+['request_key'=>$key,'quote_id'=>$quote['quote_id']]);$order=$service->create($r);
     check($order->shipping_fee_status==='pending' && $order->status==='new' && $batch->refresh()->quantity===10,'New order reserves stock/status wrong');
-    check($order->statusHistory()->first()->changed_by===null,'Guest actor impersonation');check($ctl->cart(req())['data']['entries'][0]['quantity']===1,'Checkout removed more than reviewed');
+    check($order->statusHistory()->first()->changed_by===null,'Guest actor impersonation');check(app(CartController::class)->cart(req())['data']['entries'][0]['quantity']===1,'Checkout removed more than reviewed');
     Cache::forget('checkout:quote:'.$quote['quote_id']);check($service->create($r)->id===$order->id && $order->statusHistory()->count()===1,'Replay requires quote or duplicates');
     reject(fn()=>$service->create(req(array_replace($input,['items'=>[['variant_id'=>$v->id,'quantity'=>1]],'request_key'=>$key,'quote_id'=>$quote['quote_id']]))),409);
     check($service->owned(req(),$order->id)->id===$order->id,'Guest own order missing');echo 'Guest isolation check: '; reject(fn()=>$service->owned(req([],null,str_repeat('b',64)),$order->id),404);echo 'PASS'.PHP_EOL;echo 'Customer isolation check: ';reject(fn()=>$service->owned(req([],$u),$order->id),404);echo 'PASS'.PHP_EOL;
     reject(fn()=>app(OrderStatusService::class)->transition($admin,$order->id,'new','confirmed'));check($batch->refresh()->quantity===10,'Pending shipping mutated stock');
     $os=app(OrderService::class);$adjust=['items'=>[['variant_id'=>$v->id,'quantity'=>2]],'shipping_fee'=>25000,'discount_amount'=>0,'reason'=>'Finalize shipping','expected_revision'=>$os->revision($order)];$adjust['preview_total']=$os->previewAdjustment($admin,$order->id,$adjust)['total'];$os->adjust($admin,$order->id,$adjust);
     app(OrderStatusService::class)->transition($admin,$order->id,'new','confirmed');check($batch->refresh()->quantity===8,'FEFO confirmation failed');
-    $public=$service->dto($order->refresh());check(!str_contains(json_encode($public),'internal_note') && !str_contains(json_encode($public),'changed_by') && $public['shipping_fee']===25000,'Order DTO leak/fee wrong');
-    $a=$ctl->saveAddress(req(['label'=>'Home','receiver_name'=>'Test','receiver_phone'=>'0900000001','province'=>'Test','ward'=>'Test','street'=>'Test','isDefault'=>true],$u))['data'];check($ctl->addresses(req([],$u))['data'][0]['id']===$a['id'],'Address missing');reject(fn()=>$ctl->deleteAddress(req([],$admin),$a['id']),403);
-    $ctl->putWishlist(req([],$u),$p->id);check($ctl->wishlist(req([],$u))['data']['ids']===[$p->id],'Wishlist missing');
-    $ctl->putCart(req(['quantity'=>1],$u),$v->id);$customerQuote=$service->quote(req($input,$u));$quoteKeys[]=$customerQuote['quote_id'];
+    $public=(new OrderResource($order->refresh(),app(StorefrontOrderLines::class)))->resolve(req());check(!str_contains(json_encode($public),'internal_note') && !str_contains(json_encode($public),'changed_by') && $public['shipping_fee']===25000,'Order DTO leak/fee wrong');
+    $a=app(AddressController::class)->saveAddress(form(SaveCustomerAddressRequest::class, req(['label'=>'Home','receiver_name'=>'Test','receiver_phone'=>'0900000001','province'=>'Test','ward'=>'Test','street'=>'Test','isDefault'=>true],$u)))['data'];check(app(AddressController::class)->addresses(req([],$u))['data'][0]['id']===$a['id'],'Address missing');reject(fn()=>app(AddressController::class)->deleteAddress(req([],$admin),$a['id']),403);
+    $addressInput=['receiver_name'=>'Other','receiver_phone'=>'+84900000001','province'=>'Test','ward'=>'Test','street'=>'Test','isDefault'=>true];
+    $other=(new M\User)->forceFill(['name'=>'Other customer','email'=>"storefront-other-$suffix@example.test",'password'=>bin2hex(random_bytes(20)),'role'=>'customer','is_active'=>true]);
+    $other->save();
+    reject(fn()=>app(AddressController::class)->saveAddress(form(SaveCustomerAddressRequest::class, req($addressInput,$other)),$a['id']),404);
+    reject(fn()=>app(AddressController::class)->deleteAddress(req([],$other),$a['id']),404);
+    $international=app(AddressController::class)->saveAddress(form(SaveCustomerAddressRequest::class, req($addressInput,$other)))['data'];
+    check($international['receiver_phone']==='+84900000001','International phone format changed');
+    try {
+        form(SaveCustomerAddressRequest::class, req(array_replace($addressInput,['receiver_phone'=>'090 000 0001']),$other));
+        throw new RuntimeException('Malformed address phone accepted');
+    } catch (\Illuminate\Validation\ValidationException $e) {
+        check(isset($e->errors()['receiver_phone']),'Phone validation field changed');
+    }
+    app(WishlistController::class)->putWishlist(req([],$u),$p->id);check(app(WishlistController::class)->wishlist(req([],$u))['data']['ids']===[$p->id],'Wishlist missing');
+    app(CartController::class)->putCart(form(UpdateCartItemRequest::class, req(['quantity'=>1],$u)),$v->id);$customerQuote=$service->quote(req($input,$u));$quoteKeys[]=$customerQuote['quote_id'];
     reject(fn()=>$service->create(req($input+['quote_id'=>$customerQuote['quote_id'],'request_key'=>(string)Str::uuid()],$u)),409);
-    $ctl->putCart(req(['quantity'=>2],$u),$v->id);$customerOrder=$service->create(req($input+['quote_id'=>$customerQuote['quote_id'],'request_key'=>(string)Str::uuid()],$u));
-    check($customerOrder->user_id===$u->id,'Customer order ownership missing');reject(fn()=>$ctl->review(req(['product_id'=>$p->id,'rating'=>5,'content'=>'Test'],$u),$customerOrder->id));
+    app(CartController::class)->putCart(form(UpdateCartItemRequest::class, req(['quantity'=>2],$u)),$v->id);$customerOrder=$service->create(req($input+['quote_id'=>$customerQuote['quote_id'],'request_key'=>(string)Str::uuid()],$u));
+    check($customerOrder->user_id===$u->id,'Customer order ownership missing');reject(fn()=>app(StorefrontReviewController::class)->review(form(SubmitStorefrontReviewRequest::class, req(['product_id'=>$p->id,'rating'=>5,'content'=>'Test'],$u)),$customerOrder->id));
     $adjust['expected_revision']=$os->revision($customerOrder);$adjust['preview_total']=$os->previewAdjustment($admin,$customerOrder->id,$adjust)['total'];$os->adjust($admin,$customerOrder->id,$adjust);
     foreach(['confirmed','packing','shipping','delivered'] as $next)app(OrderStatusService::class)->transition($admin,$customerOrder->id,$customerOrder->refresh()->status,$next);
-    $ctl->review(req(['product_id'=>$p->id,'rating'=>5,'content'=>'Bought and received'],$u),$customerOrder->id);$review=M\Review::where('order_id',$customerOrder->id)->firstOrFail();check(!$review->is_approved,'Review self-approved');
+    app(StorefrontReviewController::class)->review(form(SubmitStorefrontReviewRequest::class, req(['product_id'=>$p->id,'rating'=>5,'content'=>'Bought and received'],$u)),$customerOrder->id);$review=M\Review::where('order_id',$customerOrder->id)->firstOrFail();check(!$review->is_approved,'Review self-approved');
     $moderator=app(\App\Services\ReviewService::class);
     $moderator->moderate($admin,$review->id,['is_approved'=>false,'admin_reply'=>'Not public while pending']);
-    check($ctl->reviews(req(),$p->slug)['data']===[],'Pending review or reply leaked');
+    check(app(StorefrontReviewController::class)->reviews(req(),$p->slug)['data']===[],'Pending review or reply leaked');
     $moderator->moderate($admin,$review->id,['is_approved'=>true,'admin_reply'=>null]);
-    $published=$ctl->reviews(req(),$p->slug);
+    $published=app(StorefrontReviewController::class)->reviews(req(),$p->slug);
     check(count($published['data'])===1 && array_key_exists('admin_reply',$published['data'][0]) && $published['data'][0]['admin_reply']===null,'Approved review missing nullable reply');
     $reply="Cảm ơn bạn!\n<script>alert('synthetic')</script>";
     $moderator->moderate($admin,$review->id,['is_approved'=>true,'admin_reply'=>$reply]);
-    $published=$ctl->reviews(req(),$p->slug);
+    $published=app(StorefrontReviewController::class)->reviews(req(),$p->slug);
     check($published['data'][0]['admin_reply']===$reply && $published['data'][0]['content']==='Bought and received','Shop reply missing or customer content changed');
     $publicKeys=array_keys($published['data'][0]);sort($publicKeys);
     check($publicKeys===['admin_reply','author','content','created_at','id','rating'],'Review DTO exposes private fields');
-    $later=$ctl->reviews(req(['page'=>2]),$p->slug);
+    $later=app(StorefrontReviewController::class)->reviews(req(['page'=>2]),$p->slug);
     check($later['data']===[] && $later['meta']['page']===2 && $later['meta']['total']===1 && $later['meta']['per_page']===10,'Review pagination changed');
     $moderator->moderate($admin,$review->id,['is_approved'=>true,'admin_reply'=>'Updated reply']);
-    check($ctl->reviews(req(),$p->slug)['data'][0]['admin_reply']==='Updated reply','Edited reply stayed stale');
+    check(app(StorefrontReviewController::class)->reviews(req(),$p->slug)['data'][0]['admin_reply']==='Updated reply','Edited reply stayed stale');
     $moderator->moderate($admin,$review->id,['is_approved'=>false,'admin_reply'=>'Hidden reply']);
-    check($ctl->reviews(req(),$p->slug)['data']===[],'Hidden review or reply leaked');
+    check(app(StorefrontReviewController::class)->reviews(req(),$p->slug)['data']===[],'Hidden review or reply leaked');
     echo "PASS: approved review reply nullable/update/hide, unchanged customer content, public field allowlist and pagination\n";
-    reject(fn()=>$ctl->review(req(['product_id'=>$p->id,'rating'=>5],$u),$customerOrder->id));
-    $contact=['request_key'=>(string)Str::uuid(),'name'=>'Test','email'=>'support@example.test','message'=>'Please help with this product.'];$ctl->contact(req($contact));$ctl->contact(req($contact));check(M\ContactMessage::where('email','support@example.test')->where('message',$contact['message'])->count()===1,'Duplicate contact');
-    $post=M\Post::create(['title'=>'Published','slug'=>'post-'.$suffix,'content'=>'Body','is_published'=>true,'published_at'=>now()->subMinute()]);check($ctl->postDetail($post->slug)['data']['content']==='Body','Published post missing');$post->update(['published_at'=>now()->addDay()]);reject(fn()=>$ctl->postDetail($post->slug),404);
-    app(StorefrontSession::class)->merge(req([],$u),$u);check($ctl->cart(req([],$u))['data']['entries'][0]['quantity']===1,'Guest merge quantity wrong');app(StorefrontSession::class)->merge(req([],$u),$u);check($ctl->cart(req([],$u))['data']['entries'][0]['quantity']===1,'Guest merge repeated');
-    check($ctl->checkoutResult(req(),$key)['data']['id']===$order->id,'Lost response lookup failed');reject(fn()=>$ctl->checkoutResult(req([],null,str_repeat('b',64)),$key),404);
+    reject(fn()=>app(StorefrontReviewController::class)->review(form(SubmitStorefrontReviewRequest::class, req(['product_id'=>$p->id,'rating'=>5],$u)),$customerOrder->id));
+    $contact=['request_key'=>(string)Str::uuid(),'name'=>'Test','email'=>'support@example.test','message'=>'Please help with this product.'];app(StorefrontContactController::class)->contact(form(StorefrontContactRequest::class, req($contact)));app(StorefrontContactController::class)->contact(form(StorefrontContactRequest::class, req($contact)));check(M\ContactMessage::where('email','support@example.test')->where('message',$contact['message'])->count()===1,'Duplicate contact');
+    $post=M\Post::create(['title'=>'Published','slug'=>'post-'.$suffix,'content'=>'Body','is_published'=>true,'published_at'=>now()->subMinute()]);check(app(StorefrontPostController::class)->postDetail($post->slug)['data']['content']==='Body','Published post missing');$post->update(['published_at'=>now()->addDay()]);reject(fn()=>app(StorefrontPostController::class)->postDetail($post->slug),404);
+    app(StorefrontSession::class)->merge(req([],$u),$u);check(app(CartController::class)->cart(req([],$u))['data']['entries'][0]['quantity']===1,'Guest merge quantity wrong');app(StorefrontSession::class)->merge(req([],$u),$u);check(app(CartController::class)->cart(req([],$u))['data']['entries'][0]['quantity']===1,'Guest merge repeated');
+    check(app(CheckoutController::class)->checkoutResult(req(),$key)['data']['id']===$order->id,'Lost response lookup failed');reject(fn()=>app(CheckoutController::class)->checkoutResult(req([],null,str_repeat('b',64)),$key),404);
     // Existing carts/quotes and new orders must obey the same parent/child visibility.
     $parent=M\Category::create(['name'=>'Order parent probe','slug'=>'order-parent-'.$suffix,'is_active'=>true]);
     $child=M\Category::create(['name'=>'Order child probe','slug'=>'order-child-'.$suffix,'parent_id'=>$parent->id,'is_active'=>true]);
@@ -76,7 +99,7 @@ try{
         $probe->update(['category_id'=>$case==='root-category' ? $parent->id : $child->id]);
         $secret=bin2hex(random_bytes(32));
         $branchRequest=fn(array $data=[])=>req($data,null,$secret);
-        $ctl->putCart($branchRequest(['quantity'=>2]),$sku->id);
+        app(CartController::class)->putCart(form(UpdateCartItemRequest::class, $branchRequest(['quantity'=>2])),$sku->id);
         $branchQuote=$service->quote($branchRequest($branchInput));$quoteKeys[]=$branchQuote['quote_id'];
         $createInput=$branchInput+['quote_id'=>$branchQuote['quote_id'],'request_key'=>(string)Str::uuid()];
         $internalInput=$branchInput+['shipping_fee'=>0,'idempotency_key'=>(string)Str::uuid()];
@@ -88,7 +111,7 @@ try{
         $orderCount=M\Order::count();
         reject(fn()=>$service->create($branchRequest($createInput)),422,'Stale quote created an order from hidden category: '.$case);
         reject(fn()=>$os->create($admin,array_replace($internalInput,['idempotency_key'=>(string)Str::uuid()])),422,'Internal order accepted hidden category: '.$case);
-        check(M\Order::count()===$orderCount && $ctl->cart($branchRequest())['data']['entries'][0]['quantity']===2,'Rejected checkout changed orders/cart: '.$case);
+        check(M\Order::count()===$orderCount && app(CartController::class)->cart($branchRequest())['data']['entries'][0]['quantity']===2,'Rejected checkout changed orders/cart: '.$case);
         check(!DB::table('checkout_requests')->where('request_key',$createInput['request_key'])->exists(),'Rejected checkout saved replay result: '.$case);
         reject(fn()=>app(OrderStatusService::class)->transition($admin,$draft->id,'new','confirmed'),422,'Hidden category accepted at confirmation: '.$case);
         check($draft->refresh()->status==='new' && $draft->statusHistory()->count()===1 && $draft->inventoryMovements()->count()===0 && $draft->items()->whereNotNull('batch_id')->count()===0 && $stock->refresh()->quantity===10,'Rejected confirmation mutated stock/history/allocation: '.$case);
