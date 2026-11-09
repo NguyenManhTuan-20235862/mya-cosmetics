@@ -3,7 +3,7 @@ export type CatalogImage = { url: string; alt_text: string; sprite_index?: numbe
 export type StoreBanner = { id?: string; image: string; mobile_image?: string | null; alt: string; link_url?: string | null };
 export type ProductVariant = {
   id: string; sku: string; name: string; option_values: Record<string, string>;
-  price: number; compare_price: number | null; sellable_stock: number | null; is_active: boolean;
+  price: number; compare_price: number | null; stock_status: 'in' | 'low' | 'out' | null; previewStock?: number; is_active: boolean;
   image: CatalogImage; gallery?: CatalogImage[];
 };
 export type Product = {

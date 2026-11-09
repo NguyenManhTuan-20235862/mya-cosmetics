@@ -89,6 +89,8 @@ Từ đợt tối ưu 16–17/10: GET giỏ chưa tồn tại trả `entries: []
 
 Chi tiết sản phẩm SSR phần chính trước, sản phẩm liên quan tải độc lập bằng Suspense với tối đa 5 ứng viên để hiển thị 4 món khác. Lỗi ở khối liên quan không chặn sản phẩm chính. Nginx nén JSON của catalog/bài viết công khai; response phiên khách/checkout và HTML chứa nonce vẫn private/no-store.
 
+Next.js cache dữ liệu navigation công khai trong 30 giây. API catalog, giỏ và danh sách yêu thích chỉ trả `stock_status` (`in`, `low`, `out`) theo biến thể thay cho `sellable_stock`. Số lượng thực được kiểm ở backend khi tăng giỏ, báo giá và xác nhận đơn. Triển khai frontend và backend cùng bản vì hợp đồng DTO thay đổi.
+
 ## DB và bảo trì
 
 Ba migration mới: `unaccent`; `orders.shipping_fee_status`, `checkout_requests`, `guest_order_access`, `contact_requests`; FK/index phục vụ kết quả tư vấn và cleanup. Đơn cũ backfill `final` qua default, không thay đổi tiền hay trạng thái. Không tạo lại bảng nghiệp vụ hiện có.

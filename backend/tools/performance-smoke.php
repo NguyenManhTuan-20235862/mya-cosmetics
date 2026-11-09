@@ -22,9 +22,9 @@ try{
     DB::transaction(fn()=> $variant->refresh()->update(['price'=>130000]));perfCheck($read()['variants'][0]['price']===130000,'Committed edit did not invalidate cache.');
     $admin=M\User::where('role','admin')->where('is_active',true)->firstOrFail();
     $batch=app(\App\Services\InventoryService::class)->receive(['variant_id'=>$variant->id,'batch_code'=>'PERF-'.$suffix,'expiry_date'=>now()->addYear()->toDateString()],5,$admin->id);
-    perfCheck($read()['variants'][0]['sellable_stock']===5,'Receive did not invalidate stock cache.');
-    app(\App\Services\InventoryService::class)->move($batch,-1,'export','Performance fixture',$admin->id);
-    perfCheck($read()['variants'][0]['sellable_stock']===4,'Export did not invalidate stock cache.');
+    perfCheck($read()['variants'][0]['stock_status']!=='out','Receive did not invalidate stock cache.');
+    app(\App\Services\InventoryService::class)->move($batch,-5,'export','Performance fixture',$admin->id);
+    perfCheck($read()['variants'][0]['stock_status']==='out','Export did not invalidate stock cache.');
     $post=M\Post::create(['title'=>'Performance fixture','slug'=>'performance-'.$suffix,'content'=>'Public fixture','is_published'=>true,'author_id'=>$admin->id]);
     $content=app(\App\Http\Controllers\StorefrontPostController::class);$content->postDetail($post->slug);$post->update(['is_published'=>false]);
     try{$content->postDetail($post->slug);throw new RuntimeException('Unpublished post still cached.');}catch(\Illuminate\Database\Eloquent\ModelNotFoundException){}

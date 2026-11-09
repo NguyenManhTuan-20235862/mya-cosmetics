@@ -3,7 +3,7 @@ namespace App\Http\Controllers;
 use App\Services\{PublicCatalog,PublicContentCache};
 use Illuminate\Http\Request;
 class PublicCatalogController {
-    private function cached(string $key,array $params,callable $read){return app(PublicContentCache::class)->remember('catalog',['endpoint'=>$key]+$params,$read);}
+    private function cached(string $key,array $params,callable $read){return app(PublicContentCache::class)->remember('catalog',['endpoint'=>$key,'schema'=>2]+$params,$read);}
     public function storefront(PublicCatalog $s){return response()->json(['data'=>$this->cached('storefront',[],fn()=>$s->storefront())]);}
     public function navigation(PublicCatalog $s){return response()->json(['data'=>$this->cached('navigation',[],fn()=>$s->navigation())]);}
     public function categories(PublicCatalog $s){return response()->json(['data'=>$this->cached('categories',[],fn()=>$s->categories())]);}

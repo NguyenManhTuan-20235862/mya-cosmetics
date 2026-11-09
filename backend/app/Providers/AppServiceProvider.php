@@ -4,14 +4,36 @@ use Illuminate\Support\ServiceProvider;
 class AppServiceProvider extends ServiceProvider {
     public function register(): void {}
     public function boot(): void {
+        \Illuminate\Http\Middleware\TrustProxies::at(config('app.trusted_proxies'));
         foreach([\App\Models\Product::class,\App\Models\ProductVariant::class,\App\Models\ProductImage::class,
             \App\Models\Brand::class,\App\Models\Category::class,\App\Models\InventoryBatch::class,
             \App\Models\Review::class,\App\Models\Banner::class,\App\Models\Post::class,\App\Models\ShopSetting::class] as $model) {
             $model::observe(\App\Observers\PublicContentObserver::class);
         }
-        foreach(['catalog'=>120,'storefront'=>60,'checkout-quote'=>15,'checkout-submit'=>5,'customer-auth'=>5,'storefront-contact'=>5] as $name=>$maximum) {
+        foreach(['storefront'=>60,'checkout-quote'=>15,'checkout-submit'=>5,'storefront-contact'=>5] as $name=>$maximum) {
             \Illuminate\Support\Facades\RateLimiter::for($name,fn($request)=>\Illuminate\Cache\RateLimiting\Limit::perMinute($maximum)->by($request->ip()));
         }
+        \Illuminate\Support\Facades\RateLimiter::for('catalog', function (\Illuminate\Http\Request $request) {
+            $secret = (string) config('app.storefront_internal_key');
+            if ($request->isMethod('GET') && strlen($secret) >= 32 && hash_equals($secret, (string) $request->header('X-Mya-Storefront-Key'))) {
+                return \Illuminate\Cache\RateLimiting\Limit::perMinute(1200)->by('internal-storefront');
+            }
+
+            return \Illuminate\Cache\RateLimiting\Limit::perMinute(120)->by('public:'.$request->ip());
+        });
+        \Illuminate\Support\Facades\RateLimiter::for('customer-auth', function (\Illuminate\Http\Request $request) {
+            $action = $request->route()->getActionMethod();
+            $ip = $request->ip();
+            $limits = [\Illuminate\Cache\RateLimiting\Limit::perMinute(in_array($action, ['login', 'forgot'], true) ? 30 : 5)->by("$action:ip:$ip")];
+            $email = $request->input('email');
+            if (in_array($action, ['login', 'forgot'], true) && is_string($email) && strlen($email) <= 255 && trim($email) !== '') {
+                $account = hash_hmac('sha256', mb_strtolower(trim($email)), (string) config('app.key'));
+                $limits[] = \Illuminate\Cache\RateLimiting\Limit::perMinute(5)->by("$action:pair:$account:$ip");
+                $limits[] = \Illuminate\Cache\RateLimiting\Limit::perMinute($action === 'login' ? 15 : 5)->by("$action:account:$account");
+            }
+
+            return $limits;
+        });
         \Illuminate\Auth\Notifications\ResetPassword::createUrlUsing(fn ($user, string $token) => rtrim(config('app.frontend_url'),'/').'/tai-khoan/dat-lai-mat-khau?token='.urlencode($token).'&email='.urlencode($user->email));
         foreach ([\App\Models\User::class, \App\Models\ContactMessage::class, \App\Models\Banner::class,
             \App\Models\Post::class, \App\Models\AuditLog::class, \App\Models\Order::class,

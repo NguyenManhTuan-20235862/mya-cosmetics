@@ -16,7 +16,7 @@ Tắt cha sẽ chặn cả sản phẩm trong danh mục con, kể cả giỏ/b�
 
 1. Tạo sản phẩm/SKU và nhập lô ở các mục catalog/kho hiện có. SKU phải hoạt động, có giá; xác nhận đơn cần đủ hàng còn hạn. Staff nhận lô mới không cần biết giá nhập; giá chưa ghi nhận là 0, admin bổ sung sau.
 2. Vào **Bán hàng → Đơn hàng → Tạo đơn nội bộ**. Có thể chọn tài khoản customer qua tìm kiếm, hoặc để trống cho guest. Điền người nhận/địa chỉ, SKU, số lượng và phí giao. Giá server lấy từ DB, SKU trùng được gộp, không nhập tổng tiền. Chỉ admin được giảm giá tay.
-3. Lưu tạo đơn **Mới**. Đơn chưa giữ hàng, hai đơn mới có thể cùng muốn mua lượng tồn cuối. Tab/badge Mới cập nhật; trang danh sách kiểm tra mỗi 20 giây và thông báo khi số đơn mới tăng.
+3. Lưu tạo đơn **Mới**. Đơn chưa giữ hàng, hai đơn mới có thể cùng muốn mua lượng tồn cuối. Danh sách cảnh báo nếu tổng số lượng trong các đơn Mới vượt tồn còn hạn theo SKU. Tab/badge Mới cập nhật; trang danh sách kiểm tra mỗi 20 giây và thông báo khi số đơn mới tăng.
 4. Mở chi tiết: liên hệ đầy đủ, hàng mua, tổng tiền, phân bổ lô và lịch sử. Mỗi lần mở trang tự ghi audit truy cập liên hệ; hydrate không ghi lặp. Danh sách che số điện thoại, không có địa chỉ đường đầy đủ.
 5. Nhấn **Xác nhận đơn**: kiểm tra đủ hàng còn hạn, trừ kho FEFO theo hạn dùng → thời gian nhận → ID. Nếu thiếu bất kỳ SKU nào, toàn bộ transaction rollback, đơn vẫn Mới. Sau xác nhận khóa liên hệ/dòng/tiền.
 6. Tiếp tục **Bắt đầu đóng gói → Đã gửi hàng → Đã giao thành công**. Khi giao có thể nhập đơn vị/mã vận đơn; thời điểm giao/đã giao do server ghi. Không nhảy trạng thái tùy ý.

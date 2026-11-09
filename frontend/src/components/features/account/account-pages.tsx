@@ -23,7 +23,7 @@ function WishlistProduct({ product }: { product: Product }) {
   const variants = product.variants.filter(variant => variant.is_active);
   const [id, setId] = useState('');
   const variant = variants.find(row => row.id === id);
-  return <div className="wishlist-product"><ProductCard product={product} /><label htmlFor={`wish-${product.id}`}>Chọn phiên bản để thêm vào giỏ</label><select id={`wish-${product.id}`} value={id} onChange={event => setId(event.target.value)}><option value="">Chọn màu / quy cách</option>{variants.map(row => <option key={row.id} value={row.id}>{row.name}{row.sellable_stock === 0 ? ' · Hết hàng' : row.sellable_stock === null ? ' · Chưa xác định tồn' : ''}</option>)}</select>{variant && <AddToCart key={variant.id} variant={variant} />}</div>;
+  return <div className="wishlist-product"><ProductCard product={product} /><label htmlFor={`wish-${product.id}`}>Chọn phiên bản để thêm vào giỏ</label><select id={`wish-${product.id}`} value={id} onChange={event => setId(event.target.value)}><option value="">Chọn màu / quy cách</option>{variants.map(row => <option key={row.id} value={row.id}>{row.name}{row.stock_status === 'out' ? ' · Hết hàng' : row.stock_status === null ? ' · Chưa xác định tồn' : ''}</option>)}</select>{variant && <AddToCart key={variant.id} variant={variant} />}</div>;
 }
 export function AccountWishlist() {
   const {live:liveMode}=useAccountPreview();if(liveMode)return <LiveWishlist/>;return <PreviewWishlist/>;

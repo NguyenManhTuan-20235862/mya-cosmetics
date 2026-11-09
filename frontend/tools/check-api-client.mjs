@@ -90,7 +90,7 @@ const cartModule=loadCheckout('src/lib/cart.ts',{});
 const checkoutModule=loadCheckout('src/lib/checkout.ts',{'./cart':cartModule});
 const {homepagePreview}=loadCheckout('src/data/homepage-preview.ts',{});
 const product=homepagePreview.products[0];
-const variant=product.variants.find(row=>row.is_active && row.sellable_stock>0);
+const variant=product.variants.find(row=>row.is_active && ['in','low'].includes(row.stock_status));
 assert(variant);
 const jsx=(type,props)=>({type,props});
 function checkoutHarness(storage,request,{emptyCart=false,refreshFails=false}={}) {

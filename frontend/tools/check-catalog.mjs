@@ -58,8 +58,8 @@ assert.equal(detail.initialVariant({ ...data.products[0], variants: [{ ...data.p
 const firstImage = data.products[0].variants[0].image;
 assert.equal(detail.variantGallery({ ...data.products[0], gallery: [firstImage, { ...firstImage, sprite_index: 1 }] }, data.products[0].variants[0]).length, 2, 'Same sprite sheet can contain distinct product photos; duplicate cells must be removed');
 assert.equal(new URL(detail.productUrl(data.products[0], data.products[0].variants[2]), 'https://example.test').searchParams.get('variant'), 'preview-VEL-03');
-assert.equal(catalog.stockLabel(null, 5), 'Chưa xác định tồn kho');
-assert.equal(list.filterCatalog([{ ...data.products[0], variants: [{ ...data.products[0].variants[0], sellable_stock: null }] }], data.categories, { ...defaults, stock: 'out' }).length, 0, 'Unknown stock is not out-of-stock');
+assert.equal(catalog.stockLabel(null), 'Chưa xác định tồn kho');
+assert.equal(list.filterCatalog([{ ...data.products[0], variants: [{ ...data.products[0].variants[0], stock_status: null }] }], data.categories, { ...defaults, stock: 'out' }).length, 0, 'Unknown stock is not out-of-stock');
 console.log('Catalog/detail checks passed: search, same-SKU filters, variant selection, gallery, unknown stock and URL state.');
 
 
@@ -75,7 +75,7 @@ assert.ok(missing.reason); assert.equal(missing.amount, 0);
 assert.ok(cart.cartRow({variantId: 'preview-VEL-03', quantity: 1}, data.products).reason);
 assert.ok(cart.cartRow({variantId: 'preview-VEL-02', quantity: 5}, data.products).reason);
 assert.equal(cart.cartRow({variantId: 'preview-VEL-02', quantity: 4}, data.products).reason, null);
-const unknownCartData = structuredClone(data.products); unknownCartData[0].variants[0].sellable_stock = null;
+const unknownCartData = structuredClone(data.products); unknownCartData[0].variants[0].stock_status = null;
 assert.ok(cart.cartRow({variantId: 'preview-VEL-01', quantity: 1}, unknownCartData).reason);
 const hiddenCartData = structuredClone(data.products); hiddenCartData[0].is_active = false;
 assert.equal(cart.cartRow({variantId: 'preview-VEL-01', quantity: 1}, hiddenCartData).amount, 0);
