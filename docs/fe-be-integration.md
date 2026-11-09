@@ -52,6 +52,8 @@ Sửa khôi phục checkout ngày 18/10/2026: frontend tra cứu pending trướ
 
 Kiểm tra hồi quy frontend dùng API/storage giả lập, không gửi request hoặc ghi DB: `docker compose exec -T frontend node tools/check-api-client.mjs`. Bao gồm timeout → sửa địa chỉ → quote mới → 404/409 do commit muộn, retry cùng khóa khi chưa có đơn, pending định dạng cũ, tải lại/giỏ trống, lỗi storage/network và lỗi refresh giỏ sau thành công. Kiểm tra này không thay thế nghiệm thu xuyên suốt với backend hoặc thao tác timeout trên browser thật.
 
+CI chạy hai bài kiểm tra frontend bằng Node và một bài Playwright Chromium với backend thật trên PostgreSQL/Redis tạm. Bài Chromium đăng nhập, thêm giỏ và gửi hai POST đồng thời cùng khóa checkout để xác nhận chỉ trả về một ID đơn. Workflow tự tạo fixture trong DB `mya_ci`, dùng mật khẩu ngẫu nhiên cho mỗi lượt và hủy stack sau khi xong. Đừng chạy bài Playwright trỏ vào môi trường có dữ liệu thật. Để thử trên stack cô lập, xem các bước của [workflow](../.github/workflows/security.yml).
+
 Ngày 18/10/2026: bộ kiểm trên, `check-catalog.mjs`, ESLint, TypeScript và build production trong image tạm đều đạt. Browser kiểm trang checkout giỏ trống ở 1280×720 và 390×844 không thấy tràn ngang/lỗi Console; banner khôi phục và tình huống timeout được kiểm bằng component/API giả lập, chưa thử xuyên suốt browser + backend. Không tạo đơn thử trên DB local.
 
 Không sửa tiền/tồn/điểm bằng CRUD công khai. Tổng của đơn pending là dự kiến chưa gồm phí giao; trang admin, phiếu in và CSV ghi rõ trạng thái phí. Nội dung chính sách và thông tin cửa hàng vẫn cần chủ shop duyệt trước public.
