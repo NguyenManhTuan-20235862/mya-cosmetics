@@ -49,6 +49,37 @@ npm run build
 
 HTTP smoke dùng fixtures rollback, kiểm tra CSRF/ownership và hai phiên đổi/reset mật khẩu. Security smoke cấp role tạm trong transaction rồi rollback, xác minh DML được phép còn DDL/CREATE ROLE/TEMP bị từ chối, ảnh giả/payload bị loại. Không chạy smoke local trên production.
 
+## G5 — Quyết định mở public và khôi phục
+
+**Trạng thái 09/11/2026: chưa mở public.** CI đã qua trên commit nền `7be073e`. Quyết định cuối cần kiểm đúng commit, image và cấu hình sẽ chạy sau khi tích hợp các thay đổi. [CI của bản nền](https://github.com/NguyenManhTuan-20235862/mya-cosmetics/actions/runs/42552552747)
+
+| Điều kiện | Bằng chứng hiện có | Việc cần chốt trước khi mở |
+|---|---|---|
+| Ảnh review, CSV và MFA | Local đã có kiểm tra từng phần ở G1.1–G3. G1.1 và G1.2 vẫn ở nhánh riêng. | Tích hợp, kiểm URL đối tượng private và tài khoản admin/staff trên staging, gồm thử khôi phục MFA. |
+| Domain và hạ tầng | G2/G3 đã chạy với hostname mẫu và Docker tạm. | Xác minh chứng chỉ/gia hạn, HTTPS/HSTS, header/CSP, proxy, CORS/cookie và quyền R2/S3 trên domain thật. |
+| Luồng bán hàng và hiệu năng | Smoke giỏ/checkout đã qua. Baseline G4 có LCP danh sách mobile 5,05 giây cache lạnh và 3,62 giây cache nóng với ảnh placeholder. | Thử từ catalog tới quản trị xử lý đơn trên staging. Đo lại mobile với ảnh thật, dùng trace để xác nhận nguyên nhân chậm và kiểm hồi quy sau thay đổi. |
+| Sao lưu và quay lại | Diễn tập restore PostgreSQL và object giả lập đã qua trong Docker local. | Chốt nơi lưu, mã hóa, retention, RPO/RTO và thử lại từ bản lưu ngoài VPS trên staging. Ghi digest image cùng cấu hình có thể quay lại. |
+| Người phụ trách | Phân vai theo chức năng bên dưới. | Chốt tên chủ shop duyệt mở public, người kỹ thuật trực đợt mở và kênh báo lỗi. |
+
+### Sao lưu và thử khôi phục
+
+1. **Ghi mốc sao lưu.** Ghi thời điểm, commit, digest image, migration, phiên bản PostgreSQL, phiên bản cấu hình và secret ID. Chốt mức mất dữ liệu chấp nhận được (RPO), thời gian khôi phục (RTO), lịch chạy và retention trước khi dùng thật.
+2. **Sao lưu DB và object cùng mốc.** Dùng tài khoản owner với `pg_dump --format=custom --no-owner --no-privileges`. Lưu bản mã hóa ngoài VPS và xác minh checksum. `pg_dump` sao lưu một database. Giữ quy trình tạo role/quyền riêng. Lưu manifest object theo bucket/key, phiên bản hoặc checksum. Giữ versioning hoặc phối hợp khoảng dừng ghi nếu cần một mốc nhất quán giữa DB và object. Tách các bucket catalog, ảnh review riêng tư và CSV riêng tư theo cấu hình triển khai. Lưu `APP_KEY` và các key giải mã cũ đang dùng trong kho bí mật tách biệt, ghi tham chiếu trong manifest. [Tài liệu PostgreSQL 16 về pg_dump](https://www.postgresql.org/docs/16/app-pgdump.html)
+3. **Khôi phục trong môi trường cô lập.** Xác nhận đúng database đích trống và bucket đích riêng. Giải mã và kiểm checksum bản lưu. Dùng `pg_restore --no-owner --no-privileges --single-transaction --exit-on-error` vào DB đích rồi cấp lại quyền runtime theo quy trình production. Khôi phục object theo manifest, giữ key/MIME, áp lại policy theo vai trò và đối chiếu checksum. Dùng đúng key giải mã trước khi thử MFA hoặc trường mã hóa. Bật worker, scheduler và tích hợp gửi mail sau khi đã xác minh chúng trỏ đúng môi trường. [Tài liệu PostgreSQL 16 về pg_restore](https://www.postgresql.org/docs/16/app-pgrestore.html)
+4. **Kiểm và ghi thời gian thực tế.** Chạy audit DB chỉ đọc, so số đơn/tổng tiền, lịch sử trạng thái, tồn/ledger và tham chiếu ảnh. Kiểm ảnh public đọc được, bucket private từ chối anonymous và người có quyền lấy đúng dữ liệu qua ứng dụng. Ghi thời gian từ lúc lấy bản lưu đến khi phục hồi dịch vụ. Chỉ dùng môi trường diễn tập để đo.
+
+### Diễn tập local ngày 09/11/2026
+
+Dùng PostgreSQL 16.10, MinIO, Redis và image PHP của commit nền trong Docker cô lập. Dùng service ứng dụng tạo giỏ khách, đặt đơn, chốt phí và xác nhận qua luồng quản trị. Sau đó dump custom-format và restore vào DB đích mới, trên cùng PostgreSQL tạm. Đối chiếu trạng thái, tổng tiền, lịch sử, khóa chống trùng, tồn/ledger FEFO, tham chiếu ảnh và giải mã bí mật MFA bằng cùng khóa thử. Audit DB trả 0 bất nhất ở 14 nhóm.
+
+Sao lưu một ảnh catalog và một CSV giả lập vào thư mục tạm, sau đó phục hồi sang hai bucket đích riêng. Cả hai khớp SHA-256 và MIME. Truy cập trực tiếp không xác thực nhận 200 với ảnh catalog và 403 với CSV. Dump, tạo DB đích và restore mất khoảng 1,66 giây với bộ dữ liệu nhỏ. Chưa đo RTO thực tế. Chưa thử kho sao lưu ngoài VPS, quy trình giải mã bản sao thật, R2/S3 thật hoặc giao diện admin trên staging. Tài nguyên thử đã được dọn.
+
+### Theo dõi và điều kiện quay lại
+
+- **Chủ shop** xác nhận luồng đặt đơn và xử lý đơn trên staging, quyết định mở public. **Người vận hành** ghi tên người trực, commit/digest đang chạy, bản có thể quay lại, mốc backup, đường dẫn dashboard và nơi nhận cảnh báo. Giữ các giá trị bí mật trong kho bí mật.
+- Theo dõi sát trong 30 phút đầu sau khi mở. Kiểm health, tỷ lệ 5xx, TTFB, đăng nhập/checkout, lỗi tải ảnh và queue. Sau đó theo dõi Web Vitals theo mobile/desktop, cache CDN nếu có, hạn chứng chỉ, dung lượng và lần backup thành công gần nhất. Ngưỡng 5xx và độ trễ cần chốt từ baseline staging cùng khối lượng request đủ để phân biệt dao động.
+- **Dừng public ngay khi phát hiện dữ liệu riêng truy cập được trái quyền.** Cô lập đường truy cập và xác minh cache CDN trước khi mở lại. Với lỗi login/checkout tái hiện hoặc 5xx tăng liên tiếp vượt ngưỡng đã chốt, dừng rollout và dùng image/config đã xác minh nếu tương thích với schema. Nếu cần khôi phục DB, cô lập bản hiện tại, đánh giá dữ liệu phát sinh sau backup rồi thực hiện theo quyết định được duyệt. Sau khi quay lại, kiểm health, luồng mua hàng và quyền truy cập trước khi mở.
+
 ## Còn phụ thuộc môi trường thật
 
 - TLS, quyền R2 thực tế, SSH/firewall và cảnh báo đăng nhập cần xác minh trên VPS. Từng admin/staff phải tự đăng ký MFA và lưu recovery codes; mã QR/OTP cần nghiệm thu trên trình duyệt thật. Redis ACL dùng prefix cố định `mya_` trong production; không đổi prefix nếu chưa đổi ACL tương ứng.
