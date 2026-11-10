@@ -4,14 +4,25 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 
+// Hand off the email once during client navigation, without putting it in the URL or storage.
+let resetEmailForLogin: string | null = null;
+
 export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'forgot' | 'reset' }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<{ message: string; success: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [visiblePasswords, setVisiblePasswords] = useState<Record<string, boolean>>({});
   const submitting = useRef(false);
   const pendingFocus = useRef<string | null>(null);
   const formElement = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (mode !== 'login' || resetEmailForLogin === null || !formElement.current) return;
+    const email = formElement.current.querySelector<HTMLInputElement>('input[name="email"]');
+    if (email) email.value = resetEmailForLogin;
+    resetEmailForLogin = null;
+    setNotice({ message: 'Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.', success: true });
+    formElement.current.querySelector<HTMLInputElement>('input[name="password"]')?.focus();
+  }, [mode]);
   useEffect(() => {
     if (!busy && pendingFocus.current) {
       formElement.current?.querySelector<HTMLInputElement>(`[name="${pendingFocus.current}"]`)?.focus();
@@ -21,6 +32,7 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
   const router = useRouter();
   const params = useSearchParams();
   const labels = { login: 'Đăng nhập', register: 'Đăng ký', forgot: 'Quên mật khẩu', reset: 'Đặt lại mật khẩu' };
+  const submitLabel = mode === 'forgot' ? 'Gửi hướng dẫn đặt lại mật khẩu' : labels[mode];
   const fields = [
     ...(mode === 'register' ? [{ name: 'name', label: 'Họ và tên', type: 'text', placeholder: 'Nhập họ và tên của bạn' }] : []),
     { name: 'email', label: 'Email', type: 'email', placeholder: 'Nhập email của bạn' },
@@ -38,7 +50,7 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
       if (name === 'password') delete next.password_confirmation;
       return next;
     });
-    setNotice('');
+    setNotice(null);
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -55,24 +67,33 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
       else if (value.length > input.maxLength) next[field.name] = `Tối đa ${input.maxLength} ký tự.`;
     }
     if (body.password_confirmation && body.password_confirmation !== body.password) next.password_confirmation = 'Mật khẩu xác nhận chưa khớp.';
-    setErrors(next); setNotice('');
+    setErrors(next); setNotice(null);
     if (Object.keys(next).length) { focusError(form, next); return; }
     if (mode === 'reset') body.token = params.get('token') ?? '';
     submitting.current = true; setBusy(true);
     try {
-      const response = await api<{ message?: string }>(`customer/${mode}`, { method: 'POST', body: JSON.stringify(body) });
+      await api(`customer/${mode}`, { method: 'POST', body: JSON.stringify(body) });
       for (const input of form.querySelectorAll<HTMLInputElement>('input[name=password], input[name=password_confirmation]')) input.value = '';
       setVisiblePasswords({});
       if (mode === 'login' || mode === 'register') {
         window.dispatchEvent(new Event('mya:session'));
         router.replace(mode === 'login' && params.get('from') === 'checkout' ? '/dat-hang' : '/tai-khoan');
-      } else setNotice(response.message ?? 'Đã xử lý yêu cầu.');
+      } else if (mode === 'reset') {
+        resetEmailForLogin = String(body.email).trim();
+        router.replace('/tai-khoan/dang-nhap');
+      } else {
+        setNotice({
+          message: 'Hãy kiểm tra hộp thư. Nếu email này đã đăng ký, bạn sẽ nhận được liên kết đặt lại mật khẩu. Nếu chưa thấy, hãy kiểm tra thư rác.',
+          success: true,
+        });
+      }
     } catch (error) {
       if (error instanceof ApiError) {
         const fieldErrors = Object.fromEntries(Object.entries(error.errors).map(([key, values]) => [key, values[0]]));
-        setErrors(fieldErrors); focusError(form, fieldErrors);
+        setErrors(fieldErrors);
+        focusError(form, fieldErrors);
       }
-      setNotice(error instanceof Error ? error.message : 'Không thể xử lý.');
+      setNotice({ message: error instanceof Error ? error.message : 'Không thể xử lý.', success: false });
     } finally { submitting.current = false; setBusy(false); }
   }
   return <div className="auth-layout">
@@ -83,6 +104,7 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
     </section>
     <section className="auth-form" aria-labelledby="auth-form-title">
       <h2 id="auth-form-title">{labels[mode]}</h2>
+      {mode === 'login' && notice?.success && <p className="auth-notice auth-notice--success" role="status">{notice.message}</p>}
       <form ref={formElement} noValidate onSubmit={submit} aria-busy={busy}>
         {fields.map(field => {
           const hint = field.name === 'password' && mode !== 'login';
@@ -107,9 +129,9 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
             {errors[field.name] && <p className="field-error" id={`auth-${field.name}-error`}>{errors[field.name]}</p>}
           </div>;
         })}
-        <button className="button" type="submit" disabled={busy}>{busy ? 'Đang xử lý…' : labels[mode]}</button>
+        <button className="button" type="submit" disabled={busy}>{busy ? 'Đang xử lý…' : submitLabel}</button>
       </form>
-      {notice && <p className="auth-notice" role="status">{notice}</p>}
+      {notice && !(mode === 'login' && notice.success) && <p className={notice.success ? 'auth-notice auth-notice--success' : 'auth-notice'} role={notice.success ? 'status' : 'alert'}>{notice.message}</p>}
       <div className="auth-actions">
         <div className="auth-secondary-links">
           <Link className="text-link" href={mode === 'login' ? '/tai-khoan/dang-ky' : '/tai-khoan/dang-nhap'}>{mode === 'login' ? 'Đăng ký' : 'Đã có tài khoản? Đăng nhập'}</Link>
