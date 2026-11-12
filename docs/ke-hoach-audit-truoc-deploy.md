@@ -168,3 +168,17 @@ Các mốc curl tính từ lúc bắt đầu request; không diễn giải `TLS-
 **Thứ tự PR đề xuất:** ảnh riêng → MFA → mẫu VPS/cấu hình staging → sửa bảo mật theo kết quả → từng nhóm tối ưu có số đo. Mỗi PR ghi hành vi, cách kiểm, tác động cấu hình/dữ liệu và cách quay lại. Commit/push/deploy theo phạm vi được duyệt; không push thẳng `main`.
 
 Tài liệu liên quan: [Bảo mật](security.md), [Hiệu năng](performance.md), [Tích hợp frontend–backend](fe-be-integration.md) và [mục lục](README.md).
+
+## Checklist nghiệm thu catalog và tài khoản trên staging
+
+Dùng dữ liệu và tài khoản thử, ghi commit hoặc image digest, giờ chạy, người kiểm và bằng chứng đã che thông tin nhạy cảm. Chỉ mở public sau khi tất cả mục dưới đây đạt.
+
+| Mục | Cách kiểm | Tiêu chí đạt |
+|---|---|---|
+| Khóa nội bộ từng môi trường | Kiểm bằng công cụ quản lý secret rằng staging và production dùng hai khóa khác nhau, mỗi khóa dài tối thiểu 32 ký tự. So sánh kết quả khớp khóa giữa Next và Laravel trong từng môi trường dưới dạng đúng/sai. Gọi catalog qua SSR và qua edge công khai; kiểm header hạn mức và thử gửi header nội bộ giả từ client. | SSR dùng bucket 1.200/phút. Client công khai vẫn dùng 120/phút/IP. Khóa không xuất hiện trong bundle, URL, log hoặc báo cáo. |
+| `TRUSTED_PROXIES` và IP khách | Từ hai mạng có IP khác nhau, gọi cùng endpoint qua đúng chuỗi CDN/edge. So IP quan sát ở Laravel với IP public nguồn. Gửi `X-Forwarded-For` giả và đối chiếu log đã che IP nếu cần. | Hai nguồn có bucket IP riêng. Laravel nhận IP thật qua peer trong allowlist; header do client tự gửi không thay được IP. Không có wildcard proxy. |
+| Tải và HTTP 429 | Chốt mức tải đỉnh dự kiến trước khi chạy. Chạy 15 phút ở mức đó với cache nóng và một lượt cache lạnh, gồm danh sách, lọc, sắp xếp, phân trang và tìm kiếm. Ghi số request, 429, 5xx, p95 và cache hit theo nhóm SSR/công khai. Thử vượt hạn mức riêng trên staging bằng client thử. | **0% 429 ở mức tải đỉnh dự kiến** cho request hợp lệ. Trong bài cố tình vượt hạn mức, chỉ bucket thử vượt ngưỡng nhận 429, bucket khác tiếp tục trả 200 và bucket thử phục hồi khi hết cửa sổ. |
+| Safari iOS | Dùng iPhone thật và Safari, kiểm hai route Son lì và danh sách sản phẩm ở portrait, rồi thử tìm kiếm tại chỗ. Thực hiện Áp dụng → tải lại → Xóa → Back, sắp xếp, phân trang và nhập URL khoảng giá sai. | URL và danh sách đồng bộ. Drawer đóng khi điều hướng, focus vào vùng kết quả và header không che vùng đó. Back giữ bộ lọc, lỗi giá đọc được cạnh hai ô. |
+| Đăng nhập với backend thật | Dùng tài khoản thử staging. Thử sai mật khẩu, đăng nhập đúng từ trang tài khoản và từ checkout, sau đó tải lại. | Lỗi sai mật khẩu rõ, đăng nhập thành công chuyển đúng trang, phiên còn hiệu lực sau tải lại và không lẫn phiên admin. |
+| Đặt lại mật khẩu với backend thật | Yêu cầu reset cho tài khoản thử, mở thư qua inbox thử, đặt mật khẩu mới, thử dùng lại link, rồi đăng nhập bằng mật khẩu cũ và mới. | Link về đúng host staging và chỉ dùng được một lần. Mật khẩu cũ bị từ chối, mật khẩu mới đăng nhập được. |
+| Lưu tim với backend thật | Thử bấm tim khi chưa đăng nhập, rồi đăng nhập, lưu và bỏ lưu cùng sản phẩm. Tải lại và mở danh sách yêu thích trên cùng tài khoản thử. | Khách chưa đăng nhập vào trang đăng nhập. Thêm/xóa được ghi đúng một lần cho tài khoản thử, trạng thái thẻ khớp danh sách sau tải lại. |

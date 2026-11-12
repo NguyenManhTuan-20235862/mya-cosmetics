@@ -75,7 +75,7 @@ Sửa khôi phục checkout ngày 18/10/2026: frontend tra cứu pending trướ
 
 Kiểm tra hồi quy frontend dùng API/storage giả lập, không gửi request hoặc ghi DB: `docker compose exec -T frontend node tools/check-api-client.mjs`. Bao gồm timeout → sửa địa chỉ → quote mới → 404/409 do commit muộn, retry cùng khóa khi chưa có đơn, pending định dạng cũ, tải lại/giỏ trống, lỗi storage/network và lỗi refresh giỏ sau thành công. Kiểm tra này không thay thế nghiệm thu xuyên suốt với backend hoặc thao tác timeout trên browser thật.
 
-CI chạy hai bài kiểm tra frontend bằng Node và một bài Playwright Chromium với backend thật trên PostgreSQL/Redis tạm. Bài Chromium đăng nhập, thêm giỏ và gửi hai POST đồng thời cùng khóa checkout để xác nhận chỉ trả về một ID đơn. Workflow tự tạo fixture trong DB `mya_ci`, dùng mật khẩu ngẫu nhiên cho mỗi lượt và hủy stack sau khi xong. Đừng chạy bài Playwright trỏ vào môi trường có dữ liệu thật. Để thử trên stack cô lập, xem các bước của [workflow](../.github/workflows/security.yml).
+CI chạy hai bài kiểm tra frontend bằng Node và bộ Playwright Chromium với backend thật trên PostgreSQL/Redis tạm. Các bài kiểm tra bao gồm lọc catalog trên build production, kiểm tra khoảng giá đảo ngược, và đăng nhập rồi gửi hai POST đồng thời cùng khóa checkout để xác nhận chỉ trả về một ID đơn. Bài catalog giả lập hai lượt đọc giỏ và phiên khách của header để không dùng chung quota với bài checkout. Truy vấn catalog và toàn bộ bài checkout vẫn gọi Laravel thật. Workflow tự tạo fixture trong DB `mya_ci`, dùng mật khẩu ngẫu nhiên cho mỗi lượt và hủy stack sau khi xong. Đừng chạy bộ Playwright trỏ vào môi trường có dữ liệu thật. Để thử trên stack cô lập, xem các bước của [workflow](../.github/workflows/security.yml).
 
 Ngày 18/10/2026: bộ kiểm trên, `check-catalog.mjs`, ESLint, TypeScript và build production trong image tạm đều đạt. Browser kiểm trang checkout giỏ trống ở 1280×720 và 390×844 không thấy tràn ngang/lỗi Console; banner khôi phục và tình huống timeout được kiểm bằng component/API giả lập, chưa thử xuyên suốt browser + backend. Không tạo đơn thử trên DB local.
 
@@ -107,6 +107,8 @@ Tất cả path bên dưới nằm trong `/api/v1`.
 | POST | customer/orders/{id}/reviews | Chủ đơn đã giao, sản phẩm thuộc đơn, một review/product/order |
 
 Response single `{data}`; danh sách paginated `{data,meta}`. Tiền VND nguyên; ID JSON là string. Không trả giá vốn/lô hàng, ghi chú nội bộ, identity staff, khóa request hoặc model dump. `401/403/404/409/419/422/429` có ý nghĩa riêng; lỗi 5xx không đưa stack trace ra FE.
+
+Catalog trả HTTP 422 với `errors.min` khi có cả hai cận giá và `min > max`. Storefront hiển thị lỗi cạnh cặp ô giá nếu mở trực tiếp URL có khoảng đảo ngược. Áp dụng, xóa, sắp xếp và phân trang dùng GET toàn trang và trỏ về vùng kết quả. Link Tất cả sản phẩm, Giá ưu đãi và việc đổi từ khóa trên trang tìm kiếm cũng dùng GET toàn trang khi đích nằm trên cùng route. Đây là giải pháp tạm cho lỗi transition RSC không commit, chờ bản Next.js ổn định vượt qua E2E production của các thao tác catalog.
 
 Giỏ và wishlist hỗ trợ `?summary=1` để đọc ID/số lượng, không tải toàn bộ thông tin sản phẩm cho header. Wishlist đầy đủ phân trang 12 sản phẩm; hồ sơ có số đếm địa chỉ/yêu thích. API cá nhân và checkout không cache công khai. Chi tiết thay đổi, giới hạn và kiểm tra hiệu năng: [performance.md](performance.md).
 
