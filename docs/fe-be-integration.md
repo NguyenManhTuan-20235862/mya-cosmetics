@@ -60,6 +60,8 @@ Không sửa tiền/tồn/điểm bằng CRUD công khai. Tổng của đơn pen
 
 ## API chính
 
+Khi đăng nhập với thông tin không đúng, API trả HTTP 422 với `errors.credentials`. Lỗi kiểm tra định dạng vẫn gắn với từng trường.
+
 Tất cả path bên dưới nằm trong `/api/v1`.
 
 | Method | Path | Quyền |

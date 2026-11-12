@@ -42,7 +42,7 @@ class CustomerAccountService
     {
         $u = User::whereRaw('lower(email)=?', [strtolower(trim($v['email']))])->first();
         if (! $u || ! Hash::check($v['password'], $u->password) || ! $u->is_active || $u->role !== 'customer') {
-            throw ValidationException::withMessages(['email' => 'Email hoặc mật khẩu không đúng.']);
+            throw ValidationException::withMessages(['credentials' => 'Email hoặc mật khẩu không đúng.']);
         }
         Auth::guard('web')->login($u);
         try {
