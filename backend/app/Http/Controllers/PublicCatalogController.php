@@ -2,6 +2,7 @@
 namespace App\Http\Controllers;
 use App\Services\{PublicCatalog,PublicContentCache};
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 class PublicCatalogController {
     private function cached(string $key,array $params,callable $read){return app(PublicContentCache::class)->remember('catalog',['endpoint'=>$key,'schema'=>2]+$params,$read);}
     public function storefront(PublicCatalog $s){return response()->json(['data'=>$this->cached('storefront',[],fn()=>$s->storefront())]);}
@@ -9,7 +10,28 @@ class PublicCatalogController {
     public function categories(PublicCatalog $s){return response()->json(['data'=>$this->cached('categories',[],fn()=>$s->categories())]);}
     public function brands(PublicCatalog $s){return response()->json(['data'=>$this->cached('brands',[],fn()=>$s->brands())]);}
     public function detail(PublicCatalog $s,string $slug){return response()->json(['data'=>$this->cached('detail',['slug'=>$slug],fn()=>$s->detail($slug))]);}
-    public function products(Request $r,PublicCatalog $s){$f=$r->validate(['q'=>'sometimes|string|max:120','category'=>'sometimes|string|max:280','brand'=>['sometimes','string','regex:/^\d+(,\d+){0,19}$/'],
-        'min'=>'sometimes|integer|min:0|max:999999999999','max'=>'sometimes|integer|min:0|max:999999999999','sale'=>'sometimes|in:0,1','stock'=>'sometimes|in:in,out','sort'=>'sometimes|in:default,price-asc,price-desc','page'=>'sometimes|integer|min:1|max:100000','per_page'=>'sometimes|integer|min:1|max:48']);return response()->json($this->cached('products',$f,fn()=>$s->products($f)));}
+    public function products(Request $request, PublicCatalog $catalog)
+    {
+        $filters = $request->validate([
+            'q' => 'sometimes|string|max:120',
+            'category' => 'sometimes|string|max:280',
+            'brand' => ['sometimes', 'string', 'regex:/^\d+(,\d+){0,19}$/'],
+            'min' => 'sometimes|integer|min:0|max:999999999999',
+            'max' => 'sometimes|integer|min:0|max:999999999999',
+            'sale' => 'sometimes|in:0,1',
+            'stock' => 'sometimes|in:in,out',
+            'sort' => 'sometimes|in:default,price-asc,price-desc',
+            'page' => 'sometimes|integer|min:1|max:100000',
+            'per_page' => 'sometimes|integer|min:1|max:48',
+        ]);
+
+        if (isset($filters['min'], $filters['max']) && (int) $filters['min'] > (int) $filters['max']) {
+            throw ValidationException::withMessages([
+                'min' => 'Giá tối thiểu không được lớn hơn giá tối đa.',
+            ]);
+        }
+
+        return response()->json($this->cached('products', $filters, fn () => $catalog->products($filters)));
+    }
     public function hydrate(Request $r,PublicCatalog $s){$d=$r->validate(['ids'=>'present|array|max:100','ids.*'=>'required|uuid']);return response()->json(['data'=>$s->hydrate($d['ids'])]);}
 }
