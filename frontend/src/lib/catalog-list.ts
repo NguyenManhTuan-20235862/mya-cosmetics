@@ -4,6 +4,15 @@ import type { Category, Product } from '@/types/catalog';
 export type Query = Record<string, string | string[] | undefined>;
 export type CatalogFilters = { q: string; brands: string[]; min: number | null; max: number | null; sale: boolean; stock: string; sort: string; page: number };
 export const PAGE_SIZE = 4;
+export const CATALOG_RESULTS_ID = 'catalog-results';
+export const PRICE_RANGE_ERROR = 'Giá tối thiểu không được lớn hơn giá tối đa.';
+export const CLEAR_CATALOG_FILTERS = {
+  brands: [], min: null, max: null, sale: false, stock: '', page: 1,
+} satisfies Partial<CatalogFilters>;
+
+export function hasInvertedPriceRange({ min, max }: Pick<CatalogFilters, 'min' | 'max'>) {
+  return min !== null && max !== null && min > max;
+}
 const first = (value: Query[string]) => Array.isArray(value) ? value[0] ?? '' : value ?? '';
 const price = (value: string) => /^\d{1,9}$/.test(value) ? Number(value) : null;
 export function parseFilters(query: Query): CatalogFilters {
@@ -20,6 +29,15 @@ export function queryUrl(path: string, filters: CatalogFilters, changes: Partial
   if (f.sort !== 'default') params.set('sort', f.sort);
   if (f.page > 1) params.set('page', String(f.page));
   return `${path}${params.size ? `?${params}` : ''}`;
+}
+
+// Use with native links or location.assign until a stable Next.js passes the production E2E.
+export function catalogDocumentHref(href: string) {
+  return `${href}#${CATALOG_RESULTS_ID}`;
+}
+
+export function catalogResultsUrl(path: string, filters: CatalogFilters, changes: Partial<CatalogFilters>) {
+  return catalogDocumentHref(queryUrl(path, filters, changes));
 }
 export function categoryScope(categories: Category[], root?: Category) {
   if (!root) return new Set(categories.filter(c => c.is_active).map(c => c.id));

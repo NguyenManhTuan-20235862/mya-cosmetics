@@ -168,3 +168,42 @@ Các mốc curl tính từ lúc bắt đầu request; không diễn giải `TLS-
 **Thứ tự PR đề xuất:** ảnh riêng → MFA → mẫu VPS/cấu hình staging → sửa bảo mật theo kết quả → từng nhóm tối ưu có số đo. Mỗi PR ghi hành vi, cách kiểm, tác động cấu hình/dữ liệu và cách quay lại. Commit/push/deploy theo phạm vi được duyệt; không push thẳng `main`.
 
 Tài liệu liên quan: [Bảo mật](security.md), [Hiệu năng](performance.md), [Tích hợp frontend–backend](fe-be-integration.md) và [mục lục](README.md).
+
+## Checklist nghiệm thu catalog và tài khoản trên staging
+
+Dùng dữ liệu và tài khoản thử, ghi commit hoặc image digest, giờ chạy, người kiểm và bằng chứng đã che thông tin nhạy cảm. Chỉ mở public sau khi tất cả mục dưới đây đạt.
+
+Thay đổi category-discovery không thêm hoặc sửa migration. Trước khi triển khai, lưu digest đang chạy của storefront và Laravel cùng cấu hình tương ứng. Nếu cần rollback, triển khai lại hai image từ release trước, giữ nguyên DB và volume, rồi kiểm health, trang danh mục, lọc và đăng nhập bằng tài khoản thử. Tiêu chí đạt là health trả `200` và các luồng này hoạt động sau rollback.
+
+| Mục | Cách kiểm | Tiêu chí đạt |
+|---|---|---|
+| Khóa nội bộ từng môi trường | Kiểm bằng công cụ quản lý secret rằng staging và production dùng hai khóa khác nhau, mỗi khóa dài tối thiểu 32 ký tự. So sánh kết quả khớp khóa giữa Next và Laravel trong từng môi trường dưới dạng đúng/sai. Gọi catalog qua SSR và qua edge công khai; kiểm header hạn mức và thử gửi header nội bộ giả từ client. | SSR dùng bucket 1.200/phút. Client công khai vẫn dùng 120/phút/IP. Khóa không xuất hiện trong bundle, URL, log hoặc báo cáo. |
+| `TRUSTED_PROXIES` và IP khách | Từ hai mạng có IP khác nhau, gọi cùng endpoint qua đúng chuỗi CDN/edge. So IP quan sát ở Laravel với IP public nguồn. Gửi `X-Forwarded-For` giả và đối chiếu log đã che IP nếu cần. | Hai nguồn có bucket IP riêng. Laravel nhận IP thật qua peer trong allowlist; header do client tự gửi không thay được IP. Không có wildcard proxy. |
+| Tải và HTTP 429 | Chốt mức tải đỉnh dự kiến trước khi chạy. Chạy 15 phút ở mức đó với cache nóng và một lượt cache lạnh, gồm danh sách, lọc, sắp xếp, phân trang, tìm kiếm và báo giá checkout. Tính request/phút theo lượt xem và từng bucket; đối chiếu cả phút cao nhất. Thử vượt hạn mức riêng bằng client thử. | **0% 429 ở mức tải đỉnh dự kiến** cho request hợp lệ. Trong bài cố tình vượt hạn mức, chỉ bucket thử vượt ngưỡng nhận 429, bucket khác tiếp tục trả 200 và bucket thử phục hồi khi hết cửa sổ. |
+| Theo dõi HTTP 429 trong lúc chạy tải | Đếm từ access log của Nginx trước Laravel hoặc dashboard dùng chính log đó. Ghi thời điểm, method, đường dẫn bỏ query, status, nhóm SSR/công khai và các response header `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `Retry-After`. Dùng nhãn nguồn từ proxy tin cậy, không lưu giá trị khóa, cookie hoặc payload. Theo dõi mỗi phút và toàn cửa sổ `số 429 / tổng request` theo nhóm, cùng 5xx, p95 và cache hit. Tách riêng thời gian cố tình bão hòa. | Tại tải dự kiến, đặt cảnh báo hoặc đánh dấu ngay khi nhóm nào có `429`; dashboard/log phải chỉ ra route, phút và nhóm chịu ảnh hưởng để đối chiếu với số lượt từ trình tạo tải. |
+| Safari iOS | Dùng iPhone thật và Safari, kiểm hai route Son lì và danh sách sản phẩm ở portrait, rồi thử tìm kiếm tại chỗ. Thực hiện Áp dụng → tải lại → Xóa → Back, sắp xếp, phân trang và nhập URL khoảng giá sai. | URL và danh sách đồng bộ. Drawer đóng khi điều hướng, focus vào vùng kết quả và header không che vùng đó. Back giữ bộ lọc, lỗi giá đọc được cạnh hai ô. |
+| Đăng nhập với backend thật | Dùng tài khoản thử staging. Thử sai mật khẩu, đăng nhập đúng từ trang tài khoản và từ checkout, sau đó tải lại. | Lỗi sai mật khẩu rõ, đăng nhập thành công chuyển đúng trang, phiên còn hiệu lực sau tải lại và không lẫn phiên admin. |
+| Đặt lại mật khẩu với backend thật | Yêu cầu reset cho tài khoản thử, mở thư qua inbox thử, đặt mật khẩu mới, thử dùng lại link, rồi đăng nhập bằng mật khẩu cũ và mới. | Link về đúng host staging và chỉ dùng được một lần. Mật khẩu cũ bị từ chối, mật khẩu mới đăng nhập được. |
+| Lưu tim với backend thật | Thử bấm tim khi chưa đăng nhập, rồi đăng nhập, lưu và bỏ lưu cùng sản phẩm. Tải lại và mở danh sách yêu thích trên cùng tài khoản thử. | Khách chưa đăng nhập vào trang đăng nhập. Thêm/xóa được ghi đúng một lần cho tài khoản thử, trạng thái thẻ khớp danh sách sau tải lại. |
+
+Khi lập kịch bản 15 phút, nhân số lượt xem/phút của mỗi route với số request mỗi lượt cho từng bucket, rồi cộng request từ thao tác như tìm kiếm gợi ý, thêm vào giỏ và báo giá. Với catalog, đối chiếu công khai theo từng IP với 120/phút và SSR trên toàn hệ thống với 1.200/phút. Với giỏ, phiên khách và checkout, kiểm thêm bucket `storefront` 60/phút/IP. Báo giá đồng thời chịu bucket `checkout-quote` 15/phút/IP. Theo dõi riêng các IP dùng chung qua NAT và đối chiếu lại theo cửa sổ 60 giây có lưu lượng cao nhất.
+
+### Số request tham chiếu trước khi thử tải
+
+Đo bằng Chromium trên build production `54ca8c3`, qua Nginx và Laravel cô lập, không mock API. Mỗi dòng là một mẫu với viewport desktop mặc định. Đếm từ lúc mở trang hoặc thao tác đến khi mạng yên rồi chờ thêm 850 ms. Số đo gồm request tải trước trong cửa sổ này và phản ánh cache điều hướng tại thời điểm chạy. Đo lại trên staging với cache lạnh, cache nóng và thiết bị thực.
+
+| Lượt xem hoặc thao tác | SSR catalog 1.200/phút | Catalog trình duyệt 120/phút/IP | Storefront 60/phút/IP | Tổng HTTP tới API |
+|---|---:|---:|---:|---:|
+| Trang chủ `/` | 2 | 0 | 2 | 4 |
+| `/products` hoặc Son lì | 5 | 0 | 2 | 7 |
+| `/products` hoặc Son lì sau lọc và sắp xếp | 5 | 0 | 2 | 7 |
+| Trang 2 của `/products` hoặc Son lì | 3 | 0 | 2 | 5 |
+| Mở `/search` có `q` | 5 | 1 | 2 | 8 |
+| Đổi `q` ngay trên `/search` | 3 | 1 | 2 | 6 |
+| Chi tiết sản phẩm | 2 | 0 | 2 | 4 |
+| Giỏ hàng | 1 | 0 | 2 | 3 |
+| Mở trang đặt hàng với giỏ có hàng | 0 | 0 | 2 | 2 |
+| Bấm kiểm tra đơn hàng | 0 | 0 | 1 | 2 |
+| Mở trang đăng nhập | 2 | 0 | 2 | 4 |
+
+Hai request nền trên mỗi lượt mở trang là `GET /api/v1/cart` và `GET /api/v1/customer/me`. Thao tác kiểm tra đơn hàng có một `OPTIONS` không tính vào bucket và một `POST` tính vào cả `storefront` lẫn `checkout-quote`. Với IP dùng chung, riêng 30 lượt mở trang kiểu này trong 60 giây đã đủ dùng hết bucket `storefront` trước khi gửi báo giá. Khi đo lại, ghi riêng lượt tải toàn trang và lượt chuyển trang client để tránh áp cùng số request cho hai luồng.

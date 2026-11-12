@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { CatalogNavigationLink } from '../products/catalog-navigation-link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { categoryGroups } from '@/lib/category-tree';
@@ -126,7 +127,7 @@ export function CategoryNavigation() {
   }
 
   return <nav className="container category-navigation" aria-label="Danh mục chính">
-    <Link className="category-navigation__edge category-navigation__all" href="/products" onFocus={() => setOpen(null)} aria-current={allActive ? 'page' : undefined}>Tất cả sản phẩm</Link>
+    <CatalogNavigationLink className="category-navigation__edge category-navigation__all" href="/products" onFocus={() => setOpen(null)} aria-current={allActive ? 'page' : undefined}>Tất cả sản phẩm</CatalogNavigationLink>
     <div className="category-navigation__middle">
       <button type="button" className="category-navigation__arrow category-navigation__previous" aria-label="Cuộn danh mục sang trái" aria-controls={scrollId} aria-hidden={!edges.overflow} disabled={!edges.left} onClick={() => move(-1)}><Icon name="chevron" /></button>
       <div className="category-navigation__viewport" ref={viewport} id={scrollId} role="group" aria-label="Danh mục sản phẩm có thể cuộn ngang" tabIndex={categories.length ? 0 : -1} onKeyDown={event => {
@@ -152,7 +153,7 @@ export function CategoryNavigation() {
       </div>
       <button type="button" className="category-navigation__arrow" aria-label="Cuộn danh mục sang phải" aria-controls={scrollId} aria-hidden={!edges.overflow} disabled={!edges.right} onClick={() => move(1)}><Icon name="chevron" /></button>
     </div>
-    <Link className="category-navigation__edge category-navigation__sale" href="/products?sale=1" onFocus={() => setOpen(null)} aria-current={saleActive ? 'page' : undefined}>Giá ưu đãi <span aria-hidden="true">✦</span></Link>
+    <CatalogNavigationLink className="category-navigation__edge category-navigation__sale" href="/products?sale=1" onFocus={() => setOpen(null)} aria-current={saleActive ? 'page' : undefined}>Giá ưu đãi <span aria-hidden="true">✦</span></CatalogNavigationLink>
     {open && openGroup && createPortal(<div ref={panel} id={panelId} className="category-dropdown" style={{ left: open.left, top: open.top, width: open.width, maxHeight: open.maxHeight }}
       onPointerEnter={cancelClose} onPointerLeave={closeSoon} onFocusCapture={cancelClose}
       onKeyDown={event => {

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\InventoryService;
@@ -25,10 +26,32 @@ if (strlen($password) < 12) {
 DB::transaction(function () use ($password): void {
     $admin = User::where('role', 'admin')->where('is_active', true)->firstOrFail();
     User::create(['name' => 'Khách kiểm thử CI', 'email' => 'storefront-ci@example.test', 'password' => $password]);
-    $product = Product::create(['name' => 'Sản phẩm kiểm thử CI', 'slug' => 'ci-e2e-product', 'is_active' => true]);
+    $parent = Category::create(['name' => 'Son môi', 'slug' => 'demo-son-moi', 'is_active' => true]);
+    $category = Category::create([
+        'name' => 'Son lì', 'slug' => 'demo-son-li', 'parent_id' => $parent->id, 'is_active' => true,
+    ]);
+    $product = Product::create([
+        'name' => 'Sản phẩm kiểm thử CI', 'slug' => 'ci-e2e-product', 'category_id' => $category->id, 'is_active' => true,
+    ]);
     $variant = $product->variants()->create(['name' => 'Mặc định', 'sku' => 'CI-E2E-01', 'price' => 100000, 'is_active' => true]);
     app(InventoryService::class)->receive([
         'variant_id' => $variant->id, 'batch_code' => 'CI-E2E-01',
         'expiry_date' => now('Asia/Ho_Chi_Minh')->addYear()->toDateString(),
     ], 10, $admin->id);
+
+    // The catalog browser tests need a second page and distinct prices in both listings.
+    for ($index = 1; $index <= 12; $index++) {
+        $item = Product::create([
+            'name' => 'Sản phẩm phân trang CI '.$index,
+            'slug' => 'ci-catalog-'.$index,
+            'category_id' => $category->id,
+            'is_active' => true,
+        ]);
+        $item->variants()->create([
+            'name' => 'Mặc định',
+            'sku' => 'CI-CATALOG-'.$index,
+            'price' => 100000 + $index * 10000,
+            'is_active' => true,
+        ]);
+    }
 });
