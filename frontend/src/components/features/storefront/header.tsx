@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { CatalogNavigationLink } from '../products/catalog-navigation-link';
 import { Icon } from '@/components/ui/icon';
 import { Modal } from '@/components/ui/modal';
 import { api } from '@/lib/api';
@@ -46,10 +47,10 @@ export function Header({ compactMobile = false }: { compactMobile?: boolean }) {
       <button type="button" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(true)}>
         <Icon name="menu" /> Danh mục
       </button>
-      <Link href="/products">Tất cả sản phẩm</Link>
-      <Link href="/products?sale=1">Ưu đãi</Link>
+      <CatalogNavigationLink href="/products">Tất cả sản phẩm</CatalogNavigationLink>
+      <CatalogNavigationLink href="/products?sale=1">Ưu đãi</CatalogNavigationLink>
     </nav>}
     </header>
-    {menu && <Modal titleId="menu-title" onClose={() => setMenu(false)} className="mobile-menu"><h2 id="menu-title">Khám phá Mya</h2><nav aria-label="Danh mục trên điện thoại"><Link href="/products" onClick={() => setMenu(false)}>Tất cả sản phẩm <Icon name="arrow" /></Link><MobileCategories categories={data.categories} onNavigate={() => setMenu(false)} /><Link href="/products?sale=1" onClick={() => setMenu(false)}>Giá ưu đãi <Icon name="arrow" /></Link></nav></Modal>}
+    {menu && <Modal titleId="menu-title" onClose={() => setMenu(false)} className="mobile-menu"><h2 id="menu-title">Khám phá Mya</h2><nav aria-label="Danh mục trên điện thoại"><CatalogNavigationLink href="/products" onClick={() => setMenu(false)}>Tất cả sản phẩm <Icon name="arrow" /></CatalogNavigationLink><MobileCategories categories={data.categories} onNavigate={() => setMenu(false)} /><CatalogNavigationLink href="/products?sale=1" onClick={() => setMenu(false)}>Giá ưu đãi <Icon name="arrow" /></CatalogNavigationLink></nav></Modal>}
   </>;
 }
