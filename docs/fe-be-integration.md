@@ -18,6 +18,29 @@ Chưa nghiệm thu tương tác toàn bộ website ở mobile/tablet/desktop tro
 
 Nếu DB chưa có sản phẩm, trạng thái trống là đúng. Dữ liệu demo local có thể được seed riêng có chủ đích; không coi đó là catalog bán hàng thật và không fallback sang fixture khi API lỗi. Nhập sản phẩm, SKU, ảnh và lô còn hạn trong admin để thử mua hàng trên website. `storage:initialize` local chỉ công khai GetObject cho products/, banners/, posts/; không công khai ảnh review hoặc CSV.
 
+## Các trang dành cho khách
+
+| Route | Chức năng trong live mode |
+|---|---|
+| `/` | Trang chủ, sản phẩm/danh mục và nội dung từ API |
+| `/products` | Danh sách phân trang, lọc và sắp xếp |
+| `/categories/[slug]` | Sản phẩm thuộc danh mục |
+| `/search` | Tìm theo tên/thương hiệu/SKU, hỗ trợ không dấu |
+| `/products/[slug]` | Ảnh, chọn SKU, giá/trạng thái tồn, nội dung, đánh giá đã duyệt |
+| `/gio-hang` | Giỏ DB, đổi số lượng hoặc xóa SKU |
+| `/dat-hang` | Thông tin nhận hàng, quote phía server rồi xác nhận tạo đơn |
+| `/dat-hang-thanh-cong?order=<uuid>` | Snapshot và trạng thái đơn, kiểm tra quyền đọc |
+| `/tai-khoan` | Hồ sơ, đổi mật khẩu và các tiện ích tài khoản |
+| `/tai-khoan/dang-nhap`, `/tai-khoan/dang-ky` | Đăng nhập/đăng ký customer |
+| `/tai-khoan/quen-mat-khau`, `/tai-khoan/dat-lai-mat-khau` | Khôi phục mật khẩu; cần SMTP thật khi deploy |
+| `/tai-khoan/dia-chi` | Sổ địa chỉ và địa chỉ mặc định |
+| `/tai-khoan/yeu-thich` | Wishlist của customer |
+| `/tai-khoan/don-hang`, `/tai-khoan/don-hang/[id]` | Lịch sử/chi tiết đơn của chính customer |
+| `/bai-viet`, `/bai-viet/[slug]` | Bài đã xuất bản; nội dung văn bản thuần |
+| `/lien-he` | Gửi tư vấn vào admin, chống gửi trùng |
+| `/gioi-thieu`, `/chinh-sach-giao-hang`, `/chinh-sach-doi-tra` | Nội dung cần shop duyệt trước public |
+| `/health` | Kiểm tra kết nối API/DB/Redis |
+
 ## Chạy và kiểm tra
 
 ```powershell
@@ -117,6 +140,15 @@ npm run build
 ```
 
 Script storefront kiểm tra search/filter, DTO không lộ dữ liệu, giá/tồn, replay/ownership, fee gate/FEFO, cart/merge, địa chỉ/wishlist, contact, bài/review; script HTTP đi qua Sanctum, Redis session và CSRF thật; script media kiểm tra GetObject công khai đúng prefix và chặn ảnh review/CSV. Fixture DB được rollback; không giữ tài khoản/đơn kiểm tra. Các script chỉ cho chạy local.
+
+## Nội dung cần shop xác nhận
+
+- Số điện thoại/email/địa chỉ, giờ hỗ trợ và phương thức phản hồi.
+- Hồ sơ thương hiệu, nguồn gốc hàng và chứng nhận được phép công bố.
+- Khu vực giao, thời gian xử lý/vận chuyển, phí, theo dõi đơn và giao thất bại.
+- Điều kiện/thời hạn đổi trả, hàng mở hộp/đã dùng, phí gửi lại và cách xử lý.
+
+Không công bố cam kết giao nhanh/hoàn tiền/chất lượng khi chưa được duyệt. `shop_settings` hiện giữ ngưỡng tồn/hạn; không phải CMS đầy đủ cho chính sách. Bài viết quản lý trong Filament, còn chính sách/giới thiệu vẫn cần cập nhật nội dung nguồn.
 
 ## Trước khi lên VPS
 
