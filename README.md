@@ -71,7 +71,7 @@ Nhóm nội dung/hỗ trợ: `/bai-viet`, `/bai-viet/[slug]`, `/gioi-thieu`, `/l
 
 Khu vực tài khoản tại http://localhost:3000/tai-khoan: xác thực cookie Sanctum, hồ sơ, đổi/quên mật khẩu, đơn hàng của chính khách, địa chỉ và wishlist lưu DB. Dùng browser/profile khác với admin để thử tài khoản khách.
 
-Trang khám phá: `/products`, `/categories/{slug}`, `/search?q=son`. Chi tiết: `/products/{slug}` theo sản phẩm thật. Giỏ DB tại `/gio-hang`; quote/đặt hàng tại `/dat-hang`; kết quả tại `/dat-hang-thanh-cong?order={uuid}` được bảo vệ theo chủ/cookie guest. Admin chốt phí giao trước khi confirmed. Xem [API, luồng và kiểm tra](docs/fe-be-integration.md); các tài liệu preview cũ giữ làm lịch sử thiết kế.
+Trang khám phá: `/products`, `/categories/{slug}`, `/search?q=son`. Chi tiết: `/products/{slug}` theo sản phẩm thật. Giỏ DB tại `/gio-hang`; quote/đặt hàng tại `/dat-hang`; kết quả tại `/dat-hang-thanh-cong?order={uuid}` được bảo vệ theo chủ/cookie guest. Admin chốt phí giao trước khi confirmed. Xem [API, luồng và kiểm tra](docs/fe-be-integration.md).
 
 `make down`, `make install`, `make migrate`, `make seed`, `make logs`, `make shell-php`, `make shell-fe`.
 
@@ -122,11 +122,11 @@ Laravel được tạo dạng skeleton tối thiểu vì tải archive GitHub kh
 
 File `.env` local hiện đã sinh mật khẩu ngẫu nhiên; admin dev là `admin@example.test`, xem `ADMIN_PASSWORD` trong `backend/.env`. Không copy đè `.env` hiện có nếu muốn giữ credentials. Make không có trên host Windows tạo scaffold; đã chạy các lệnh Docker tương đương. Lần đầu Composer trên bind mount NTFS có thể chậm; source nằm trong filesystem WSL2 thường nhanh hơn. Fetch wrapper cho phép timeout 30 giây để health request đầu tiên chịu được cold bootstrap local.
 
-Ngày 11/10/2026 đã nâng nền lên Laravel 13.35.0, Filament 5.10.1, Livewire 4.4.7; lockfile giữ phiên bản dependency. PHP image pin 8.3.35-fpm-bookworm, Composer 2.10.3. Không sửa migration lịch sử hoặc thêm bảng trong bước nâng. Next.js 15.5.27 giữ nguyên; PostCSS/sharp override trước đó giữ nguyên. Hướng dẫn nâng và kết quả kiểm tra: [tiến độ admin](docs/archive/admin-progress.md).
+Ngày 11/10/2026 đã nâng nền lên Laravel 13.35.0, Filament 5.10.1, Livewire 4.4.7; lockfile giữ phiên bản dependency. PHP image pin 8.3.35-fpm-bookworm, Composer 2.10.3. Không sửa migration lịch sử hoặc thêm bảng trong bước nâng. Next.js 15.5.27 giữ nguyên; PostCSS/sharp override trước đó giữ nguyên.
 
 ## Tiếp theo
 
-Các nhóm trang và API đã nối dữ liệu thật. Xem [hướng dẫn tích hợp hiện hành](docs/fe-be-integration.md) để chạy live, đặt đơn vào admin và chốt phí giao hàng. [Kế hoạch G0–G6 cũ](docs/archive/fe-be-integration-plan.md) được giữ để tra cứu lịch sử; không dùng làm danh sách tính năng chưa triển khai.
+Các nhóm trang và API đã nối dữ liệu thật. Xem [hướng dẫn tích hợp hiện hành](docs/fe-be-integration.md) để chạy live, đặt đơn vào admin và chốt phí giao hàng.
 
 Giai đoạn 4 đã bật coupon (customer, tiêu lượt confirmed), duyệt đánh giá và nhận/phân công tư vấn cho staff; xem [hướng dẫn](docs/promotions.md). Giai đoạn 5 đã có Dashboard tại `/admin` và báo cáo/CSV tại `/admin/reports`; xem [hướng dẫn](docs/reports.md). Điểm thưởng tạm hoãn theo yêu cầu.
 

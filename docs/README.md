@@ -1,6 +1,6 @@
 # Tài liệu dự án
 
-Cập nhật 17/10/2026. Đây là mục lục hướng dẫn hiện hành. Kết quả kiểm thử có mốc và phạm vi trong từng tài liệu; không suy kết quả cũ thành nghiệm thu cho thay đổi mới.
+Cập nhật 12/11/2026. Đây là mục lục hướng dẫn hiện hành. Kết quả kiểm thử có mốc và phạm vi trong từng tài liệu; không suy kết quả cũ thành nghiệm thu cho thay đổi mới.
 
 ## Chủ shop và nhân viên
 
@@ -21,6 +21,7 @@ Cập nhật 17/10/2026. Đây là mục lục hướng dẫn hiện hành. Kế
 |---|---|
 | Cài lần đầu, Docker, URL và cấu hình production | [README dự án](../README.md) |
 | API, xác thực khách, giỏ/checkout và dữ liệu thật | [Tích hợp frontend–backend](fe-be-integration.md) |
+| Tạo dữ liệu minh họa trong DB và MinIO local | [Dữ liệu demo](demo-seeds.md) |
 | Cấu trúc DB, thay đổi mới, đối chiếu SQL và migrate/audit | [Database hợp nhất](database-complete.md) |
 | Phạm vi và kết quả kiểm tra DB theo từng mốc | [Tính toàn vẹn DB](database-integrity.md) |
 | Bảo mật và chuẩn bị production | [Bảo mật](security.md) |
@@ -30,12 +31,6 @@ Cập nhật 17/10/2026. Đây là mục lục hướng dẫn hiện hành. Kế
 
 ## Nghiệm thu còn mở
 
-[Hiệu năng](performance.md) đã có thay đổi backend/local, SSR, giỏ, gzip, ảnh và kiểm trên dữ liệu tổng hợp cô lập trong đợt 16–17/10. Còn mở phép đo LCP/INP/CLS, mạng chậm, bộ luồng UI đầy đủ và benchmark VPS khi có môi trường thực. Bảng kết quả phân biệt HTTP server, browser và mục tiêu dự kiến.
+[Hiệu năng](performance.md) đã có thay đổi backend/local, SSR, giỏ, gzip, ảnh và kiểm trên dữ liệu tổng hợp cô lập trong đợt 16–17/10. Đã có baseline LCP và CLS trên Docker local. Còn mở phép đo INP, kiểm thử trình duyệt với ảnh thật và benchmark trên staging/VPS. Bảng kết quả phân biệt HTTP server, browser và mục tiêu dự kiến.
 
 [Kế hoạch cải thiện trải nghiệm admin](admin-usability-plan.md) còn giữ ở đây vì U5 cần chủ shop dùng thử và kiểm tra trực quan trên mobile/keyboard. U0–U4 đã triển khai; kiểm tra tự động không thay thế nghiệm thu người dùng. Trước public vẫn cần xác nhận chính sách shop và cấu hình VPS/domain/HTTPS/SMTP/R2 thực tế.
-
-## Lịch sử thiết kế
-
-[Kho lưu trữ](archive/README.md) giữ kế hoạch cũ, báo cáo giai đoạn admin, mô tả frontend preview và sáu ảnh chụp minh họa. Các mô tả fixture/sessionStorage/chưa có API trong đó thuộc phiên bản cũ; tra tài liệu hiện hành phía trên khi chạy hoặc phát triển dự án.
-
-database.md và commerce.md đã hợp nhất vào database-complete.md. FILES.md là snapshot source cũ đã bỏ; không phải tài liệu vận hành. Không xóa source, migrations hoặc dữ liệu DB trong lần dọn này.

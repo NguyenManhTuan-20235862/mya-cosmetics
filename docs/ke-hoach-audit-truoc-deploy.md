@@ -66,7 +66,7 @@ Mốc ngày là thứ tự tham khảo, không tính thời gian chờ domain ho
 
 ### G1.2 — Bắt buộc MFA cho admin/staff (Cao khi admin mở Internet)
 
-- [ ] Bật `isRequired: true` tại [AdminPanelProvider.php](../backend/app/Providers/Filament/AdminPanelProvider.php), giữ Authenticator và recovery codes.
+- [x] Bật `isRequired: true` tại [AdminPanelProvider.php](../backend/app/Providers/Filament/AdminPanelProvider.php), giữ Authenticator và recovery codes.
 - [ ] Test staging bằng tài khoản giả lập: tài khoản chưa đăng ký MFA phải hoàn thành thiết lập trước khi vào panel; tài khoản đã đăng ký phải qua xác thực; recovery code dùng được và không dùng lại được; truy cập trực tiếp URL admin vẫn qua kiểm soát. Kiểm riêng tài khoản admin và staff, đồng thời xác nhận phiên khách không đổi.
 - [ ] Trước khi áp dụng lên môi trường thật: có ít nhất một admin đã cấu hình MFA; recovery codes cất an toàn, có quy trình khôi phục quyền truy cập khi mất thiết bị. Không lưu OTP/recovery codes trong Git, log hoặc HAR.
 
@@ -76,7 +76,7 @@ Mốc ngày là thứ tự tham khảo, không tính thời gian chờ domain ho
 
 ## G2 — Cấu hình VPS, HTTPS, cookie và network
 
-- [ ] Sửa [mẫu Nginx VPS](../docker/nginx/vps.conf.example): vhost mặc định từ chối hostname ngoài danh sách; vhost hợp lệ redirect bằng hostname cố định, giữ path/query; không có vòng lặp hoặc chuỗi redirect thừa. Ẩn thông tin phiên bản ở edge. Kiểm tra cấu hình Nginx trước khi reload.
+- [x] Sửa [mẫu Nginx VPS](../docker/nginx/vps.conf.example): vhost mặc định từ chối hostname ngoài danh sách; vhost hợp lệ redirect bằng hostname cố định, giữ path/query; không có vòng lặp hoặc chuỗi redirect thừa. Ẩn thông tin phiên bản ở edge. Kiểm tra cấu hình Nginx trước khi reload.
 - [ ] Certificate khớp các hostname thực tế, chain đủ và có cơ chế gia hạn. Xác nhận TLS 1.2/1.3 và cipher/ALPN thực sự đàm phán. Chỉ bật HSTS sau khi HTTPS đã ổn định; chưa bật `includeSubDomains`/preload khi chưa rà các subdomain. Kiểm tra Console/Network để loại mixed content.
 - [ ] Xác định proxy đáng tin cậy và cấu hình `TRUSTED_PROXIES` theo địa chỉ thực, không dùng wildcard. Edge ghi đè các header chuyển tiếp từ khách. Nếu dùng CDN, xác thực TLS CDN → origin, kiểm đúng IP khách trong log và ngăn đường truy cập trực tiếp vào origin nếu chính sách yêu cầu đi qua CDN.
 - [ ] Đặt `APP_URL`, `FRONTEND_URL`, `NEXT_PUBLIC_API_URL`, URL ảnh, `SANCTUM_STATEFUL_DOMAINS`, cookie domain và CORS allowlist theo domain staging. Build lại Next.js nếu đổi biến public. Kiểm cookie phiên có Secure/HttpOnly/SameSite phù hợp; kiểm `MYA-XSRF-TOKEN` riêng vì JavaScript cần đọc token này.
@@ -88,6 +88,8 @@ Mốc ngày là thứ tự tham khảo, không tính thời gian chờ domain ho
 **Quay lại:** giữ bản cấu hình edge trước đó và thông số DNS. Nếu certificate/redirect lỗi, quay lại bản HTTPS đã hoạt động; không chuyển khách sang HTTP để chữa nhanh.
 
 ## G3 — Nghiệm thu bảo mật
+
+Xem [kết quả kiểm thử G3 local](security.md#nghiệm-thu-bảo-mật-g3-local--09112026). Các mục dưới đây dùng để nghiệm thu trên staging.
 
 - [ ] Lấy response cho trang chủ, chi tiết sản phẩm, API công khai, admin login và một URL không tồn tại. So CSP, HSTS, `frame-ancestors`/`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` và `Permissions-Policy`. Ghi khác biệt giữa app và edge nếu có. Không đánh dấu đạt chỉ vì header có trong repo.
 - [ ] Với [CSP admin](../backend/app/Http/Middleware/SecurityHeaders.php), thử policy chặt hơn bằng `Content-Security-Policy-Report-Only` trên staging. Rà các vi phạm từ Filament/Livewire; nghiệm thu login, MFA, upload và các form chính trước khi cân nhắc bỏ `unsafe-inline`/`unsafe-eval`. Nếu còn cần, ghi rõ lý do, phạm vi ảnh hưởng và biện pháp hạn chế truy cập.
@@ -101,6 +103,8 @@ Mốc ngày là thứ tự tham khảo, không tính thời gian chờ domain ho
 **Quay lại:** nếu policy CSP mới chặn nghiệp vụ, trả về CSP đã hoạt động và giữ bản siết ở Report-Only. Nếu cache riêng tư có dấu hiệu rò rỉ, tắt rule cache liên quan, cô lập luồng bị ảnh hưởng và xử lý trước khi mở public.
 
 ## G4 — Đo tốc độ và tối ưu theo bằng chứng
+
+Xem [baseline G4 local](performance.md#baseline-g4-local--09112026) để đối chiếu khi đo trên staging.
 
 ### G4.1 — Baseline trước khi sửa
 
@@ -125,6 +129,8 @@ Mốc ngày là thứ tự tham khảo, không tính thời gian chờ domain ho
 **Quay lại:** nếu số đo không cải thiện hoặc chức năng bị hồi quy, hoàn tác riêng thay đổi đó. Không đổi cache policy bảo mật để đạt điểm Lighthouse.
 
 ## G5 — Quyết định mở public và theo dõi
+
+Xem [checklist G5 và kết quả diễn tập local](security.md#g5--quyết-định-mở-public-và-khôi-phục). Quyết định mở public cần kết quả nghiệm thu trên staging.
 
 **Chủ shop và Dev/Ops kiểm tra trước khi mở public:**
 
