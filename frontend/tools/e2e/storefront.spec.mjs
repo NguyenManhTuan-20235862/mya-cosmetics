@@ -1,5 +1,37 @@
 import { expect, test } from '@playwright/test';
 
+test('mobile home exposes featured products and restores focus after closing categories', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+
+  const header = page.locator('.site-header');
+  const mobileNav = header.getByRole('navigation', { name: 'Danh mục chính' });
+  const categories = mobileNav.getByRole('button', { name: 'Danh mục', exact: true });
+  await expect(mobileNav.getByRole('link', { name: 'Tất cả sản phẩm' })).toHaveAttribute('href', '/products');
+  await expect(mobileNav.getByRole('link', { name: 'Ưu đãi' })).toHaveAttribute('href', '/products?sale=1');
+  await categories.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Khám phá Mya' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(categories).toBeFocused();
+
+  await page.getByRole('link', { name: /Tìm theo danh mục/ }).press('Enter');
+  const categoryHeading = page.getByRole('heading', { name: 'Danh mục', exact: true });
+  await expect.poll(async () => (await categoryHeading.boundingBox()).y - (await header.boundingBox()).height)
+    .toBeGreaterThan(0);
+
+  await page.getByRole('link', { name: 'Khám phá sản phẩm', exact: true }).first().press('Enter');
+  const featured = page.getByRole('region', { name: 'Sản phẩm nổi bật' });
+  await expect(featured.getByRole('heading', { level: 2 })).toBeInViewport();
+  const firstCard = featured.getByRole('article').first();
+  await expect(firstCard.getByRole('heading', { level: 3 })).toBeInViewport();
+  await expect(firstCard.locator('.product-price')).toBeInViewport();
+  await expect(featured.getByRole('link', { name: 'Xem tất cả sản phẩm' })).toHaveAttribute('href', '/products');
+
+  await firstCard.getByRole('button', { name: /^Đăng nhập để lưu yêu thích/ }).click();
+  await expect(page).toHaveURL(/\/tai-khoan\/dang-nhap$/);
+});
+
 test('customer logs in, adds a SKU and receives one order for simultaneous checkout submissions', async ({ page }) => {
   await page.goto('/tai-khoan/dang-nhap');
   const login = page.getByRole('region', { name: 'Đăng nhập' });

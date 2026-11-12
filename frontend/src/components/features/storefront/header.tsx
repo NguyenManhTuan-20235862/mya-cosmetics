@@ -13,7 +13,7 @@ import { useCart } from '../cart/cart-context';
 import { CategoryNavigation } from './category-navigation';
 import { MobileCategories } from './mobile-categories';
 
-export function Header() {
+export function Header({ compactMobile = false }: { compactMobile?: boolean }) {
   const { entries, ready } = useCart();
   const cartCount = entries.reduce((n, row) => n + row.quantity, 0);
   const { data, searchText, setSearchText, submitSearch, clearSearch, openProduct } = useStorefront();
@@ -25,12 +25,12 @@ export function Header() {
   const suggestions = data.source==='live' ? remote : data.products.filter(p => p.is_active && p.variants.some(v => v.is_active) && matchesProduct(p, searchText)).slice(0, 5);
   return <>
     <div className="announcement"><span>Một chút màu sắc. Một ngày thật bạn.</span><span>MAKEUP FOR EVERYDAY</span></div>
-    <header className="site-header"><div className="container header-main">
-      <button className="icon-button menu-toggle" aria-label="Mở danh mục" aria-expanded={menu} onClick={() => setMenu(true)}><Icon name="menu" /></button>
+    <header className={compactMobile ? 'site-header site-header--compact-mobile' : 'site-header'}><div className="container header-main">
+      {!compactMobile && <button type="button" className="icon-button menu-toggle" aria-label="Mở danh mục" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(true)}><Icon name="menu" /></button>}
       <Link href="/" className="wordmark" aria-label="Mya Cosmetics, trang chủ">mya<span>.</span><small>COSMETICS</small></Link>
       <form className="search" role="search" onSubmit={e => { e.preventDefault(); setSuggesting(false); submitSearch(); }} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setSuggesting(false); }}>
         <Icon name="search" /><label htmlFor="product-search" className="sr-only">Tìm sản phẩm, thương hiệu hoặc mã SKU</label>
-        <input ref={inputRef} id="product-search" placeholder="Bạn đang tìm sắc màu nào?" autoComplete="off" maxLength={120} value={searchText} onChange={e => { setSearchText(e.target.value); setSuggesting(true); }} onFocus={() => setSuggesting(true)} onKeyDown={e => { if (e.key === 'Escape') setSuggesting(false); }} />
+        <input ref={inputRef} id="product-search" placeholder={compactMobile ? 'Tìm sản phẩm, thương hiệu…' : 'Bạn đang tìm sắc màu nào?'} autoComplete="off" maxLength={120} value={searchText} onChange={e => { setSearchText(e.target.value); setSuggesting(true); }} onFocus={() => setSuggesting(true)} onKeyDown={e => { if (e.key === 'Escape') setSuggesting(false); }} />
         {searchText && <button type="button" className="icon-button" aria-label="Xóa tìm kiếm" onClick={clearSearch}><Icon name="close" /></button>}
         <button className="icon-button search-submit" aria-label="Tìm kiếm"><Icon name="arrow" /></button>
         {suggesting && searchText.trim() && <div className="search-results" aria-label="Gợi ý sản phẩm">
@@ -40,7 +40,16 @@ export function Header() {
           <button className="search-all" type="submit">Xem kết quả trong bộ sưu tập <Icon name="arrow" /></button>
         </div>}
       </form><Link className="header-account" href="/tai-khoan" aria-label="Tài khoản khách hàng"><Icon name="user" /><span>Tài khoản</span></Link><Link className="header-cart" href="/gio-hang" aria-label={`Giỏ hàng${ready ? `, ${cartCount} sản phẩm` : ''}`}><Icon name="bag" /><span>Giỏ hàng</span>{ready && cartCount > 0 && <small>{cartCount}</small>}</Link>
-    </div><CategoryNavigation /></header>
+    </div>
+    <CategoryNavigation />
+    {compactMobile && <nav className="container home-mobile-nav" aria-label="Danh mục chính">
+      <button type="button" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(true)}>
+        <Icon name="menu" /> Danh mục
+      </button>
+      <Link href="/products">Tất cả sản phẩm</Link>
+      <Link href="/products?sale=1">Ưu đãi</Link>
+    </nav>}
+    </header>
     {menu && <Modal titleId="menu-title" onClose={() => setMenu(false)} className="mobile-menu"><h2 id="menu-title">Khám phá Mya</h2><nav aria-label="Danh mục trên điện thoại"><Link href="/products" onClick={() => setMenu(false)}>Tất cả sản phẩm <Icon name="arrow" /></Link><MobileCategories categories={data.categories} onNavigate={() => setMenu(false)} /><Link href="/products?sale=1" onClick={() => setMenu(false)}>Giá ưu đãi <Icon name="arrow" /></Link></nav></Modal>}
   </>;
 }

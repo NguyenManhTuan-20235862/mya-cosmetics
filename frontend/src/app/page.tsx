@@ -10,5 +10,21 @@ import { LazyQuickView as QuickView } from '@/components/features/products/lazy-
 
 export default async function Home() {
   const data = await getHomepageData();
-  return <StorefrontProvider data={data}><div id="top" /><a className="skip-link" href="#main-content">Bỏ qua điều hướng</a><Header /><main id="main-content">{data.source==='preview' && <div className="preview-notice"><span aria-hidden="true" />Bản xem trước <span className="notice-divider">/</span> Sản phẩm, ảnh & giá minh họa</div>}<Hero hero={data.hero} /><Categories /><ProductExplorer /><Editorial /><Offers /></main><Footer /><QuickView /></StorefrontProvider>;
+  return (
+    <StorefrontProvider data={data}>
+      <div id="top" />
+      <a className="skip-link" href="#main-content">Bỏ qua điều hướng</a>
+      <Header compactMobile />
+      <main id="main-content">
+        {data.source === 'preview' && <div className="preview-notice"><span aria-hidden="true" />Bản xem trước <span className="notice-divider">/</span> Sản phẩm, ảnh & giá minh họa</div>}
+        <Hero hero={data.hero} />
+        <Categories />
+        <ProductExplorer />
+        <Offers />
+        <Editorial />
+      </main>
+      <Footer />
+      <QuickView />
+    </StorefrontProvider>
+  );
 }
