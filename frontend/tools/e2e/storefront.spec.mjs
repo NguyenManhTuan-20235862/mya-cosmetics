@@ -4,7 +4,13 @@ test('customer logs in, adds a SKU and receives one order for simultaneous check
   await page.goto('/tai-khoan/dang-nhap');
   const login = page.getByRole('region', { name: 'Đăng nhập' });
   await login.getByLabel('Email', { exact: true }).fill('storefront-ci@example.test');
-  await login.getByLabel('Mật khẩu', { exact: true }).fill(process.env.MYA_E2E_PASSWORD);
+  const password = login.getByLabel('Mật khẩu', { exact: true });
+  await password.fill('wrong-ci-password');
+  await login.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+  await expect(login.getByRole('alert')).toHaveText('Email hoặc mật khẩu không đúng.');
+  await expect(password).toBeFocused();
+  await expect(login.getByLabel('Email', { exact: true })).not.toHaveAttribute('aria-invalid', 'true');
+  await password.fill(process.env.MYA_E2E_PASSWORD);
   await login.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page).toHaveURL(/\/tai-khoan$/);
 

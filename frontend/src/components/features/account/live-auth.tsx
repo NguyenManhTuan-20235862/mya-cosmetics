@@ -41,12 +41,13 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
   ];
   function focusError(form: HTMLFormElement, next: Record<string, string>) {
     const field = fields.find(item => next[item.name]);
-    pendingFocus.current = field?.name ?? null;
+    pendingFocus.current = field?.name ?? (mode === 'login' && next.credentials ? 'password' : null);
   }
   function editField(name: string) {
     setErrors(previous => {
       const next = { ...previous };
       delete next[name];
+      delete next.credentials;
       if (name === 'password') delete next.password_confirmation;
       return next;
     });
@@ -92,6 +93,7 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
         const fieldErrors = Object.fromEntries(Object.entries(error.errors).map(([key, values]) => [key, values[0]]));
         setErrors(fieldErrors);
         focusError(form, fieldErrors);
+        if (mode === 'login' && fieldErrors.credentials) return;
       }
       setNotice({ message: error instanceof Error ? error.message : 'Không thể xử lý.', success: false });
     } finally { submitting.current = false; setBusy(false); }
@@ -129,6 +131,7 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
             {errors[field.name] && <p className="field-error" id={`auth-${field.name}-error`}>{errors[field.name]}</p>}
           </div>;
         })}
+        {mode === 'login' && errors.credentials && <p className="field-error" role="alert">{errors.credentials}</p>}
         <button className="button" type="submit" disabled={busy}>{busy ? 'Đang xử lý…' : submitLabel}</button>
       </form>
       {notice && !(mode === 'login' && notice.success) && <p className={notice.success ? 'auth-notice auth-notice--success' : 'auth-notice'} role={notice.success ? 'status' : 'alert'}>{notice.message}</p>}
