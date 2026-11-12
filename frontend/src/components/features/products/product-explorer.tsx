@@ -1,11 +1,48 @@
 'use client';
 import Link from 'next/link';
-import { matchesProduct, productPricing } from '@/lib/catalog';
+import { productPricing } from '@/lib/catalog';
+import { categoryGroups } from '@/lib/category-tree';
 import { useStorefront } from '../storefront/storefront-context';
 import { ProductCard } from './product-card';
 export function ProductExplorer() {
-  const { data, category, appliedSearch, resetFilters } = useStorefront();
-  const products = data.products.filter(p => p.is_active && p.variants.some(v => v.is_active) && (category === 'all' || p.category.id === category) && matchesProduct(p, appliedSearch));
-  return <section id="products" className="container section" aria-labelledby="products-title"><div className="section-heading"><div><p className="eyebrow">THE MAKEUP COLLECTION</p><h2 id="products-title">Điểm nhấn <em>mỗi ngày.</em></h2></div><p>Chọn một điều nhỏ khiến bạn thấy vui.</p></div><nav className="category-tabs" aria-label="Khám phá danh mục"><Link href="/products">Tất cả sản phẩm</Link>{data.categories.filter(c => c.is_active).map(c => <Link key={c.id} href={`/categories/${c.slug}`}>{c.name}</Link>)}</nav><div className="filter-summary"><p role="status" aria-live="polite">{products.length} sản phẩm{appliedSearch && ` cho “${appliedSearch}”`}</p>{(category !== 'all' || appliedSearch) && <button className="text-link" onClick={resetFilters}>Xóa bộ lọc ×</button>}</div>{products.length ? <div className="product-grid">{products.map(p => <ProductCard key={p.id} product={p} />)}</div> : <div className="empty-state"><h3>Chưa có sắc màu bạn tìm.</h3><p>Thử một từ khóa khác hoặc xem tất cả sản phẩm.</p><button className="button" onClick={resetFilters}>Xem tất cả sản phẩm</button></div>}</section>;
+  const { data } = useStorefront();
+  const categories = categoryGroups(data.categories);
+  const available = data.products.filter(product => product.is_active && product.variants.some(variant => variant.is_active));
+  const products = available.sort((a, b) => Number(b.is_featured) - Number(a.is_featured)).slice(0, 4);
+
+  return (
+    <section id="products" className="container section home-products" aria-labelledby="products-title" tabIndex={-1}>
+      <div className="section-heading">
+        <h2 id="products-title">Sản phẩm nổi bật</h2>
+        <Link className="text-link" href="/products">Xem tất cả sản phẩm <span aria-hidden="true">↗</span></Link>
+      </div>
+      {categories.length > 0 && (
+        <nav className="category-tabs" aria-label="Khám phá danh mục cấp cao">
+          {categories.map(({ category }) => <Link key={category.id} href={`/categories/${category.slug}`}>{category.name}</Link>)}
+        </nav>
+      )}
+      {products.length > 0 ? (
+        <div className="product-grid">{products.map(product => <ProductCard key={product.id} product={product} />)}</div>
+      ) : <p className="empty-state">Chưa có sản phẩm nổi bật.</p>}
+    </section>
+  );
 }
-export function Offers() { const { data } = useStorefront(); const products = data.products.filter(p => p.is_active && p.variants.some(v => v.is_active) && productPricing(p).discount > 0).slice(0, 4); return products.length ? <section id="offers" className="offers section" aria-labelledby="offers-title"><div className="container"><div className="section-heading"><div><p className="eyebrow">THÊM MÀU SẮC, VỪA NGÂN SÁCH</p><h2 id="offers-title">Những lựa chọn <em>dễ yêu.</em></h2></div><p>Khám phá sản phẩm có giá ưu đãi.</p></div><div className="product-grid">{products.map(p => <ProductCard key={p.id} product={p} />)}</div></div></section> : null; }
+
+export function Offers() {
+  const { data } = useStorefront();
+  const products = data.products.filter(product =>
+    product.is_active && product.variants.some(variant => variant.is_active) && productPricing(product).discount > 0
+  ).slice(0, 4);
+
+  return products.length > 0 && (
+    <section id="offers" className="offers section" aria-labelledby="offers-title">
+      <div className="container">
+        <div className="section-heading">
+          <h2 id="offers-title">Giá ưu đãi</h2>
+          <Link className="text-link" href="/products?sale=1">Xem tất cả ưu đãi <span aria-hidden="true">↗</span></Link>
+        </div>
+        <div className="product-grid">{products.map(product => <ProductCard key={product.id} product={product} />)}</div>
+      </div>
+    </section>
+  );
+}

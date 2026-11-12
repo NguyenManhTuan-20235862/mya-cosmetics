@@ -41,6 +41,7 @@ svg { width: 21px; height: 21px; flex: none; }
 .header-note { margin-left: auto; font-size: 10px; color: var(--muted); line-height: 1.8; }
 .header-note strong { color: var(--ink); font-weight: 500; }
 .menu-toggle { display: none; }
+.home-mobile-nav { display: none; }
 .search-results { position: absolute; top: calc(100% + 8px); left: 0; right: 0; background: var(--paper); border: 1px solid var(--line); box-shadow: 0 12px 25px #35252d12; padding: 18px; z-index: 40; }
 .search-results > p { padding-bottom: 10px; }
 .search-results > button { display: flex; align-items: center; gap: 12px; padding: 9px 0; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); font-size: 12px; }
@@ -86,6 +87,8 @@ svg { width: 21px; height: 21px; flex: none; }
 .home-products { padding-top: 32px; }
 .home-products .section-heading { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 16px; }
 .home-products .section-heading .text-link { font-size: 13px; gap: 4px; }
+.home-products .category-tabs { margin-bottom: 16px; }
+#products, #categories { scroll-margin-top: 8px; }
 .filter-summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 12px 20px; color: var(--muted); font-size: 10px; }
 .filter-summary p { overflow-wrap: anywhere; }
 .filter-summary button { flex: none; }
@@ -119,7 +122,6 @@ svg { width: 21px; height: 21px; flex: none; }
 .editorial-copy { position: relative; padding: 60px 65px; background: #f4e7e9; overflow: hidden; }
 .editorial-copy h2 { font-size: 49px; letter-spacing: -1px; margin-top: 24px; }
 .editorial-copy > p:not(.eyebrow) { color: var(--muted); max-width: 330px; font-size: 12px; margin-block: 23px 27px; line-height: 1.9; }
-.editorial-number { position: absolute; bottom: -27px; right: 20px; font-size: 100px; font-family: var(--font-display), Georgia, serif; color: #dec7cd55; pointer-events: none; }
 .offers { background: #f8f0ef; margin-top: 70px; padding-bottom: 65px; }
 .site-footer { padding-top: 65px; }
 .footer-grid { display: grid; grid-template-columns: 1fr .85fr 1.2fr; gap: 65px; padding-bottom: 45px; }
@@ -328,5 +330,48 @@ svg { width: 21px; height: 21px; flex: none; }
     .category-navigation__all { grid-column: 1; grid-row: 1; justify-self: start; }
     .category-navigation__sale { grid-column: 2; grid-row: 1; justify-self: end; }
     .category-navigation__middle { grid-column: 1 / -1; grid-row: 2; border-inline: 0; border-top: 1px solid var(--line); }
+  }
+  @media (max-width: 768px) {
+    html:has(.site-header--compact-mobile) { scroll-padding-top: 160px; }
+    .site-header--compact-mobile .header-main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 44px max-content;
+      gap: 4px 4px;
+      min-height: 0;
+      padding-block: 6px;
+    }
+    .site-header--compact-mobile .wordmark { justify-self: start; margin-left: 0; }
+    .site-header--compact-mobile :is(.header-account, .header-cart) {
+      position: static;
+      width: auto;
+      min-width: 44px;
+      justify-content: center;
+      margin: 0;
+    }
+    .site-header--compact-mobile .search { grid-row: 2; grid-column: 1 / -1; margin-top: 0; }
+    .site-header--compact-mobile .category-navigation { display: none; }
+    .home-mobile-nav {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-top: 1px solid var(--line);
+      font-size: .8125rem;
+    }
+    .home-mobile-nav > :is(button, a) {
+      display: flex;
+      min-height: 44px;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 4px 2px;
+      color: var(--rose);
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+    .home-mobile-nav svg { width: 14px; height: 14px; }
+    .home-mobile-nav :focus-visible { outline-offset: -3px; }
+    .hero-footnote, .hero-caption { display: none; }
+    .home-products { padding-top: 24px; }
+    .home-products .section-heading { margin-bottom: 8px; }
+    .home-products .section-heading h2 { margin-top: 0; }
   }
 }
