@@ -1,5 +1,27 @@
-import type { Product } from '@/types/catalog';
-export function ProductDescription({ product }: { product: Product }) {
-  const sections = [{ title: 'Mô tả sản phẩm', content: product.description || product.short_desc }, { title: 'Cách sử dụng', content: product.how_to_use }, { title: 'Thành phần', content: product.ingredients_raw }].filter(s => s.content);
-  return <section id="product-description" className="detail-content-section" aria-labelledby="description-title"><div className="detail-section-heading"><p className="eyebrow">HIỂU THÊM LỰA CHỌN CỦA BẠN</p><h2 id="description-title">Thông tin <em>sản phẩm.</em></h2></div><div className="detail-description">{sections.map(s => <div key={s.title}><h3>{s.title}</h3><p>{s.content}</p></div>)}{(product.origin_country || Object.keys(product.attributes ?? {}).length > 0) && <dl className="product-details">{product.origin_country && <div><dt>Xuất xứ</dt><dd>{product.origin_country}</dd></div>}{Object.entries(product.attributes ?? {}).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>}<p className="detail-content-note">Các mục cách dùng, thành phần và xuất xứ chỉ xuất hiện khi có dữ liệu được cung cấp.</p></div></section>;
+import type { Product, ProductVariant } from '@/types/catalog';
+
+const attributeLabels = new Map([['finish', 'Hiệu ứng'], ['collection', 'Bộ sưu tập']]);
+
+export function ProductDescription({ product, variant }: { product: Product; variant: ProductVariant }) {
+  const sections = [
+    { title: 'Mô tả sản phẩm', content: product.description || product.short_desc },
+    { title: 'Cách sử dụng', content: product.how_to_use },
+    { title: 'Thành phần', content: product.ingredients_raw },
+  ].filter(section => section.content);
+
+  return <section id="product-description" className="detail-content-section" aria-labelledby="description-title">
+    <div className="detail-section-heading"><h2 id="description-title">Thông tin <em>sản phẩm</em></h2></div>
+    <div className="detail-description">
+      <dl className="product-details detail-specification">
+        <div><dt>Mã SKU</dt><dd>{variant.sku}</dd></div>
+        {variant.option_values.shade && <div><dt>Sắc độ</dt><dd>{variant.option_values.shade}</dd></div>}
+        {variant.option_values.size && <div><dt>Quy cách</dt><dd>{variant.option_values.size}</dd></div>}
+        {product.origin_country && <div><dt>Xuất xứ</dt><dd>{product.origin_country === 'VN' ? 'Việt Nam' : product.origin_country}</dd></div>}
+        {Object.entries(product.attributes ?? {}).map(([key, value]) =>
+          <div key={key}><dt>{attributeLabels.get(key) ?? key}</dt><dd>{value}</dd></div>
+        )}
+      </dl>
+      {sections.map(section => <div className="detail-description-block" key={section.title}><h3>{section.title}</h3><p>{section.content}</p></div>)}
+    </div>
+  </section>;
 }

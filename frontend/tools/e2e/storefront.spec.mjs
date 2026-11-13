@@ -1,4 +1,106 @@
 import { expect, test } from '@playwright/test';
+import { isolateCatalogGuest } from './catalog-guest.mjs';
+
+test('mobile product detail shows price before the gallery and restores zoom focus', async ({ page }) => {
+  await isolateCatalogGuest(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/products/ci-e2e-product');
+
+  const detail = page.getByRole('region', { name: 'Sản phẩm kiểm thử CI' });
+  const heading = detail.getByRole('heading', { level: 1 });
+  const price = detail.locator('.detail-price');
+  const gallery = detail.locator('.gallery-stage');
+  const zoom = detail.getByRole('button', { name: /Phóng to ảnh/ });
+
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  await expect(price).toBeInViewport({ ratio: 1 });
+  await expect(gallery).toBeInViewport({ ratio: 0.7 });
+  expect((await price.boundingBox()).y).toBeLessThan((await gallery.boundingBox()).y);
+  await expect(page.getByRole('navigation', { name: 'Đường dẫn sản phẩm' }).getByRole('link')).toHaveAttribute('href', '/categories/demo-son-li');
+
+  await zoom.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Sản phẩm kiểm thử CI' });
+  const close = dialog.getByRole('button', { name: 'Đóng cửa sổ' });
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(zoom).toBeFocused();
+
+  await detail.getByRole('link', { name: /đánh giá được duyệt/ }).press('Enter');
+  await expect(page).toHaveURL(/#product-reviews$/);
+  const reviews = page.getByRole('region', { name: 'Đánh giá sản phẩm' });
+  await expect(reviews).toBeFocused();
+  await expect(reviews.locator('.product-review-list')).toBeAttached({ timeout: 15_000 });
+  const reviewHeading = reviews.getByRole('heading', { name: 'Đánh giá sản phẩm' });
+  await expect(reviewHeading).toBeInViewport({ ratio: 1 });
+  expect((await reviewHeading.boundingBox()).y).toBeGreaterThan((await page.locator('.site-header').boundingBox()).height);
+});
+
+test('product detail keeps variant selection and Laravel rejects invalid cart quantities', async ({ page, baseURL }) => {
+  const apiOrigin = `http://localhost:${process.env.MYA_E2E_API_PORT || '8080'}`;
+  const headers = { Origin: baseURL, Accept: 'application/json' };
+  const response = await page.request.get(`${apiOrigin}/api/v1/products/ci-e2e-product`, { headers });
+  expect(response.ok()).toBeTruthy();
+  const { data: product } = await response.json();
+  const red = product.variants.find(variant => variant.sku === 'CI-E2E-RED');
+  const out = product.variants.find(variant => variant.sku === 'CI-E2E-OUT');
+
+  await page.goto(`/products/ci-e2e-product?variant=${product.variants.find(variant => variant.sku === 'CI-E2E-01').id}`);
+  const redButton = page.getByRole('button', { name: 'Đỏ gạch', exact: true });
+  const buy = page.getByRole('button', { name: 'Thêm vào giỏ', exact: true });
+  const quantity = page.getByRole('status', { name: 'Số lượng thêm', exact: true });
+  const stockError = 'SKU ngừng bán hoặc không đủ tồn hiện tại.';
+  const itemUrl = id => `${apiOrigin}/api/v1/cart/items/${id}?summary=1`;
+
+  await redButton.press('Enter');
+  await expect(redButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(url => url.searchParams.get('variant') === red.id);
+  await expect(page.getByRole('status').filter({ hasText: 'Đã chọn Đỏ gạch' })).toHaveCount(1);
+  await expect(page.locator('.detail-price strong')).toHaveText(/119\.000/);
+  await expect(page.locator('.detail-specification')).toContainText(red.sku);
+  await page.reload();
+  await expect(redButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.detail-specification')).toContainText(red.sku);
+
+  await page.getByRole('button', { name: 'Cam đào', exact: true }).press('Enter');
+  await expect(buy).toBeDisabled();
+  await expect(page.getByText(/Phiên bản này tạm hết hàng/)).toBeVisible();
+
+  const csrf = await page.request.get(`${apiOrigin}/sanctum/csrf-cookie`, { headers });
+  expect(csrf.status()).toBe(204);
+  const cookies = await page.context().cookies(apiOrigin);
+  const token = cookies.find(cookie => cookie.name === 'MYA-XSRF-TOKEN');
+  const writeHeaders = { ...headers, 'X-XSRF-TOKEN': decodeURIComponent(token.value) };
+  for (const [variant, count] of [[out, 1], [red, 1000]]) {
+    const rejected = await page.request.put(itemUrl(variant.id), { headers: writeHeaders, data: { quantity: count } });
+    expect(rejected.status()).toBe(422);
+    const { errors } = await rejected.json();
+    expect(errors.quantity.length).toBeGreaterThan(0);
+    if (variant === out) expect(errors.quantity).toContain(stockError);
+  }
+
+  await redButton.press('Enter');
+  await expect(buy).toBeEnabled();
+  const increase = page.getByRole('button', { name: 'Tăng số lượng thêm' });
+  await increase.click();
+  await increase.click();
+  await expect(quantity).toHaveText('3');
+  const put = response => response.url() === itemUrl(red.id) && response.request().method() === 'PUT';
+  const failed = page.waitForResponse(put);
+  await buy.click();
+  expect((await failed).status()).toBe(422);
+  await expect(page.locator('.detail-purchase .cart-help').filter({ hasText: stockError })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Giảm số lượng thêm' }).click();
+  const saved = page.waitForResponse(put);
+  await buy.click();
+  const success = await saved;
+  expect(success.status()).toBe(200);
+  expect((await success.json()).data.entries).toEqual([{ variantId: red.id, quantity: 2 }]);
+  await expect(page.getByRole('link', { name: /Xem giỏ hàng/ })).toBeVisible();
+  const cleanup = await page.request.delete(itemUrl(red.id), { headers: writeHeaders });
+  expect(cleanup.ok()).toBeTruthy();
+});
 
 test('mobile home exposes featured products and restores focus after closing categories', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

@@ -11,6 +11,14 @@ type Row = {
   author: string;
 };
 
+function alignFocusedReviews(list: HTMLDivElement | null) {
+  const anchor = list?.closest('#product-reviews');
+  // Realign after the lazy content mounts, unless the user has moved focus away.
+  if (anchor && document.activeElement === anchor && window.location.hash === '#product-reviews') {
+    anchor.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
+}
+
 export function ProductReviews({ slug }: { slug: string }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [page, setPage] = useState(1);
@@ -30,9 +38,7 @@ export function ProductReviews({ slug }: { slug: string }) {
     return () => { active = false; };
   }, [slug, page, reload]);
 
-  return <section className="detail-content-section">
-    <h2>Đánh giá sản phẩm</h2>
-    <div className="product-review-list">
+  return <div className="product-review-list" ref={alignFocusedReviews}>
       {error ? <p role="alert">{error} <button onClick={() => setReload(n => n + 1)}>Thử lại</button></p>
         : !ready ? <p role="status">Đang tải…</p>
         : !rows.length ? <p>Chưa có đánh giá được duyệt.</p>
@@ -49,6 +55,5 @@ export function ProductReviews({ slug }: { slug: string }) {
         {page > 1 && <button onClick={() => setPage(n => n - 1)}>Trang trước</button>}
         {page < last && <button onClick={() => setPage(n => n + 1)}>Trang sau</button>}
       </div>
-    </div>
-  </section>;
+  </div>;
 }
