@@ -46,6 +46,13 @@ test('product detail keeps variant selection and Laravel rejects invalid cart qu
   const out = product.variants.find(variant => variant.sku === 'CI-E2E-OUT');
 
   await page.goto(`/products/ci-e2e-product?variant=${product.variants.find(variant => variant.sku === 'CI-E2E-01').id}`);
+  const detail = page.getByRole('region', { name: product.name, exact: true });
+  const price = detail.locator('.detail-price strong:visible');
+  const specification = page.getByRole('region', { name: 'Thông tin sản phẩm', exact: true });
+  const skuRow = specification.locator('.detail-specification > div').filter({
+    has: page.getByText('Mã SKU', { exact: true }),
+  });
+  const sku = skuRow.locator('dd:visible');
   const redButton = page.getByRole('button', { name: 'Đỏ gạch', exact: true });
   const buy = page.getByRole('button', { name: 'Thêm vào giỏ', exact: true });
   const quantity = page.getByRole('status', { name: 'Số lượng thêm', exact: true });
@@ -56,11 +63,12 @@ test('product detail keeps variant selection and Laravel rejects invalid cart qu
   await expect(redButton).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(url => url.searchParams.get('variant') === red.id);
   await expect(page.getByRole('status').filter({ hasText: 'Đã chọn Đỏ gạch' })).toHaveCount(1);
-  await expect(page.locator('.detail-price strong')).toHaveText(/119\.000/);
-  await expect(page.locator('.detail-specification')).toContainText(red.sku);
+  await expect(price).toHaveText(/119\.000/);
+  await expect(sku).toHaveText(red.sku);
   await page.reload();
   await expect(redButton).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.detail-specification')).toContainText(red.sku);
+  await expect(price).toHaveText(/119\.000/);
+  await expect(sku).toHaveText(red.sku);
 
   await page.getByRole('button', { name: 'Cam đào', exact: true }).press('Enter');
   await expect(buy).toBeDisabled();
