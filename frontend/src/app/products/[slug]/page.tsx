@@ -6,7 +6,6 @@ import { StorefrontProvider } from '@/components/features/storefront/storefront-
 import { Header } from '@/components/features/storefront/header';
 import { Footer } from '@/components/features/storefront/footer';
 import { ProductDetailInfo } from '@/components/features/products/product-detail-info';
-import { ProductDescription } from '@/components/features/products/product-description';
 import { RelatedProducts, RelatedProductsSkeleton } from '@/components/features/products/related-products';
 import { LazyQuickView as QuickView } from '@/components/features/products/lazy-quick-view';
 import { LazyProductReviews as ProductReviews } from '@/components/features/products/lazy-product-reviews';
@@ -22,7 +21,25 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const [data,product]=await Promise.all([getNavigationData(),getProduct(slug)]);
   if (!product) notFound();
   const requestedVariant = Array.isArray(query.variant) ? query.variant[0] : query.variant;
-  const ancestors = []; const seen = new Set([product.category.id]); let parentId = product.category.parent_id;
-  while (parentId && !seen.has(parentId)) { seen.add(parentId); const parent = data.categories.find(c => c.id === parentId && c.is_active); if (!parent) break; ancestors.unshift(parent); parentId = parent.parent_id; }
-  return <StorefrontProvider key={`${slug}:${requestedVariant ?? ''}`} data={data} initialCategory={product.category.id}><div id="top" /><a className="skip-link" href="#main-content">Bỏ qua điều hướng</a><Header /><main id="main-content">{data.source==='preview' && <div className="preview-notice">Bản xem trước / Sản phẩm, ảnh & giá minh họa</div>}<div className="container detail-page"><nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/">Trang chủ</Link><span>/</span><Link href="/products">Sản phẩm</Link>{ancestors.map(c => <span key={c.id}> / <Link href={`/categories/${c.slug}`}>{c.name}</Link></span>)}<span>/</span>{product.category.slug && <Link href={'/categories/'+product.category.slug}>{product.category.name}</Link>}<span>/</span><span aria-current="page">{product.name}</span></nav><ProductDetailInfo key={`${product.id}:${requestedVariant ?? ''}`} product={product} requestedVariant={requestedVariant} /><ProductDescription product={product} />{data.source==='live' && <ProductReviews slug={slug}/>}{product.category.slug && <Suspense fallback={<RelatedProductsSkeleton product={product} />}><RelatedProducts product={product} previewProducts={data.source==='preview' ? data.products : undefined} /></Suspense>}</div></main><Footer /><QuickView /></StorefrontProvider>;
+  const categoryHref = product.category.slug ? `/categories/${product.category.slug}` : '/products';
+  return <StorefrontProvider key={slug} data={data} initialCategory={product.category.id}>
+    <div id="top" />
+    <a className="skip-link" href="#main-content">Bỏ qua điều hướng</a>
+    <Header />
+    <main id="main-content">
+      {data.source === 'preview' && <div className="preview-notice">Bản xem trước / Sản phẩm, ảnh & giá minh họa</div>}
+      <div className="container detail-page">
+        <nav className="breadcrumb detail-breadcrumb" aria-label="Đường dẫn sản phẩm">
+          <Link href={categoryHref}><span aria-hidden="true">←</span> {product.category.slug ? product.category.name : 'Tất cả sản phẩm'}</Link>
+        </nav>
+        <ProductDetailInfo key={`${product.id}:${requestedVariant ?? ''}`} product={product} requestedVariant={requestedVariant} showReviews={data.source === 'live'} />
+        {data.source === 'live' && <ProductReviews slug={slug} />}
+        {product.category.slug && <Suspense fallback={<RelatedProductsSkeleton product={product} />}>
+          <RelatedProducts product={product} previewProducts={data.source === 'preview' ? data.products : undefined} />
+        </Suspense>}
+      </div>
+    </main>
+    <Footer />
+    <QuickView />
+  </StorefrontProvider>;
 }
