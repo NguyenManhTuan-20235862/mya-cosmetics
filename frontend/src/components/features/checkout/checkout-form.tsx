@@ -100,6 +100,13 @@ export function CheckoutForm() {
   const locked = useRef(false);
   const requestKey = useRef<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const [focusError, setFocusError] = useState<string | null>(null);
+  useEffect(() => {
+    if (busy || !focusError) return;
+    const field = formRef.current?.elements.namedItem(focusError);
+    if (field instanceof HTMLElement) field.focus();
+    setFocusError(null);
+  }, [busy, focusError]);
   const finishCheckout = useCallback(
     (order: StoreOrder) => {
       locked.current = true;
@@ -200,6 +207,8 @@ export function CheckoutForm() {
       : [],
   );
   const total = rows.reduce((sum, row) => sum + row.amount, 0);
+  const discount = quote?.discount_amount ?? 0;
+  const priceLabel = discount > 0 ? 'Sau giảm giá, chưa gồm phí giao hàng' : 'Tạm tính chưa gồm phí giao hàng';
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (locked.current) return;
@@ -222,11 +231,7 @@ export function CheckoutForm() {
       const validated = validateReceiver(receiver);
       setErrors(validated.errors);
       if (Object.keys(validated.errors).length) {
-        formRef.current
-          ?.querySelector<
-            HTMLInputElement | HTMLTextAreaElement
-          >(`[name="${Object.keys(validated.errors)[0]}"]`)
-          ?.focus();
+        setFocusError(Object.keys(validated.errors)[0]);
         locked.current = false;
         setBusy(false);
         return;
@@ -302,14 +307,7 @@ export function CheckoutForm() {
         <span aria-current="page">Đặt hàng</span>
       </nav>
       <div className="checkout-heading">
-        <p className="eyebrow">A LITTLE COLOUR, ON ITS WAY</p>
-        <h1>
-          Đặt hàng <em>theo cách của bạn.</em>
-        </h1>
-        <p>
-          Kiểm tra thông tin nhận hàng và các lựa chọn trước khi gửi đơn đến
-          shop.
-        </p>
+        <h1>Đặt hàng</h1>
       </div>
       {live && hasPending && (
         <section
@@ -352,14 +350,17 @@ export function CheckoutForm() {
           className="checkout-layout"
           aria-busy={busy}
         >
+          <div className="checkout-summary-jump">
+            <span>{priceLabel} <strong>{formatPrice(quote?.total ?? total)}</strong></span>
+            <a className="text-link" href="#checkout-summary">Xem đơn hàng <span aria-hidden="true">↓</span></a>
+          </div>
           <section
             className="receiver-section"
             aria-labelledby="receiver-title"
           >
-            <p className="eyebrow">01 / THÔNG TIN NHẬN HÀNG</p>
-            <h2 id="receiver-title">Gửi đến bạn.</h2>
+            <h2 id="receiver-title">Thông tin nhận hàng</h2>
             <p className="checkout-help">
-              Không cần tài khoản. Các trường có dấu * là bắt buộc.
+              {user ? '' : 'Không cần tài khoản. '}Các trường có dấu * là bắt buộc.
             </p>
             <div>
               {canUseSavedAddresses && addresses.length > 0 && (
@@ -494,14 +495,15 @@ export function CheckoutForm() {
               </div>
             </div>
             <p className="checkout-help">
-              Chọn tỉnh hoặc thành phố rồi nhập phường, xã và địa chỉ. Shop sẽ liên hệ để chốt phí giao.
+              Chọn tỉnh hoặc thành phố rồi nhập phường, xã và địa chỉ.
             </p>
           </section>
           <aside
+            id="checkout-summary"
+            tabIndex={-1}
             className="checkout-summary"
             aria-labelledby="checkout-summary-title"
           >
-            <p className="eyebrow">02 / KIỂM TRA LỰA CHỌN</p>
             <h2 id="checkout-summary-title">Đơn hàng của bạn</h2>
             <OrderItems items={quote ? displayLines(quote.items) : items} />
             <Link className="text-link" href="/gio-hang">
@@ -520,22 +522,25 @@ export function CheckoutForm() {
               </p>
             )}
             <dl className="checkout-totals">
-              <div>
+              {discount > 0 && <div>
                 <dt>Tạm tính</dt>
                 <dd>{formatPrice(quote?.subtotal ?? total)}</dd>
-              </div>
+              </div>}
               <div>
-                <dt>Phí vận chuyển</dt>
-                <dd>Chưa xác định</dd>
+                <dt>Phí giao hàng</dt>
+                <dd>Shop sẽ liên hệ chốt phí giao</dd>
               </div>
+              {discount > 0 && <div>
+                <dt>Giảm giá</dt>
+                <dd>−{formatPrice(discount)}</dd>
+              </div>}
               <div className="checkout-total">
-                <dt>Tổng tiền dự kiến</dt>
+                <dt>{priceLabel}</dt>
                 <dd>{formatPrice(quote?.total ?? total)}</dd>
               </div>
             </dl>
             <p className="checkout-help">
-              Chưa bao gồm phí giao hàng. Đơn mới chưa giữ hàng; tồn kho được
-              kiểm tra khi shop xác nhận.
+              Đơn mới chưa giữ hàng. Shop sẽ kiểm tra tồn kho khi xác nhận.
             </p>
             {live ? (
               <div className="checkout-field">
@@ -560,9 +565,7 @@ export function CheckoutForm() {
                 ))}
                 {quote && (
                   <p role="status">
-                    Shop đã tính lại giá. Giảm{' '}
-                    {formatPrice(quote.discount_amount)}. Kiểm tra thông tin và
-                    xác nhận đặt hàng; phí giao chờ shop chốt.
+                    Kiểm tra thông tin rồi xác nhận đặt hàng. Nếu sửa thông tin, bạn cần kiểm tra đơn lại.
                   </p>
                 )}
               </div>

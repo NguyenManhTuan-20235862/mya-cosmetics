@@ -6,12 +6,28 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(web: __DIR__.'/../routes/web.php', api: __DIR__.'/../routes/api.php', commands: __DIR__.'/../routes/console.php', health: '/up')
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->prepend(\App\Http\Middleware\IsolateStorefrontSession::class);
+        $middleware->prepend(\App\Http\Middleware\CorrelateApiRequest::class);
         $middleware->web(replace: [\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class => \App\Http\Middleware\StorefrontCsrfToken::class]);
         $middleware->statefulApi();
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\RequireBackofficeMfa::class);
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        $exceptions->report(function (\Throwable $error) {
+            $request = request();
+            if (! $request->isMethod('POST') || ! $request->is('api/v1/checkout')) {
+                return;
+            }
+
+            // Database exception messages and traces can contain receiver data.
+            $request->attributes->set('checkout_exception_type', $error::class);
+            \Illuminate\Support\Facades\Log::error('storefront.checkout_exception', [
+                'request_id' => $request->attributes->get('request_id'),
+                'exception_type' => $error::class,
+            ]);
+
+            return false;
+        });
         $exceptions->shouldRenderJsonWhen(fn ($request, $exception) => $request->is('api/*') || $request->expectsJson());
         $exceptions->respond(function ($response) {
             if (!request()->is('api/*')) return $response;

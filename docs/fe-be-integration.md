@@ -60,7 +60,7 @@ Admin và customer dùng cookie phiên và CSRF riêng. Có thể kiểm tra hai
 
 1. Thêm SKU → giỏ lưu DB. Giỏ guest theo cookie opaque HttpOnly; customer theo user đã xác thực.
 2. Nhập người nhận, chọn tỉnh/thành và nhập phường/xã cùng số nhà, tên đường → **Kiểm tra đơn hàng**. Địa chỉ đã lưu vẫn dùng được với tên tỉnh cũ. Server đọc giá/tồn/coupon thật, không tin giá và user ID từ trình duyệt.
-3. Xem **Tiền hàng, chưa gồm phí giao** → **Gửi yêu cầu đặt hàng**. Nếu sửa thông tin sau bước kiểm tra, checkout nhắc kiểm tra lại trước khi gửi.
+3. Trên mobile, chọn **Xem đơn hàng** để tới tóm tắt. Xem **Tạm tính chưa gồm phí giao hàng** hoặc **Sau giảm giá, chưa gồm phí giao hàng**, rồi chọn **Xác nhận đặt hàng**. Nếu sửa thông tin sau bước kiểm tra, chọn **Kiểm tra đơn hàng** lại.
 4. Khách thấy **Đã nhận yêu cầu đặt hàng** và mã đơn. Shop liên hệ qua số điện thoại nhận hàng để báo phí giao và xác nhận. Đơn `new` xuất hiện trong **Bán hàng → Đơn hàng**. Chưa trừ kho hoặc tiêu lượt coupon.
    Nếu đã cấu hình `SHOP_NEW_ORDER_EMAIL`, Horizon gửi email báo đơn mới cho shop sau khi đơn website được lưu. Email chỉ có mã đơn và liên kết admin. Khách nhận xác nhận và mã đơn trên website.
 5. Chủ shop mở đơn → **Điều chỉnh / chốt phí giao** → nhập phí, lý do, xem tổng mới rồi lưu. Phí 0 chỉ là miễn phí sau bước chốt này.
