@@ -1,4 +1,119 @@
 import { expect, test } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+
+test('checkout validation returns exactly one request ID', async ({ page, baseURL }) => {
+  const apiOrigin = `http://localhost:${process.env.MYA_E2E_API_PORT || '8080'}`;
+  const headers = { Origin: baseURL, Accept: 'application/json' };
+  const csrf = await page.request.get(`${apiOrigin}/sanctum/csrf-cookie`, { headers });
+  expect(csrf.status()).toBe(204);
+  const token = (await page.context().cookies()).find(cookie => cookie.name === 'MYA-XSRF-TOKEN');
+  const id = randomUUID().replaceAll('-', '');
+  for (const supplied of [undefined, id, 'invalid request identifier']) {
+    const path = supplied ? 'checkout/quote' : 'checkout';
+    const response = await page.request.post(`${apiOrigin}/api/v1/${path}`, {
+      headers: { ...headers, 'X-XSRF-TOKEN': decodeURIComponent(token.value), ...(supplied && { 'X-Request-ID': supplied }) },
+      data: {},
+    });
+    expect(response.status()).toBe(422);
+    const requestId = response.headers()['x-request-id'];
+    expect(requestId).toMatch(/^[a-f0-9]{32}$/);
+    if (supplied === id) expect(requestId).toBe(id);
+    expect(response.headers()['access-control-expose-headers']).toContain('X-Request-ID');
+  }
+});
+
+test('guest cart survives registration from checkout and returns to the receiver form', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/gio-hang');
+  await expect(page.getByRole('link', { name: 'Khám phá sản phẩm' })).toHaveAttribute('href', '/products');
+
+  await page.goto('/products/ci-e2e-product');
+  await page.getByRole('button', { name: 'Thêm vào giỏ', exact: true }).click();
+  await page.getByRole('link', { name: /Xem giỏ hàng/ }).click();
+  const subtotal = page.getByRole('complementary', { name: 'Tổng kết giỏ hàng' }).locator('.cart-total dd');
+  await expect(subtotal).toHaveText(/100\.000/);
+  await page.getByRole('button', { name: /Tăng số lượng/ }).press('Enter');
+  await expect(subtotal).toHaveText(/200\.000/);
+  const checkout = page.getByRole('button', { name: /Tiếp tục đặt hàng/ });
+  await expect(checkout).toBeInViewport();
+  await checkout.press('Enter');
+
+  const receiver = page.getByLabel(/Họ và tên người nhận/);
+  await page.getByRole('button', { name: 'Kiểm tra đơn hàng' }).click();
+  await expect(receiver).toBeFocused();
+  await expect(receiver).toHaveAttribute('aria-invalid', 'true');
+  await page.getByRole('link', { name: /Xem đơn hàng/ }).press('Enter');
+  await expect(page).toHaveURL(/#checkout-summary$/);
+  const summary = page.getByRole('heading', { name: 'Đơn hàng của bạn' });
+  await expect(summary).toBeInViewport();
+  await expect.poll(async () => (await summary.boundingBox()).y
+    - (await page.locator('.site-header').boundingBox()).height).toBeGreaterThan(0);
+  await expect(page.getByRole('link', { name: /Đăng nhập để dùng mã ưu đãi/ })).toBeVisible();
+  await expect(page.getByLabel('Mã ưu đãi', { exact: true })).toHaveCount(0);
+
+  await page.getByRole('link', { name: /Đăng nhập để dùng mã ưu đãi/ }).click();
+  await page.getByRole('link', { name: 'Đăng ký', exact: true }).click();
+  await expect(page).toHaveURL(/\/tai-khoan\/dang-ky\?from=checkout$/);
+  const registration = page.getByRole('region', { name: 'Đăng ký', exact: true });
+  const email = `checkout-${randomUUID()}@example.test`;
+  const password = randomUUID();
+  await registration.getByLabel('Họ và tên').fill('Khách kiểm thử');
+  await registration.getByLabel('Email').fill(email);
+  await registration.getByLabel('Mật khẩu', { exact: true }).fill(password);
+  await registration.getByLabel('Xác nhận mật khẩu', { exact: true }).fill(password);
+  const registered = page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/customer/register'
+    && response.request().method() === 'POST');
+  await registration.getByRole('button', { name: 'Đăng ký', exact: true }).click();
+  expect((await registered).status()).toBe(201);
+  await expect(page).toHaveURL(/\/dat-hang$/);
+  await expect(page.getByLabel('Mã ưu đãi', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Điền từ địa chỉ đã lưu')).toHaveCount(0);
+
+  const apiOrigin = `http://localhost:${process.env.MYA_E2E_API_PORT || '8080'}`;
+  const headers = { Origin: baseURL, Accept: 'application/json' };
+  const me = await page.request.get(`${apiOrigin}/api/v1/customer/me`, { headers });
+  expect(me.ok()).toBeTruthy();
+  expect((await me.json()).data.email).toBe(email);
+  const cart = await page.request.get(`${apiOrigin}/api/v1/cart`, { headers });
+  expect(cart.ok()).toBeTruthy();
+  expect((await cart.json()).data.entries.map(entry => entry.quantity)).toEqual([2]);
+
+  await receiver.fill('Khách kiểm thử');
+  await page.getByLabel('Số điện thoại').fill('0901234567');
+  await page.getByLabel('Tỉnh / thành phố').selectOption({ label: 'Hồ Chí Minh' });
+  await page.getByLabel('Phường / xã').fill('Phường kiểm thử');
+  await page.getByLabel('Số nhà, tên đường').fill('1 Đường kiểm thử');
+  await page.getByRole('button', { name: 'Kiểm tra đơn hàng' }).click();
+  const submitted = page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/checkout'
+    && response.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Xác nhận đặt hàng' }).click();
+  const order = await submitted;
+  expect(order.status()).toBe(201);
+  expect(Number((await order.json()).data.total)).toBe(200000);
+  await expect(page.getByRole('heading', { name: 'Đã nhận yêu cầu đặt hàng' })).toBeVisible();
+  const orders = await page.request.get(`${apiOrigin}/api/v1/customer/orders`, { headers });
+  expect(orders.ok()).toBeTruthy();
+  expect((await orders.json()).meta.total).toBe(1);
+});
+
+test('authentication ignores an external checkout return target', async ({ page, baseURL }) => {
+  const external = 'https://example.invalid/checkout';
+  const escapedRequests = [];
+  await page.route('https://example.invalid/**', route => {
+    escapedRequests.push(route.request().url());
+    return route.abort();
+  });
+
+  await page.goto(`/tai-khoan/dang-nhap?from=${encodeURIComponent(external)}`);
+  const login = page.getByRole('region', { name: 'Đăng nhập' });
+  await expect(login.getByRole('link', { name: 'Đăng ký', exact: true })).toHaveAttribute('href', '/tai-khoan/dang-ky');
+  await login.getByLabel('Email', { exact: true }).fill('storefront-ci@example.test');
+  await login.getByLabel('Mật khẩu', { exact: true }).fill(process.env.MYA_E2E_PASSWORD);
+  await login.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+  await expect(page).toHaveURL(`${baseURL}/tai-khoan`);
+  expect(escapedRequests).toEqual([]);
+});
 
 test('mobile home exposes featured products and restores focus after closing categories', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

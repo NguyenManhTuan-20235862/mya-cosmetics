@@ -1,6 +1,7 @@
 # Host Nginx 1.25.1+ with SSL and HTTP/2 modules. Include in the http context.
 # Replace the two hostnames and use a certificate whose SAN covers both.
 # This is the public edge; keep the production Compose upstreams on loopback.
+log_format mya_api_edge '$time_iso8601 request_id=$request_id method=$request_method status=$status';
 server {
     listen 80 default_server;
     listen [::]:80 default_server;
@@ -70,6 +71,8 @@ server {
     server_tokens off;
     ssl_certificate /etc/ssl/mya/fullchain.pem;
     ssl_certificate_key /etc/ssl/mya/privkey.pem;
+    access_log /var/log/nginx/access.log mya_api_edge;
+    add_header X-Request-ID $request_id always;
     # Enable only after HTTPS and certificate renewal have been verified.
     # add_header Strict-Transport-Security "max-age=300" always;
     client_max_body_size 24m;
@@ -77,6 +80,8 @@ server {
     location / {
         proxy_pass http://127.0.0.1:8080;
         proxy_hide_header X-Powered-By;
+        proxy_hide_header X-Request-ID;
+        proxy_set_header X-Request-ID $request_id;
         proxy_set_header Host api.example.com;
         proxy_set_header X-Forwarded-Host api.example.com;
         proxy_set_header X-Forwarded-Proto https;

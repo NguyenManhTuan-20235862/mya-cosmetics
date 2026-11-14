@@ -15,5 +15,61 @@ export function CartPage() {
   const quantity = entries.reduce((n, r) => n + r.quantity, 0);
   const subtotal = rows.reduce((n, r) => n + r.amount, 0);
   const blocked = rows.some(r => r.reason !== null);
-  return <div className="container cart-page"><nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/">Trang chủ</Link><span>/</span><span aria-current="page">Giỏ hàng</span></nav><div className="cart-heading"><div><p className="eyebrow">YOUR EVERYDAY EDIT</p><h1>Giỏ hàng <em>của bạn.</em></h1></div>{ready && <p>{quantity} sản phẩm · {rows.length} phiên bản</p>}</div><p className="cart-status" role="status">{message}</p>{!ready ? <p role="status">Đang tải giỏ hàng…</p> : rows.length === 0 ? <section className="cart-empty"><Icon name="bag" width="54" height="54" /><h2>Giỏ hàng của bạn đang trống</h2><p>Một sắc son, một chút má hồng. Tìm lựa chọn cho mỗi ngày của bạn.</p><Link className="button" href="/products">Khám phá sản phẩm ↗</Link></section> : <div className="cart-layout"><section aria-label="Sản phẩm trong giỏ"><div className="cart-list-label"><span>SẢN PHẨM & PHIÊN BẢN</span><span>THÀNH TIỀN</span></div>{rows.map((row, index) => <article className="cart-row" key={row.variantId}>{row.variant ? <ProductImage image={row.variant.image} priority={index === 0} sizes="120px" /> : <div className="cart-image-missing">Ảnh đang cập nhật</div>}<div className="cart-item-copy"><p className="eyebrow">{row.product?.brand.name ?? 'MYA COSMETICS'}</p><h2>{row.product && row.variant ? <Link href={productUrl(row.product, row.variant)}>{row.product.name}</Link> : 'Sản phẩm không còn khả dụng'}</h2><p>{row.variant?.name ?? 'Phiên bản không còn trong catalog'}</p>{row.variant && <p className="cart-unit-price">{formatPrice(row.variant.price)} <span>/ sản phẩm</span></p>}{row.reason && <p className="cart-warning">{row.reason}</p>}<div className="cart-row-actions"><div className="quantity-control"><button aria-label={`Giảm số lượng ${row.variant?.sku ?? row.variantId}`} disabled={busy || row.quantity <= 1} onClick={() => update(row.variantId, row.quantity - 1)}>−</button><output aria-label={`Số lượng ${row.variant?.sku ?? row.variantId}`}>{row.quantity}</output><button aria-label={`Tăng số lượng ${row.variant?.sku ?? row.variantId}`} disabled={busy || !!row.reason || row.quantity >= cartQuantityLimit(row.variant)} onClick={() => update(row.variantId, row.quantity + 1)}>+</button></div><button disabled={busy} className="cart-remove" aria-label={`Xóa ${row.product?.name ?? 'sản phẩm'} ${row.variant?.name ?? ''}`} onClick={() => remove(row.variantId)}>Xóa</button></div></div><strong className="cart-line-total">{row.amount > 0 ? formatPrice(row.amount) : 'Không tính tiền'}</strong></article>)}<Link href="/products" className="text-link">← Tiếp tục mua sắm</Link><p className="cart-help">Thêm vào giỏ không giữ hàng. Giá và tồn kho được kiểm tra lại khi đặt hàng và xác nhận.</p></section><aside className="cart-summary" aria-labelledby="summary-title"><p className="eyebrow">THE NEXT STEP</p><h2 id="summary-title">Tổng kết giỏ hàng</h2><dl><div><dt>Tạm tính</dt><dd>{formatPrice(subtotal)}</dd></div><div><dt>Phí vận chuyển</dt><dd>Chưa xác định</dd></div><div className="cart-total"><dt>Tổng tiền dự kiến</dt><dd>{formatPrice(subtotal)}</dd></div></dl><p>Chưa bao gồm phí vận chuyển. Giá đã dùng là giá bán của từng phiên bản, không phải giá trước giảm.</p>{blocked && <p className="cart-warning">Vui lòng giảm số lượng vượt tồn hoặc xóa sản phẩm không khả dụng trước khi tiếp tục. Dòng không còn trong catalog không được tính vào tạm tính.</p>}<button className="button" disabled={busy || blocked} onClick={() => router.push('/dat-hang')}>Tiếp tục đặt hàng <Icon name="arrow" /></button><Link href="/products" className="text-link">Tiếp tục mua sắm</Link><p className="cart-help">Giỏ lưu trên hệ thống. Đăng nhập để đồng bộ giỏ của tài khoản.</p></aside></div>}</div>;
+  return <div className="container cart-page">
+    <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/">Trang chủ</Link><span aria-hidden="true">/</span><span aria-current="page">Giỏ hàng</span></nav>
+    <div className="cart-heading">
+      <h1>Giỏ hàng</h1>
+      {ready && rows.length > 0 && <p>{quantity} sản phẩm · {rows.length} phiên bản</p>}
+    </div>
+    <p className="cart-status" role="status">{message}</p>
+    {!ready ? <p role="status">Đang tải giỏ hàng…</p> : rows.length === 0 ? (
+      <section className="cart-empty">
+        <Icon name="bag" width="54" height="54" />
+        <h2>Giỏ hàng của bạn đang trống</h2>
+        <Link className="button" href="/products">Khám phá sản phẩm</Link>
+      </section>
+    ) : (
+      <div className="cart-layout">
+        <aside className="cart-summary" aria-labelledby="summary-title">
+          <h2 id="summary-title" className="sr-only">Tổng kết giỏ hàng</h2>
+          <dl>
+            <div className="cart-total"><dt>Tạm tính chưa gồm phí giao hàng</dt><dd>{formatPrice(subtotal)}</dd></div>
+            <div className="cart-shipping"><dt>Phí giao hàng</dt><dd>Shop sẽ liên hệ chốt phí giao</dd></div>
+          </dl>
+          {blocked && <p className="cart-warning">Vui lòng chỉnh sửa các sản phẩm không khả dụng trước khi đặt hàng.</p>}
+          <button className="button" disabled={busy || blocked} onClick={() => router.push('/dat-hang')}>
+            Tiếp tục đặt hàng <Icon name="arrow" />
+          </button>
+          <Link href="/products" className="text-link">Tiếp tục mua sắm</Link>
+        </aside>
+        <section aria-label="Sản phẩm trong giỏ">
+          <div className="cart-list-label"><span>SẢN PHẨM & PHIÊN BẢN</span><span>THÀNH TIỀN</span></div>
+          {rows.map((row, index) => {
+            const { product, variant } = row;
+            const sku = variant?.sku ?? row.variantId;
+            return <article className="cart-row" key={row.variantId}>
+              {variant ? <ProductImage image={variant.image} priority={index === 0} sizes="120px" /> : <div className="cart-image-missing">Ảnh đang cập nhật</div>}
+              <div className="cart-item-copy">
+                <p className="eyebrow">{product?.brand.name ?? 'MYA COSMETICS'}</p>
+                <h2>{product && variant ? <Link href={productUrl(product, variant)}>{product.name}</Link> : 'Sản phẩm không còn khả dụng'}</h2>
+                <p>{variant?.name ?? 'Phiên bản không còn trong catalog'}</p>
+                {variant && <p className="cart-unit-price">{formatPrice(variant.price)} <span>/ sản phẩm</span></p>}
+                {row.reason && <p className="cart-warning">{row.reason}</p>}
+                <div className="cart-row-actions">
+                  <div className="quantity-control" role="group" aria-label="Số lượng">
+                    <button type="button" aria-label={`Giảm số lượng ${sku}`} disabled={busy || row.quantity <= 1} onClick={() => update(row.variantId, row.quantity - 1)}>−</button>
+                    <output aria-label={`Số lượng ${sku}`}>{row.quantity}</output>
+                    <button type="button" aria-label={`Tăng số lượng ${sku}`} disabled={busy || !!row.reason || row.quantity >= cartQuantityLimit(variant)} onClick={() => update(row.variantId, row.quantity + 1)}>+</button>
+                  </div>
+                  <button type="button" disabled={busy} className="cart-remove" aria-label={`Xóa ${product?.name ?? 'sản phẩm'} ${variant?.name ?? ''}`} onClick={() => remove(row.variantId)}>Xóa</button>
+                </div>
+              </div>
+              <strong className="cart-line-total">{row.amount > 0 ? formatPrice(row.amount) : 'Không tính tiền'}</strong>
+            </article>;
+          })}
+          <p className="cart-help">Thêm vào giỏ chưa giữ hàng. Shop sẽ kiểm tra giá và tồn kho khi xác nhận đơn.</p>
+        </section>
+      </div>
+    )}
+  </div>;
 }
