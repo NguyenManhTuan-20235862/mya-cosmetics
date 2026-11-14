@@ -1,0 +1,367 @@
+import { randomUUID } from 'node:crypto';
+import { expect } from '@playwright/test';
+import { test } from './isolated-test.mjs';
+import { readFile } from 'node:fs/promises';
+
+async function auditAccount(page, label) {
+  const axePath = process.env.MYA_E2E_AXE_PATH;
+  if (!axePath) return;
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send('Page.setBypassCSP', { enabled: true });
+    await page.addScriptTag({ content: await readFile(axePath, 'utf8') });
+    const results = await page.evaluate(async () => {
+      const { violations, incomplete } = await axe.run({ runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } });
+      return { violations: violations.map(rule => [rule.id, rule.nodes.map(node => node.target)]), incomplete: incomplete.map(rule => rule.id) };
+    });
+    console.log('Account axe:', page.viewportSize().width, label, JSON.stringify(results));
+    expect(results.violations).toEqual([]);
+  } finally {
+    await cdp.send('Page.setBypassCSP', { enabled: false });
+    await cdp.detach();
+  }
+}
+
+test.beforeEach(async ({ page }, testInfo) => {
+  let requests = 0;
+  const count = request => { if (new URL(request.url()).pathname.startsWith('/api/v1/')) requests++; };
+  page.on('request', count);
+  if (process.env.MYA_E2E_CPU_THROTTLE === '4') {
+    testInfo.setTimeout(120_000);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  }
+  testInfo.annotations.push({ type: 'quota', description: 'API request counts printed by each account test' });
+  page.once('close', () => console.log('Browser API requests:', testInfo.title, requests));
+});
+
+test('account entry points return a guest to the requested section', async ({ page }) => {
+  const browserErrors = [];
+  page.on('pageerror', error => browserErrors.push(error.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/tai-khoan');
+
+  const main = page.getByRole('main');
+  const menu = main.getByRole('navigation', { name: 'Điều hướng tài khoản' });
+  const entry = main.getByRole('region', { name: 'Truy cập tài khoản' });
+  await expect(main.getByRole('heading', { name: 'Tài khoản', level: 1 })).toBeVisible();
+  await expect(menu).toHaveCount(0);
+  await expect(entry.getByRole('link', { name: 'Đăng nhập', exact: true })).toHaveAttribute('href', '/tai-khoan/dang-nhap');
+  const createAccount = entry.getByRole('link', { name: 'Tạo tài khoản' });
+  await expect(createAccount).toHaveCSS('font-size', '14px');
+  const createAccountBox = await createAccount.boundingBox();
+  expect(createAccountBox.height).toBeGreaterThanOrEqual(44);
+  console.log('Create account target:', { width: createAccountBox.width, height: createAccountBox.height });
+  await createAccount.click();
+  await expect(page.getByRole('region', { name: 'Đăng ký', exact: true })).toBeVisible();
+
+  const email = `account-${randomUUID()}@example.test`;
+  const password = randomUUID();
+  const sections = [
+    ['don-hang', 'Đơn hàng', /theo dõi đơn hàng/, 'Chưa có đơn hàng'],
+    ['dia-chi', 'Sổ địa chỉ', /quản lý địa chỉ nhận hàng/, 'Chưa lưu địa chỉ nào'],
+    ['yeu-thich', 'Yêu thích', /sản phẩm bạn đã lưu/, 'Chưa có sản phẩm yêu thích đang bán.'],
+  ];
+
+  for (const [index, [segment, title, prompt, empty]] of sections.entries()) {
+    const path = `/tai-khoan/${segment}`;
+    await page.goto(path);
+    await expect(entry.getByText(prompt)).toBeVisible();
+    await expect(menu).toHaveCount(0);
+    await expect(main.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+    await entry.getByRole('link', { name: 'Đăng nhập', exact: true }).click();
+    await expect(page).toHaveURL(url => url.pathname === '/tai-khoan/dang-nhap' && url.searchParams.get('from') === path);
+
+    let form = page.getByRole('region', { name: 'Đăng nhập', exact: true });
+    if (index === 0) {
+      await form.getByRole('link', { name: 'Đăng ký', exact: true }).click();
+      await expect(page).toHaveURL(url => url.pathname === '/tai-khoan/dang-ky' && url.searchParams.get('from') === path);
+      form = page.getByRole('region', { name: 'Đăng ký', exact: true });
+      await form.getByLabel('Họ và tên').fill('Khách kiểm thử');
+      await form.getByLabel('Xác nhận mật khẩu', { exact: true }).fill(password);
+    }
+    await form.getByLabel('Email', { exact: true }).fill(email);
+    await form.getByLabel('Mật khẩu', { exact: true }).fill(password);
+    await form.getByRole('button', { name: index === 0 ? 'Đăng ký' : 'Đăng nhập', exact: true }).click();
+
+    await expect(page).toHaveURL(url => url.pathname === path);
+    await expect(main.getByText(empty, { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(menu.getByRole('link', { name: title })).toHaveAttribute('aria-current', 'page');
+
+    if (index === 1) {
+      await main.getByRole('button', { name: 'Thêm địa chỉ' }).click();
+      const receiver = main.getByLabel(/Họ và tên người nhận/);
+      await expect(receiver).toBeFocused();
+      await main.getByRole('button', { name: 'Lưu địa chỉ' }).click();
+      await expect(receiver).toBeFocused();
+      await expect(receiver).toHaveAttribute('aria-invalid', 'true');
+      await main.getByRole('button', { name: 'Hủy chỉnh sửa' }).click();
+      await expect(main.getByRole('button', { name: 'Thêm địa chỉ' })).toBeFocused();
+    }
+
+    if (index < sections.length - 1) {
+      await main.getByRole('button', { name: 'Đăng xuất' }).click();
+      await expect(entry.getByText(prompt)).toBeVisible({ timeout: 15_000 });
+    }
+  }
+
+  await menu.getByRole('link', { name: 'Tổng quan' }).click();
+  const summaryLinks = menu.getByRole('link');
+  await expect(summaryLinks).toHaveCount(3);
+  await expect(menu.locator('.account-summary-count')).toHaveText(['0', '0', '0']);
+  const favorite = menu.getByRole('link', { name: /Yêu thích/ });
+  const profileLink = main.getByRole('link', { name: 'Hồ sơ', exact: true });
+  const profileTitle = main.getByRole('heading', { name: 'Hồ sơ', exact: true });
+  const header = page.locator('.site-header');
+  const favoriteTop = await favorite.evaluate(link => link.getBoundingClientRect().top + window.scrollY);
+  expect(favoriteTop).toBeLessThan(844);
+  await profileLink.press('Enter');
+  await expect(profileTitle).toBeFocused();
+  await expect.poll(async () => (await profileTitle.boundingBox()).y - (await header.boundingBox()).height)
+    .toBeGreaterThan(0);
+  console.log('Account mobile geometry:', {
+    favoriteTop,
+    profileTop: await profileTitle.evaluate(title => title.getBoundingClientRect().top + window.scrollY),
+    stickyGap: (await profileTitle.boundingBox()).y - (await header.boundingBox()).height,
+  });
+  await page.keyboard.press('Tab');
+  await expect(main.getByLabel('Họ và tên', { exact: true })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(favorite).toBeFocused();
+
+  const profile = main.getByRole('region', { name: 'Hồ sơ' });
+  const name = profile.getByLabel('Họ và tên', { exact: true });
+  const save = profile.getByRole('button', { name: 'Lưu hồ sơ' });
+  await name.fill('');
+  await save.click();
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAttribute('aria-invalid', 'true');
+  await name.fill('Khách kiểm thử đã cập nhật');
+  await save.click();
+  await expect(profile.getByRole('status')).toHaveText('Đã lưu hồ sơ.');
+  await expect(main.getByText('Chào Khách kiểm thử đã cập nhật!', { exact: true })).toBeVisible();
+
+  for (const viewport of [{ width: 320, height: 844 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(viewport);
+    await expect(summaryLinks).toHaveCount(3);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+  }
+
+  await main.getByRole('button', { name: 'Đăng xuất' }).click();
+  await expect(entry).toBeVisible({ timeout: 15_000 });
+  await page.goto('/tai-khoan/dang-nhap?from=checkout');
+  const checkoutLogin = main.getByRole('region', { name: 'Đăng nhập', exact: true });
+  await checkoutLogin.getByLabel('Email', { exact: true }).fill(email);
+  await checkoutLogin.getByLabel('Mật khẩu', { exact: true }).fill(password);
+  await checkoutLogin.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+  await expect(page).toHaveURL(url => url.pathname === '/dat-hang');
+  expect(browserErrors).toEqual([]);
+});
+const addressFields = {
+  receiver_name: 'Khách thử địa chỉ',
+  receiver_phone: '0901234567',
+  province: 'Hồ Chí Minh',
+  ward: 'Phường kiểm thử',
+  street: '1 Đường kiểm thử',
+};
+
+function accountApi(page, baseURL) {
+  const origin = `http://localhost:${process.env.MYA_E2E_API_PORT || '8080'}`;
+  let count = 0;
+  page.once('close', () => console.log('Direct API requests:', count));
+  return async (method, path, data) => {
+    const headers = { Origin: baseURL, Accept: 'application/json' };
+    if (method !== 'GET') {
+      let csrf = (await page.context().cookies(origin)).find(cookie => cookie.name === 'MYA-XSRF-TOKEN');
+      if (!csrf) {
+        expect((await page.request.get(`${origin}/sanctum/csrf-cookie`, { headers })).status()).toBe(204);
+        csrf = (await page.context().cookies(origin)).find(cookie => cookie.name === 'MYA-XSRF-TOKEN');
+      }
+      headers['X-XSRF-TOKEN'] = decodeURIComponent(csrf.value);
+    }
+    count++;
+    return page.request.fetch(`${origin}/api/v1/${path}`, { method, headers, data });
+  };
+}
+
+async function register(api) {
+  const email = `account-${randomUUID()}@example.test`;
+  const password = randomUUID();
+  const response = await api('POST', 'customer/register', {
+    name: 'Khách kiểm thử', email, password, password_confirmation: password,
+  });
+  expect(response.status()).toBe(201);
+  return { email, password };
+}
+
+test('customer manages addresses and retains exactly one default', async ({ page, baseURL }) => {
+  const api = accountApi(page, baseURL);
+  await register(api);
+  await page.goto('/tai-khoan/dia-chi');
+  const main = page.getByRole('main');
+  const add = main.getByRole('button', { name: 'Thêm địa chỉ' });
+  const save = main.getByRole('button', { name: 'Lưu địa chỉ' });
+  const labels = ['Tên gợi nhớ', 'Họ và tên người nhận', 'Số điện thoại', 'Tỉnh / thành phố', 'Phường / xã', 'Số nhà, tên đường'];
+  for (const [index, label] of ['Nhà kiểm thử', 'Văn phòng kiểm thử'].entries()) {
+    await add.click();
+    for (const [fieldIndex, value] of [label, ...Object.values(addressFields)].entries()) {
+      await main.getByLabel(labels[fieldIndex]).fill(value);
+    }
+    const checkbox = main.getByRole('checkbox', { name: 'Địa chỉ mặc định' });
+    if (index === 0) await checkbox.check();
+    await save.click();
+    await expect(main.getByRole('heading', { name: label })).toBeVisible();
+    await expect(add).toBeFocused();
+  }
+  const home = main.getByRole('article').filter({ hasText: 'Nhà kiểm thử' });
+  const office = main.getByRole('article').filter({ hasText: 'Văn phòng kiểm thử' });
+  await expect(home.getByText('Mặc định', { exact: true })).toBeVisible();
+  await office.getByRole('button', { name: 'Đặt mặc định' }).click();
+  await expect(office.getByText('Mặc định', { exact: true })).toBeVisible();
+  await expect(main.getByText('Mặc định', { exact: true })).toHaveCount(1);
+  await office.getByRole('button', { name: 'Sửa Văn phòng kiểm thử' }).click();
+  await main.getByLabel('Số nhà, tên đường').fill('2 Đường kiểm thử');
+  await save.click();
+  await expect(office.getByText(/2 Đường kiểm thử/)).toBeVisible();
+  await expect(office.getByText('Mặc định', { exact: true })).toBeVisible();
+  await office.getByRole('button', { name: 'Xóa Văn phòng kiểm thử' }).click();
+  await expect(office).toHaveCount(0);
+  await expect(home.getByText('Mặc định', { exact: true })).toBeVisible();
+  const invalid = await api('POST', 'customer/addresses', { ...addressFields, isDefault: 'invalid' });
+  expect(invalid.status()).toBe(422);
+  expect(invalid.headers()['x-request-id']).toMatch(/^[a-f0-9]{32}$/);
+  expect((await invalid.json()).errors.isDefault[0]).toMatch(/địa chỉ mặc định/i);
+});
+
+test('populated account, ownership and expired sessions', async ({ page, browser, baseURL, extraHTTPHeaders }) => {
+  const api = accountApi(page, baseURL);
+  const { password } = await register(api);
+  const labels = ['Nhà kiểm thử', 'Văn phòng kiểm thử'];
+  const savedAddresses = [];
+  for (const [index, label] of labels.entries()) {
+    const response = await api('POST', 'customer/addresses', { ...addressFields, label, isDefault: index === 0 });
+    expect(response.status()).toBe(200);
+    savedAddresses.push((await response.json()).data);
+  }
+
+  const products = await Promise.all(['ci-e2e-product', 'ci-catalog-1'].map(async slug => {
+    const response = await api('GET', `products/${slug}`);
+    expect(response.ok()).toBeTruthy();
+    return (await response.json()).data;
+  }));
+  for (const product of products) {
+    expect((await api('PUT', `customer/wishlist/${product.id}`)).ok()).toBeTruthy();
+  }
+  const sku = products[0].variants.find(variant => variant.sku === 'CI-E2E-01');
+  const orders = [];
+  for (let index = 0; index < 2; index++) {
+    expect((await api('PUT', `cart/items/${sku.id}`, { quantity: 1 })).ok()).toBeTruthy();
+    const data = { ...addressFields, items: [{ variant_id: sku.id, quantity: 1 }] };
+    const quote = await api('POST', 'checkout/quote', data);
+    expect(quote.ok()).toBeTruthy();
+    const confirmed = await api('POST', 'checkout', { ...data, quote_id: (await quote.json()).data.quote_id, request_key: randomUUID() });
+    expect(confirmed.status()).toBe(201);
+    orders.push((await confirmed.json()).data);
+  }
+  const other = await browser.newPage({ extraHTTPHeaders });
+  try {
+    const otherApi = accountApi(other, baseURL);
+    await register(otherApi);
+    const addressUrl = `customer/addresses/${savedAddresses[0].id}`;
+    for (const [method, path, data, status] of [
+      ['GET', addressUrl, undefined, 405],
+      ['PUT', addressUrl, { ...addressFields, isDefault: false }, 404],
+      ['PUT', `${addressUrl}/default`, {}, 404],
+      ['DELETE', addressUrl, undefined, 404],
+      ['GET', `orders/${orders[0].id}`, undefined, 404],
+    ]) {
+      expect((await otherApi(method, path, data)).status()).toBe(status);
+    }
+    expect((await (await otherApi('GET', 'customer/addresses')).json()).data).toEqual([]);
+    expect((await (await otherApi('GET', 'customer/orders')).json()).data).toEqual([]);
+  } finally {
+    await other.close();
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/tai-khoan');
+  const main = page.getByRole('main');
+  await expect(main.locator('.account-summary-count')).toHaveText(['2', '2', '2']);
+  const favorite = main.getByRole('link', { name: /Yêu thích/ });
+  const profile = main.getByRole('heading', { name: 'Hồ sơ', exact: true });
+  const favoriteTop = (await favorite.boundingBox()).y;
+  const profileTop = (await profile.boundingBox()).y;
+  await main.getByRole('link', { name: 'Hồ sơ' }).press('Enter');
+  await expect(profile).toBeFocused();
+  const header = page.locator('.site-header');
+  const stickyGap = await profile.evaluate(el => el.getBoundingClientRect().top - document.querySelector('.site-header').getBoundingClientRect().bottom);
+  expect(favoriteTop).toBeLessThan(844);
+  expect(stickyGap).toBeGreaterThan(0);
+  console.log('Populated account geometry:', { favoriteTop, profileTop, stickyGap });
+
+  expect((await api('PUT', `cart/items/${sku.id}`, { quantity: 1 })).ok()).toBeTruthy();
+  await page.goto('/dat-hang');
+  const addressPicker = main.getByLabel('Điền từ địa chỉ đã lưu');
+  await expect(addressPicker.getByRole('option', { name: `${labels[0]} · Mặc định` })).toBeAttached();
+  await addressPicker.selectOption(savedAddresses[0].id);
+  await expect(main.getByLabel(/Họ và tên người nhận/)).toHaveValue(addressFields.receiver_name);
+  await main.getByRole('button', { name: 'Kiểm tra đơn hàng' }).click();
+  await expect(main.getByRole('button', { name: 'Xác nhận đặt hàng' })).toBeVisible();
+
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(viewport);
+    for (const [path, target] of [
+      ['', main.getByRole('heading', { name: 'Hồ sơ', exact: true })],
+      ['/dia-chi', main.getByRole('heading', { name: labels[0] })],
+      ['/don-hang', main.getByRole('link', { name: `${orders[0].order_code} ↗`, exact: true })],
+      ['/yeu-thich', main.getByRole('link', { name: products[0].name, exact: true }).first()],
+    ]) {
+      await page.goto(`/tai-khoan${path}`);
+      await expect(target).toBeVisible();
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex.*nofollow/);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+      await auditAccount(page, path || '/');
+    }
+  }
+
+  await page.goto('/tai-khoan');
+  const passwordForm = main.getByRole('region', { name: 'Đổi mật khẩu' });
+  const current = passwordForm.getByLabel('Mật khẩu hiện tại', { exact: true });
+  const newPassword = randomUUID();
+  await current.fill(randomUUID());
+  await passwordForm.getByLabel('Mật khẩu mới', { exact: true }).fill(newPassword);
+  await passwordForm.getByLabel('Xác nhận mật khẩu mới', { exact: true }).fill(newPassword);
+  await passwordForm.getByRole('button', { name: 'Đổi mật khẩu', exact: true }).click();
+  await expect(current).toHaveAttribute('aria-invalid', 'true');
+  await current.fill(password);
+  await passwordForm.getByRole('button', { name: 'Đổi mật khẩu', exact: true }).click();
+  await expect(passwordForm.getByRole('status')).toHaveText('Đã đổi mật khẩu.');
+
+  await page.context().clearCookies({ name: /_storefront$/ });
+  await page.goto('/tai-khoan/don-hang');
+  await expect(main.getByRole('link', { name: 'Đăng nhập', exact: true })).toBeVisible();
+  await expect(main.getByText(orders[0].order_code, { exact: true })).toHaveCount(0);
+  await expect(header).toBeVisible();
+});
+
+test('account authentication forms pass axe on mobile and desktop', async ({ page, baseURL }) => {
+  test.skip(!process.env.MYA_E2E_AXE_PATH, 'Requires the optional axe-core audit script.');
+  const viewports = [{ width: 390, height: 844 }, { width: 1440, height: 900 }];
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    for (const [slug, title] of [['dang-nhap', 'Đăng nhập'], ['dang-ky', 'Đăng ký']]) {
+      await page.goto(`/tai-khoan/${slug}`);
+      await expect(page.getByRole('region', { name: title, exact: true }).getByLabel('Email', { exact: true })).toBeVisible();
+      await auditAccount(page, slug);
+    }
+  }
+  await register(accountApi(page, baseURL));
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    await page.goto('/tai-khoan');
+    await expect(page.getByRole('region', { name: 'Đổi mật khẩu', exact: true })).toBeVisible();
+    await auditAccount(page, 'doi-mat-khau');
+  }
+});

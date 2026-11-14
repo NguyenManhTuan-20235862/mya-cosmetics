@@ -9,6 +9,7 @@ const apiPort = process.env.MYA_E2E_API_PORT || '8080';
 const baseURL = `http://localhost:${webPort}`;
 
 export default defineConfig({
+  metadata: { isolatedIp: process.env.MYA_E2E_ISOLATED_IP === '1' },
   testDir: './tools/e2e',
   workers: 1,
   timeout: 60_000,

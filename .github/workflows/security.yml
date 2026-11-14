@@ -53,6 +53,7 @@ jobs:
           docker compose exec -T php php artisan db:seed --force
           docker compose exec -T php php artisan storage:initialize
           docker compose exec -T php php tools/storefront-http-smoke.php
+          docker compose exec -T php php tools/customer-address-smoke.php
           docker compose exec -T php php tools/security-smoke.php
           docker compose exec -T php php tools/foundation-smoke.php
           docker compose exec -T php php tools/admin-page-smoke.php
@@ -64,10 +65,15 @@ jobs:
       - name: Run live storefront browser check
         env:
           MYA_E2E_ISOLATED: '1'
+          MYA_E2E_ISOLATED_IP: '1'
         run: |
           set -euo pipefail
           export MYA_E2E_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
           echo "::add-mask::$MYA_E2E_PASSWORD"
+          printf '\ninclude /etc/nginx/e2e-client-ip.conf;\n' >> docker/nginx/default.conf
+          docker compose cp docker/nginx/e2e-client-ip.conf nginx:/etc/nginx/e2e-client-ip.conf
+          docker compose exec -T nginx nginx -t
+          docker compose exec -T nginx nginx -s reload
           curl --fail --retry 8 --retry-all-errors --silent --output /dev/null http://localhost:8080/api/v1/health
           docker compose exec -T -e MYA_E2E_ISOLATED -e MYA_E2E_PASSWORD php php tools/seed-storefront-ci.php
           cd frontend
