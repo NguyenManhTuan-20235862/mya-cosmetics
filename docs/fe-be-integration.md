@@ -56,6 +56,12 @@ URL: shop `http://localhost:3000`, API health `http://localhost:8080/api/v1/heal
 
 Admin và customer dùng cookie phiên và CSRF riêng. Có thể kiểm tra hai luồng trong cùng trình duyệt. Endpoint customer không biến admin thành customer hoặc tự logout admin. Không lưu password/token/địa chỉ/order snapshot vào localStorage trong live mode. SessionStorage chỉ giữ request UUID của checkout chưa rõ kết quả; vẫn đọc được bản pending cũ có thêm hash.
 
+Trang tài khoản giữ đích quay lại khi đăng nhập hoặc đăng ký từ Đơn hàng, Sổ địa chỉ và Yêu thích. Chi tiết đơn chỉ nhận ID dạng UUID, checkout tiếp tục dùng `from=checkout`. Các giá trị khác đưa khách về Tổng quan tài khoản. Laravel vẫn kiểm quyền sở hữu khi đọc từng đơn và ghi địa chỉ. Route tài khoản đặt `noindex, nofollow` riêng trong layout.
+
+Trong Sổ địa chỉ, khách chọn địa chỉ mặc định khi tạo hoặc dùng nút **Đặt mặc định**. Nếu xóa địa chỉ mặc định, Laravel chọn một địa chỉ còn lại. Checkout đọc nhãn **Mặc định** trong **Điền từ địa chỉ đã lưu** và dùng địa chỉ khách chọn để báo giá.
+
+Khi API trả lỗi, tra `X-Request-ID` trong access log Nginx và sự kiện Laravel `api.response_failed`. Sự kiện chứa mã HTTP, tên hoặc mẫu route đã đăng ký và loại lỗi. Không ghi URL thực, nội dung yêu cầu hoặc dữ liệu người nhận. Khi nghiệm thu staging, gửi yêu cầu lưu địa chỉ giả thiếu trường để đối chiếu lỗi `422` ở hai lớp.
+
 ## Luồng đơn website
 
 1. Thêm SKU → giỏ lưu DB. Giỏ guest theo cookie opaque HttpOnly; customer theo user đã xác thực.
