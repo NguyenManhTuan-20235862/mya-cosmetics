@@ -38,6 +38,12 @@ DB::transaction(function () use ($password): void {
         'variant_id' => $variant->id, 'batch_code' => 'CI-E2E-01',
         'expiry_date' => now('Asia/Ho_Chi_Minh')->addYear()->toDateString(),
     ], 10, $admin->id);
+    $red = $product->variants()->create(['name' => 'Đỏ gạch', 'sku' => 'CI-E2E-RED', 'price' => 119000, 'is_active' => true]);
+    app(InventoryService::class)->receive([
+        'variant_id' => $red->id, 'batch_code' => 'CI-E2E-RED',
+        'expiry_date' => now('Asia/Ho_Chi_Minh')->addYear()->toDateString(),
+    ], 2, $admin->id);
+    $product->variants()->create(['name' => 'Cam đào', 'sku' => 'CI-E2E-OUT', 'price' => 129000, 'is_active' => true]);
 
     // The catalog browser tests need a second page and distinct prices in both listings.
     for ($index = 1; $index <= 12; $index++) {

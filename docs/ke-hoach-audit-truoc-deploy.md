@@ -137,6 +137,7 @@ Xem [checklist G5 và kết quả diễn tập local](security.md#g5--quyết-đ
 - [ ] Ảnh review và CSV private, MFA admin/staff và khôi phục tài khoản đã thử.
 - [ ] HTTPS, header, redirect, cookie/CORS, proxy và quyền storage đã xác minh trên domain staging; không còn lỗi Nghiêm trọng/Cao chưa xử lý hoặc chưa được chấp nhận rõ ràng.
 - [ ] Luồng catalog → giỏ → đặt đơn → admin xử lý đạt trên staging. Có baseline mobile, các tối ưu đã đo lại và không có hồi quy rõ ràng.
+- [ ] Robots và canonical đúng theo môi trường. Kiểm HTML trả về và header `X-Robots-Tag` trên storefront staging và public, với cả `/products/[slug]` và URL có `?variant=`. Staging phải có `noindex`. Trang sản phẩm được phép index trên public phải có canonical tuyệt đối dùng HTTPS và host public, trỏ về URL sản phẩm gốc khi các biến thể dùng chung nội dung. URL biến thể vẫn phải mở đúng lựa chọn, và các trang cần giữ riêng tiếp tục có `noindex`.
 - [ ] Có backup DB/object và cấu hình cần thiết; đã thử restore trong môi trường riêng; xác định image/config có thể quay lại. Giữ `APP_KEY` và credential theo quy trình bảo mật, không gửi kèm báo cáo.
 - [ ] Ghi người chịu trách nhiệm theo dõi, bản đang chạy và điều kiện quay lại: rò rỉ dữ liệu riêng, lỗi login/checkout có thể lặp lại, hoặc lỗi 5xx tăng rõ so với baseline. Chưa đạt một điều kiện trên thì giữ staging và xử lý mục còn mở.
 
@@ -202,9 +203,12 @@ Khi lập kịch bản 15 phút, nhân số lượt xem/phút của mỗi route 
 | Mở `/search` có `q` | 5 | 1 | 2 | 8 |
 | Đổi `q` ngay trên `/search` | 3 | 1 | 2 | 6 |
 | Chi tiết sản phẩm | 2 | 0 | 2 | 4 |
+| Bấm thêm giỏ ở trang chi tiết | 0 | 0 | 1 | 1–3 |
 | Giỏ hàng | 1 | 0 | 2 | 3 |
 | Mở trang đặt hàng với giỏ có hàng | 0 | 0 | 2 | 2 |
 | Bấm kiểm tra đơn hàng | 0 | 0 | 1 | 2 |
 | Mở trang đăng nhập | 2 | 0 | 2 | 4 |
 
 Hai request nền trên mỗi lượt mở trang là `GET /api/v1/cart` và `GET /api/v1/customer/me`. Thao tác kiểm tra đơn hàng có một `OPTIONS` không tính vào bucket và một `POST` tính vào cả `storefront` lẫn `checkout-quote`. Với IP dùng chung, riêng 30 lượt mở trang kiểu này trong 60 giây đã đủ dùng hết bucket `storefront` trước khi gửi báo giá. Khi đo lại, ghi riêng lượt tải toàn trang và lượt chuyển trang client để tránh áp cùng số request cho hai luồng.
+
+Với trang chi tiết, cộng hai lượt đọc nền trên mỗi lần tải toàn trang và một `PUT /api/v1/cart/items/{variant}` cho mỗi lần thêm giỏ, kể cả lần bị từ chối. Nếu cần khởi tạo CSRF hoặc CORS preflight, đếm riêng `GET /sanctum/csrf-cookie` và `OPTIONS`. Hai request đó nằm ngoài bucket `storefront`. Khoảng 1–3 HTTP ở bảng áp dụng cho lần thêm thông thường, chưa tính retry sau `419`. Ví dụ 20 lượt mở trang và 20 lần thêm giỏ từ cùng IP đã dùng đủ 60 lượt/phút trước khi tính trang khác hoặc báo giá. Khi thử tải, thống kê riêng số lần thêm, từ chối và retry để so với log Nginx.
