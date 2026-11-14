@@ -22,19 +22,23 @@ class CorrelateApiRequest
         $response = $next($request);
         $response->headers->set('X-Request-ID', $id);
 
-        if ($request->isMethod('POST') && $request->is('api/v1/checkout') && ($response->isClientError() || $response->isServerError())) {
-            $context = [
+        if ($response->isClientError() || $response->isServerError()) {
+            $status = $response->getStatusCode();
+            Log::log($response->isServerError() ? 'error' : 'notice', 'api.response_failed', [
                 'request_id' => $id,
-                'status' => $response->getStatusCode(),
-            ];
-            if ($response->isServerError()) {
-                $context['exception_type'] = $request->attributes->get('checkout_exception_type');
-                Log::error('storefront.checkout_failed', $context);
-            } else {
-                Log::notice('storefront.checkout_rejected', $context);
-            }
+                'status' => $status,
+                'route' => self::routeLabel($request),
+                'error_type' => $request->attributes->get('api_exception_type', 'HTTP_'.$status),
+            ]);
         }
 
         return $response;
+    }
+
+    public static function routeLabel(Request $request): string
+    {
+        $route = $request->route();
+        // Registered templates contain placeholders, never URL parameter values.
+        return $route?->getName() ?? $route?->uri() ?? 'unmatched';
     }
 }

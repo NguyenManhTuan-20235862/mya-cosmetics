@@ -1,4 +1,5 @@
 <?php
+use App\Http\Middleware\CorrelateApiRequest;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -6,7 +7,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(web: __DIR__.'/../routes/web.php', api: __DIR__.'/../routes/api.php', commands: __DIR__.'/../routes/console.php', health: '/up')
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->prepend(\App\Http\Middleware\IsolateStorefrontSession::class);
-        $middleware->prepend(\App\Http\Middleware\CorrelateApiRequest::class);
+        $middleware->prepend(CorrelateApiRequest::class);
         $middleware->web(replace: [\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class => \App\Http\Middleware\StorefrontCsrfToken::class]);
         $middleware->statefulApi();
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\RequireBackofficeMfa::class);
@@ -15,22 +16,23 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->report(function (\Throwable $error) {
             $request = request();
-            if (! $request->isMethod('POST') || ! $request->is('api/v1/checkout')) {
+            if (! $request->is('api/*')) {
                 return;
             }
 
-            // Database exception messages and traces can contain receiver data.
-            $request->attributes->set('checkout_exception_type', $error::class);
-            \Illuminate\Support\Facades\Log::error('storefront.checkout_exception', [
+            // Also cover exceptions explicitly reported and handled by a controller or job dispatch.
+            \Illuminate\Support\Facades\Log::error('api.exception_reported', [
                 'request_id' => $request->attributes->get('request_id'),
-                'exception_type' => $error::class,
+                'route' => CorrelateApiRequest::routeLabel($request),
+                'error_type' => $error::class,
             ]);
 
             return false;
         });
         $exceptions->shouldRenderJsonWhen(fn ($request, $exception) => $request->is('api/*') || $request->expectsJson());
-        $exceptions->respond(function ($response) {
-            if (!request()->is('api/*')) return $response;
+        $exceptions->respond(function ($response, \Throwable $error, \Illuminate\Http\Request $request) {
+            if (!$request->is('api/*')) return $response;
+            $request->attributes->set('api_exception_type', $error::class);
             $status=$response->getStatusCode();
             if ($status>=500) return response()->json(['message'=>'Hệ thống tạm thời chưa sẵn sàng. Vui lòng thử lại.','code'=>'SERVICE_UNAVAILABLE'],$status)->header('Cache-Control','no-store');
             if (in_array($status,[401,404,409,419,429],true)) {

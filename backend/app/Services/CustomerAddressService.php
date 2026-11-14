@@ -17,9 +17,11 @@ class CustomerAddressService
             if (! $id && $u->addresses()->count() >= 20) {
                 throw ValidationException::withMessages(['addresses' => 'Tối đa 20 địa chỉ.']);
             }
-            $default = $v['isDefault'] || ! $u->addresses()->exists();
+            $default = $v['isDefault'] || $a->is_default || ! $u->addresses()->where('is_default', true)->exists();
             if ($default) {
-                $u->addresses()->where('is_default', true)->update(['is_default' => false]);
+                $u->addresses()->where('is_default', true)
+                    ->when($id, fn ($query) => $query->whereKeyNot($id))
+                    ->update(['is_default' => false]);
             }
             $a->fill(collect($v)->except(['receiver_phone', 'isDefault'])->all() + ['user_id' => $u->id, 'phone' => $v['receiver_phone'], 'is_default' => $default])->save();
 
@@ -32,7 +34,7 @@ class CustomerAddressService
         DB::transaction(function () use ($u, $id) {
             User::whereKey($u->id)->lockForUpdate()->firstOrFail();
             $a = $u->addresses()->findOrFail($id);
-            $u->addresses()->where('is_default', true)->update(['is_default' => false]);
+            $u->addresses()->where('is_default', true)->whereKeyNot($id)->update(['is_default' => false]);
             $a->update(['is_default' => true]);
         }, 3);
     }
