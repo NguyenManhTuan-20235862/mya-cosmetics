@@ -67,6 +67,9 @@ class PublicCheckout
         if (! empty($data['coupon_code']) && ! $u) {
             $this->orders->invalid('Khách vãng lai chưa được sử dụng coupon.', 'coupon_code');
         }
+        if (! empty($data['coupon_code']) && config('shop.coupons_require_verified_email') && ! $u->hasVerifiedEmail()) {
+            $this->orders->invalid('Hãy xác minh email tài khoản trước khi dùng mã giảm giá.', 'coupon_code');
+        }
 
         return $data;
     }

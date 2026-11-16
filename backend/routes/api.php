@@ -26,6 +26,7 @@ Route::prefix('v1')->group(function () {
         Route::patch('customer/me', [CustomerAuthController::class, 'updateProfile']);
         Route::post('customer/logout', [CustomerAuthController::class, 'logout']);
         Route::put('customer/password', [CustomerAuthController::class, 'password']);
+        Route::post('customer/email/verification-notification', [CustomerAuthController::class, 'resendVerification'])->middleware('throttle:customer-verification');
         Route::get('customer/addresses', [AddressController::class, 'addresses']);
         Route::post('customer/addresses', [AddressController::class, 'saveAddress']);
         Route::put('customer/addresses/{id}', [AddressController::class, 'saveAddress'])->whereUuid('id');
@@ -38,7 +39,7 @@ Route::prefix('v1')->group(function () {
         Route::delete('customer/wishlist/{id}', [WishlistController::class, 'deleteWishlist'])->whereUuid('id');
     });
     Route::middleware(['throttle:customer-auth', \App\Http\Middleware\RequireStorefrontSession::class])->group(function () {
-        foreach (['login', 'register', 'forgot', 'reset'] as $action) {
+        foreach (['login', 'register', 'forgot', 'reset', 'verify'] as $action) {
             Route::post('customer/'.$action, [CustomerAuthController::class, $action]);
         }
     });

@@ -18,7 +18,7 @@
 ## Chuẩn bị production
 
 1. Điền `.env` gốc: `DB_USERNAME`/`DB_PASSWORD` là owner đã khởi tạo DB; `DB_APP_USERNAME` là tên mới (ví dụ `mya_app`), `DB_APP_PASSWORD` là mật khẩu riêng mạnh. Không đổi POSTGRES_USER của volume cũ để mong nó tự tạo user.
-2. Trong `backend/.env`: APP_ENV=production, APP_DEBUG=false, APP_KEY riêng môi trường; APP_URL/FRONTEND_URL/AWS_ENDPOINT/AWS_URL dùng HTTPS; MAIL_MAILER và SMTP thực tế; SESSION_SECURE_COOKIE=true, SESSION_HTTP_ONLY=true, SESSION_SAME_SITE=lax. Hai domain shop/API cần chung parent domain; SESSION_DOMAIN=.your-domain.example, CORS_ALLOWED_ORIGINS=https://shop.your-domain.example, SANCTUM_STATEFUL_DOMAINS=shop.your-domain.example,api.your-domain.example. Nếu khác site cần thiết kế lại cookie/CORS.
+2. Trong `backend/.env`: APP_ENV=production, APP_DEBUG=false, APP_KEY riêng môi trường; APP_URL/FRONTEND_URL/AWS_ENDPOINT/AWS_URL dùng HTTPS; MAIL_MAILER và SMTP thực tế (xem [email.md](email.md), kiểm bằng `php artisan shop:mail-test`); SESSION_SECURE_COOKIE=true, SESSION_HTTP_ONLY=true, SESSION_SAME_SITE=lax. Hai domain shop/API cần chung parent domain; SESSION_DOMAIN=.your-domain.example, CORS_ALLOWED_ORIGINS=https://shop.your-domain.example, SANCTUM_STATEFUL_DOMAINS=shop.your-domain.example,api.your-domain.example. Nếu khác site cần thiết kế lại cookie/CORS.
 3. Credentials media chỉ được đọc/ghi/xóa trong bucket media, không dùng root R2/MinIO. Export dùng AWS_EXPORT_ACCESS_KEY_ID/AWS_EXPORT_SECRET_ACCESS_KEY riêng và bucket export không có public domain/policy. Local có thể dùng credential MinIO sẵn để phát triển.
 4. Tạo bucket riêng cho ảnh review, khác cả catalog và CSV; không bật public domain, public development URL hoặc anonymous read. Điền `AWS_REVIEW_BUCKET`, `AWS_REVIEW_ACCESS_KEY_ID`, `AWS_REVIEW_SECRET_ACCESS_KEY` bằng credential riêng giới hạn ở bucket này. Ứng dụng từ chối trùng bucket, thiếu hoặc dùng chung credential production. Nếu có object `reviews/` cũ, sao lưu, sao chép giữ nguyên key sang bucket private, đối chiếu và thử quyền trước khi đổi phiên bản. Không có migration DB hay tự động xóa object. Nếu quay lại bản cũ, giữ ảnh private và tạm tắt đường xem nếu cần.
 5. Thiết lập reverse proxy, chứng chỉ và cookie theo [hướng dẫn Nginx và HTTPS](#edge-nginx-và-https-trên-vps).
@@ -109,6 +109,7 @@ curl -si -X OPTIONS 'https://api.example.com/api/v1/customer/login' \
 docker compose exec -T php php tools/storefront-http-smoke.php
 docker compose exec -T php php tools/storefront-abuse-smoke.php
 docker compose exec -T php php tools/security-smoke.php
+docker compose exec -T php php tools/email-verification-smoke.php
 docker compose exec -T php php tools/admin-route-session-smoke.php
 docker compose exec -T php php tools/admin-page-smoke.php
 docker compose exec -T php composer audit

@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { Icon } from '@/components/ui/icon';
 import { useAccountPreview, type Customer } from './account-context';
+import { EmailVerificationBanner } from './email-verification';
 
 function fieldErrors(error: unknown): Record<string, string> {
   return error instanceof ApiError ? Object.fromEntries(Object.entries(error.errors).map(([key, values]) => [key, values[0]])) : {};
@@ -25,6 +26,7 @@ export function LiveOverview() {
   ];
   return <section className="account-overview" aria-label="Tổng quan tài khoản">
     <p className="account-greeting">Chào {user.name}, chúc bạn một ngày thật đẹp.</p>
+    {user.email_verified === false && <EmailVerificationBanner email={user.email} onVerified={() => { void refresh?.(); }} />}
     <div className="account-shortcuts account-stat-cards">{cards.map(card => <Link key={card.href} href={card.href}>
       <strong className="account-stat-value">{card.count ?? '—'}</strong>
       <span className="account-stat-label">{card.label}</span>

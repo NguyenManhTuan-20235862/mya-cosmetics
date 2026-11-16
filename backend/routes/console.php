@@ -31,3 +31,18 @@ Artisan::command('storage:initialize', function () {
     ],JSON_UNESCAPED_SLASHES)]);
     $this->info('Local catalog, private review and private export buckets are ready.');
 })->purpose('Initialize the local MinIO bucket');
+Artisan::command('shop:mail-test {to : Recipient address}', function (string $to) {
+    if (! filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        throw new InvalidArgumentException('Recipient must be a valid email address.');
+    }
+    $mailer = (string) config('mail.default');
+    $from = (string) config('mail.from.address');
+    $this->line("Mailer: $mailer; from: $from; host: ".config("mail.mailers.$mailer.host", '-').':'.config("mail.mailers.$mailer.port", '-'));
+    if (in_array($mailer, ['log', 'array'], true)) {
+        $this->warn("MAIL_MAILER=$mailer only writes mail locally. Set MAIL_MAILER=smtp to deliver real email.");
+    }
+    \Illuminate\Support\Facades\Mail::raw('Email thử nghiệm từ '.config('app.name').'. Nếu bạn nhận được email này, cấu hình SMTP đã hoạt động.', function ($message) use ($to) {
+        $message->to($to)->subject('Kiểm tra cấu hình email '.config('app.name'));
+    });
+    $this->info("Sent test email to $to synchronously (not through the queue).");
+})->purpose('Send one test email to check the SMTP settings');

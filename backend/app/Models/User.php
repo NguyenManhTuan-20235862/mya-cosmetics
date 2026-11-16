@@ -5,7 +5,7 @@ use Filament\Panel;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
-class User extends Authenticatable implements FilamentUser, \Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication, \Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery {
+class User extends Authenticatable implements FilamentUser, \Illuminate\Contracts\Auth\MustVerifyEmail, \Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication, \Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery {
     use HasApiTokens, Notifiable;
     protected $fillable = ['name', 'email', 'password', 'phone', 'avatar_path', 'gender', 'birthday', 'skin_type', 'skin_concerns'];
     protected $hidden = ['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes'];
@@ -18,6 +18,8 @@ class User extends Authenticatable implements FilamentUser, \Filament\Auth\Multi
     public function getAppAuthenticationHolderName(): string {return $this->email;}
     public function getAppAuthenticationRecoveryCodes(): ?array {return $this->app_authentication_recovery_codes;}
     public function saveAppAuthenticationRecoveryCodes(#[\SensitiveParameter] ?array $codes): void {$this->forceFill(['app_authentication_recovery_codes'=>$codes])->save();}
+    // Only storefront customers get the storefront verification link; backoffice accounts are protected by MFA instead.
+    public function sendEmailVerificationNotification(): void { if ($this->role === 'customer' && ! $this->hasVerifiedEmail()) { $this->notify(new \App\Notifications\VerifyCustomerEmail); } }
     public function isAdmin(): bool { return $this->role === 'admin' && $this->is_active; }
     public function isStaff(): bool { return $this->role === 'staff' && $this->is_active; }
     public function isBackoffice(): bool { return $this->isAdmin() || $this->isStaff(); }

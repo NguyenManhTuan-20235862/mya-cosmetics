@@ -557,6 +557,11 @@ export function CheckoutForm() {
                     setQuote(null);
                   }}
                     />
+                    {user.email_verified === false && (
+                      <p className="checkout-help">
+                        Cần <Link className="text-link" href="/tai-khoan">xác minh email</Link> trước khi dùng mã ưu đãi.
+                      </p>
+                    )}
                   </>
                 ) : (
                   <Link className="text-link" href="/tai-khoan/dang-nhap?from=checkout">
