@@ -8,6 +8,7 @@ use App\Http\Requests\ChangeCustomerPasswordRequest;
 use App\Http\Requests\UpdateCustomerProfileRequest;
 use App\Http\Requests\LoginCustomerRequest;
 use App\Http\Requests\RegisterCustomerRequest;
+use App\Http\Requests\VerifyCustomerEmailRequest;
 use App\Models\User;
 use App\Services\CustomerAccountService;
 use App\Services\StorefrontSession;
@@ -23,7 +24,7 @@ class CustomerAuthController extends Controller
 
     private function profile(User $u): array
     {
-        return ['id' => (string) $u->id, 'name' => $u->name, 'email' => $u->email, 'phone' => $u->phone];
+        return ['id' => (string) $u->id, 'name' => $u->name, 'email' => $u->email, 'phone' => $u->phone, 'email_verified' => $u->hasVerifiedEmail()];
     }
 
     public function me(Request $r)
@@ -87,5 +88,19 @@ class CustomerAuthController extends Controller
         $this->accounts->reset($r->validated());
 
         return ['message' => 'Đã đặt lại mật khẩu. Vui lòng đăng nhập.'];
+    }
+
+    public function verify(VerifyCustomerEmailRequest $r)
+    {
+        $this->accounts->verifyEmail($r->validated());
+
+        return ['message' => 'Email đã được xác minh.', 'data' => ['email_verified' => true]];
+    }
+
+    public function resendVerification(Request $r)
+    {
+        $sent = $this->accounts->resendVerification($this->session->customer($r, true));
+
+        return ['message' => $sent ? 'Đã gửi lại email xác minh. Hãy kiểm tra hộp thư (cả mục Spam).' : 'Email đã được xác minh.', 'data' => ['email_verified' => ! $sent]];
     }
 }

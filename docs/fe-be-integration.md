@@ -33,6 +33,7 @@ Nếu DB chưa có sản phẩm, trạng thái trống là đúng. Dữ liệu d
 | `/tai-khoan` | Hồ sơ, đổi mật khẩu và các tiện ích tài khoản |
 | `/tai-khoan/dang-nhap`, `/tai-khoan/dang-ky` | Đăng nhập/đăng ký customer |
 | `/tai-khoan/quen-mat-khau`, `/tai-khoan/dat-lai-mat-khau` | Khôi phục mật khẩu; cần SMTP thật khi deploy |
+| `/tai-khoan/xac-minh-email` | Mở từ link trong email xác minh, không cần đăng nhập ([email.md](email.md)) |
 | `/tai-khoan/dia-chi` | Sổ địa chỉ và địa chỉ mặc định |
 | `/tai-khoan/yeu-thich` | Wishlist của customer |
 | `/tai-khoan/don-hang`, `/tai-khoan/don-hang/[id]` | Lịch sử/chi tiết đơn của chính customer |
@@ -95,7 +96,9 @@ Tất cả path bên dưới nằm trong `/api/v1`.
 | POST | checkout/quote; checkout | Session, CSRF, rate limit, kiểm tra chủ/giỏ/quote |
 | GET | orders/{uuid}; checkout/requests/{key} | Chính customer hoặc guest có cookie quyền |
 | POST | customer/register, login, logout, forgot, reset | Cookie/CSRF; role customer do server đặt |
-| GET / PATCH | customer/me | Chính customer |
+| POST | customer/verify | Link xác minh ký HMAC, hết hạn sau `AUTH_VERIFICATION_EXPIRE` phút; không cần đăng nhập |
+| POST | customer/email/verification-notification | Chính customer; 3 lần/10 phút mỗi tài khoản |
+| GET / PATCH | customer/me | Chính customer; có `email_verified` |
 | PUT | customer/password | Mật khẩu hiện tại + confirmation |
 | GET / POST | customer/addresses | Chính customer |
 | PUT / DELETE | customer/addresses/{id} | Scope chủ trước khi thao tác |
@@ -155,7 +158,7 @@ Không công bố cam kết giao nhanh/hoàn tiền/chất lượng khi chưa đ
 ## Trước khi lên VPS
 
 - Domain frontend/API cùng parent domain, HTTPS, `SESSION_DOMAIN=.your-domain`, secure cookie, Sanctum hosts, CORS origin cụ thể. Chuyển tiếp Host/protocol và chỉ tin proxy thực.
-- Cấu hình SMTP (`MAIL_MAILER=smtp`, host/port/credentials/from) và `FRONTEND_URL` để link reset đúng shop. Local mail dùng log; chưa gửi mail ra dịch vụ bên ngoài.
+- Cấu hình SMTP (`MAIL_MAILER=smtp`, host/port/credentials/from) và `FRONTEND_URL` để link đặt lại mật khẩu và link xác minh email đúng shop, rồi chạy `php artisan shop:mail-test <email>`. Hướng dẫn chi tiết trong [email.md](email.md). Local mail dùng log.
 - Đặt `SHOP_NEW_ORDER_EMAIL` trong `backend/.env` để bật email báo đơn mới. Đặt `APP_URL` thành địa chỉ backend mà nhân viên dùng để mở admin. Nạp lại cấu hình và khởi động lại Horizon sau khi đổi các biến này. Tác vụ gửi thử tối đa 3 lần và dùng cache để tránh gửi lại sau khi mailer báo thành công. Nếu không đưa được tác vụ vào hàng đợi, lỗi được ghi log và đơn vẫn nằm trong tab **Mới**. Với lỗi gửi hết lượt thử, kiểm tra failed jobs của Horizon và thử lại sau khi xử lý nguyên nhân.
 - R2/public ảnh và bucket riêng private cho CSV/ảnh review; không gắn public domain cho bucket có ảnh review riêng tư; endpoint/public URL/browser remotePatterns đúng domain. Backup PostgreSQL, thử migration trên bản sao, kiểm tra Horizon/scheduler.
 - Chủ shop nhập catalog thật, duyệt chính sách/địa chỉ/kênh liên hệ. Nghiệm thu browser với tài khoản customer và admin riêng, kiểm tra layout mobile và tình huống mất mạng.

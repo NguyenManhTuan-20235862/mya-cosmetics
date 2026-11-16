@@ -34,6 +34,11 @@ class AppServiceProvider extends ServiceProvider {
 
             return $limits;
         });
+        // Resending a verification email: 3 per 10 minutes per account, 10 per minute per IP.
+        \Illuminate\Support\Facades\RateLimiter::for('customer-verification', fn (\Illuminate\Http\Request $request) => [
+            \Illuminate\Cache\RateLimiting\Limit::perMinutes(10, 3)->by('verify-resend:user:'.($request->user()?->getAuthIdentifier() ?? $request->ip())),
+            \Illuminate\Cache\RateLimiting\Limit::perMinute(10)->by('verify-resend:ip:'.$request->ip()),
+        ]);
         \Illuminate\Auth\Notifications\ResetPassword::createUrlUsing(fn ($user, string $token) => rtrim(config('app.frontend_url'),'/').'/tai-khoan/dat-lai-mat-khau?token='.urlencode($token).'&email='.urlencode($user->email));
         foreach ([\App\Models\User::class, \App\Models\ContactMessage::class, \App\Models\Banner::class,
             \App\Models\Post::class, \App\Models\AuditLog::class, \App\Models\Order::class,

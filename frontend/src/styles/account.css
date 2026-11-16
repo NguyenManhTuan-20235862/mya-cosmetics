@@ -86,6 +86,11 @@ textarea:focus-visible, select:focus-visible { outline: 2px solid var(--rose); o
 .account-nav > .cart-help { font-size: 13px; line-height: 1.7; }
 .account-heading > p:last-child { font-size: 14px; }
 .account-greeting { font-size: 15px; margin: 0; }
+.account-verify-banner { display: grid; gap: 10px; justify-items: start; padding: 18px 20px; border: 1px solid #ecd3a8; border-radius: 8px; background: #fdf7ec; }
+.account-verify-banner h2 { margin: 0; font-size: 15px; }
+.account-verify-banner p { margin: 0; font-size: 13px; }
+.account-verify-banner .auth-notice { margin-top: 0; }
+.account-verify-banner .button:disabled { opacity: .65; cursor: not-allowed; }
 .account-stat-cards a { min-width: 0; padding: 22px; transition: border-color .15s; }
 .account-stat-cards a:hover { border-color: var(--rose); }
 .account-stat-cards .account-stat-value { font-family: var(--font-serif), Georgia, serif; font-size: 34px; line-height: 1.2; font-weight: 400; }
