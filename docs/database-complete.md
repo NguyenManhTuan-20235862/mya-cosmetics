@@ -8,7 +8,7 @@ Tài liệu hợp nhất nội dung cấu trúc, đối chiếu SQL và hướng
 
 ## 0. Cấu trúc hiện hành sau mốc nền
 
-### Migrations bổ sung từ 13–16/10/2026
+### Migrations bổ sung từ 13/10 đến 16/11/2026
 
 | Migration | Thay đổi |
 |---|---|
@@ -20,6 +20,7 @@ Tài liệu hợp nhất nội dung cấu trúc, đối chiếu SQL và hướng
 | 2026_10_14_000100_add_category_images_and_hierarchy | Ảnh danh mục; FK cha RESTRICT; trigger chặn cây vượt hai cấp |
 | 2026_10_15_000100_extend_banner_placements | FK danh mục, ảnh mobile, alt và CHECK vị trí banner; cột kế thừa tạm thời được bỏ ở migration tiếp theo |
 | 2026_10_16_000100_simplify_banner_visibility | Bỏ starts_at/ends_at/inherit_to_children; unique một banner hoạt động/vị trí hoặc danh mục |
+| 2026_11_16_000100_index_pending_orders_by_phone | Index một phần orders(receiver_phone, created_at) WHERE status='new' cho giới hạn đơn chờ xác nhận mỗi SĐT (chặn ở service, không phải ràng buộc SQL) |
 
 ### Các bảng checkout và chống gửi trùng
 

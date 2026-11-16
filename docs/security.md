@@ -4,6 +4,7 @@
 
 - Sanctum kiểm tra dấu mật khẩu trong session; phiên cũ bị từ chối sau đổi/reset mật khẩu. Phiên đổi mật khẩu hiện tại được giữ; reset làm phiên đang đăng nhập hết hiệu lực ở request tiếp theo. Phiên legacy thiếu dấu mật khẩu và tài khoản bị khóa phải đăng nhập lại. Token đã cấp bị thu hồi khi đổi/reset mật khẩu.
 - CSP website dùng nonce mới cho từng request, cấm object/iframe và framing từ website khác. HTML/RSC dùng `private, no-store`; các trang render động để nonce khớp script. Cache dữ liệu công khai trong Laravel vẫn hoạt động. CSP admin cần `unsafe-inline`/`unsafe-eval` cho Filament/Livewire/Alpine; không tuyên bố CSP admin đã loại bỏ mọi rủi ro XSS.
+- Chống spam đơn: rate limit tính IPv6 theo dải /64; checkout khách có thêm trần chung `SHOP_GUEST_CHECKOUTS_PER_HOUR` (mặc định 120 đơn/giờ; chỉ đếm đơn khách tạo thành công nên request lỗi/rác không làm cạn trần; khách đã đăng nhập không bị chặn); mỗi SĐT người nhận tối đa `SHOP_PENDING_ORDERS_PER_PHONE` đơn `new` trong 24 giờ (mặc định 3, `+84…` và `0…` tính chung); mỗi SKU trong giỏ tối đa `SHOP_MAX_QTY_PER_SKU` (mặc định 30) để không dò được tồn chính xác; số lượng vượt trần (khi thêm vào giỏ, gộp giỏ lúc đăng nhập, giỏ cũ lưu từ trước, gửi đơn) được tự hạ về trần thay vì báo lỗi. Chưa có CAPTCHA.
 - Các route admin ngoài panel Filament (`/admin/media`, in phiếu, ảnh đơn/đánh giá, tải báo cáo) dùng chung nhóm middleware `auth` + `AuthenticateSession` + `EnsureBackofficeUser` + `RequireBackofficeMfa`; đổi mật khẩu kết thúc phiên cũ trên cả các route này.
 - Có nosniff, DENY framing, referrer policy, permissions policy; bỏ X-Powered-By frontend và ẩn phiên bản nginx. API/admin/Horizon không cache công khai.
 - Ảnh upload được giải mã và tái mã hóa, giới hạn 5 MB/16 triệu pixel, loại bỏ metadata/payload dư; GIF chuyển thành PNG tĩnh, codec GD không hỗ trợ bị từ chối.
@@ -106,6 +107,7 @@ curl -si -X OPTIONS 'https://api.example.com/api/v1/customer/login' \
 
 ```sh
 docker compose exec -T php php tools/storefront-http-smoke.php
+docker compose exec -T php php tools/storefront-abuse-smoke.php
 docker compose exec -T php php tools/security-smoke.php
 docker compose exec -T php php tools/admin-route-session-smoke.php
 docker compose exec -T php php tools/admin-page-smoke.php
