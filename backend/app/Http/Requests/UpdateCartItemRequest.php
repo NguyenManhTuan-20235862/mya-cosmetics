@@ -9,7 +9,7 @@ class UpdateCartItemRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'quantity' => 'required|integer|min:1|max:999',
+            'quantity' => 'required|integer|min:1|max:'.config('shop.max_quantity_per_sku'),
         ];
     }
 }

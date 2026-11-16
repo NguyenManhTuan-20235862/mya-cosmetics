@@ -10,20 +10,34 @@ class AppServiceProvider extends ServiceProvider {
             \App\Models\Review::class,\App\Models\Banner::class,\App\Models\Post::class,\App\Models\ShopSetting::class] as $model) {
             $model::observe(\App\Observers\PublicContentObserver::class);
         }
-        foreach(['storefront'=>60,'checkout-quote'=>15,'checkout-submit'=>5,'storefront-contact'=>5] as $name=>$maximum) {
-            \Illuminate\Support\Facades\RateLimiter::for($name,fn($request)=>\Illuminate\Cache\RateLimiting\Limit::perMinute($maximum)->by($request->ip()));
+        // One IPv6 subscriber usually holds a whole /64; count it as one client.
+        $client = static function (\Illuminate\Http\Request $request): string {
+            $ip = (string) $request->ip();
+            if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+                return 'v6:'.bin2hex(substr(inet_pton($ip), 0, 8));
+            }
+
+            return 'v4:'.$ip;
+        };
+        foreach(['storefront'=>60,'checkout-quote'=>15,'storefront-contact'=>5] as $name=>$maximum) {
+            \Illuminate\Support\Facades\RateLimiter::for($name,fn($request)=>\Illuminate\Cache\RateLimiting\Limit::perMinute($maximum)->by($client($request)));
         }
-        \Illuminate\Support\Facades\RateLimiter::for('catalog', function (\Illuminate\Http\Request $request) {
+        // Guests also share one shop-wide hourly ceiling; signed-in customers keep ordering when it is reached.
+        \Illuminate\Support\Facades\RateLimiter::for('checkout-submit', fn ($request) => array_values(array_filter([
+            \Illuminate\Cache\RateLimiting\Limit::perMinute(5)->by($client($request)),
+            $request->user() ? null : \Illuminate\Cache\RateLimiting\Limit::perHour(config('shop.guest_checkouts_per_hour'))->by('guest-checkout-global'),
+        ])));
+        \Illuminate\Support\Facades\RateLimiter::for('catalog', function (\Illuminate\Http\Request $request) use ($client) {
             $secret = (string) config('app.storefront_internal_key');
             if ($request->isMethod('GET') && strlen($secret) >= 32 && hash_equals($secret, (string) $request->header('X-Mya-Storefront-Key'))) {
                 return \Illuminate\Cache\RateLimiting\Limit::perMinute(1200)->by('internal-storefront');
             }
 
-            return \Illuminate\Cache\RateLimiting\Limit::perMinute(120)->by('public:'.$request->ip());
+            return \Illuminate\Cache\RateLimiting\Limit::perMinute(120)->by('public:'.$client($request));
         });
-        \Illuminate\Support\Facades\RateLimiter::for('customer-auth', function (\Illuminate\Http\Request $request) {
+        \Illuminate\Support\Facades\RateLimiter::for('customer-auth', function (\Illuminate\Http\Request $request) use ($client) {
             $action = $request->route()->getActionMethod();
-            $ip = $request->ip();
+            $ip = $client($request);
             $limits = [\Illuminate\Cache\RateLimiting\Limit::perMinute(in_array($action, ['login', 'forgot'], true) ? 30 : 5)->by("$action:ip:$ip")];
             $email = $request->input('email');
             if (in_array($action, ['login', 'forgot'], true) && is_string($email) && strlen($email) <= 255 && trim($email) !== '') {

@@ -108,8 +108,9 @@ class StorefrontSession
                     throw \Illuminate\Validation\ValidationException::withMessages(['cart' => 'Hợp nhất vượt 100 SKU. Giỏ khách vẫn được giữ; hãy giảm giỏ rồi đăng nhập lại.']);
                 }
                 $quantity = ($old?->quantity ?? 0) + $row->quantity;
-                if ($quantity > 999) {
-                    throw \Illuminate\Validation\ValidationException::withMessages(['cart' => 'Hợp nhất vượt 999 sản phẩm/SKU. Giỏ khách vẫn được giữ.']);
+                $maximum = (int) config('shop.max_quantity_per_sku');
+                if ($quantity > $maximum) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['cart' => "Hợp nhất vượt $maximum sản phẩm/SKU. Giỏ khách vẫn được giữ; hãy giảm số lượng rồi đăng nhập lại."]);
                 }
                 CartItem::updateOrCreate(['cart_id' => $target->id, 'variant_id' => $row->variant_id], ['quantity' => $quantity]);
             }

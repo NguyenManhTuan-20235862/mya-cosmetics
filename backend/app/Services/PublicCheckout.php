@@ -37,7 +37,7 @@ class PublicCheckout
         $data = Validator::make($payload, [
             'items' => 'required|array|min:1|max:100',
             'items.*.variant_id' => 'required|uuid|distinct',
-            'items.*.quantity' => 'required|integer|min:1|max:999',
+            'items.*.quantity' => 'required|integer|min:1|max:'.config('shop.max_quantity_per_sku'),
             'coupon_code' => 'nullable|string|max:50',
             'receiver_name' => 'required|string|max:150',
             'receiver_phone' => ['required', 'string', new VietnameseMobileNumber],
@@ -127,6 +127,7 @@ class PublicCheckout
             }
             $saved = Cache::get('checkout:quote:'.$r->input('quote_id'));
             abort_unless($saved && hash_equals($saved['principal'], $principal) && hash_equals($saved['input'], $fingerprint), 409, 'Bản tính tiền đã hết hạn hoặc thông tin đã đổi. Hãy kiểm tra lại đơn.');
+            $this->assertPhoneHasCapacity($data['receiver_phone']);
             $cart = $this->session->cart($r);
             $cart = \App\Models\Cart::whereKey($cart->id)->lockForUpdate()->firstOrFail();
             foreach ($data['items'] as $item) {
@@ -166,6 +167,22 @@ class PublicCheckout
 
             return $order->refresh();
         }, 3);
+    }
+
+    /** Bounds unconfirmed website orders per receiver phone; called inside the checkout transaction. */
+    private function assertPhoneHasCapacity(string $phone): void
+    {
+        // +84xxxxxxxxx and 0xxxxxxxxx are the same subscriber.
+        $local = preg_replace('/^\+84/', '0', $phone);
+        $variants = [$local, '+84'.substr($local, 1)];
+        DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?,0))', ['checkout-phone:'.$local]);
+        $pending = Order::whereIn('receiver_phone', $variants)
+            ->where('status', 'new')
+            ->where('created_at', '>=', now()->subDay())
+            ->count();
+        if ($pending >= (int) config('shop.pending_orders_per_phone')) {
+            $this->orders->invalid('Số điện thoại này đã có nhiều đơn đang chờ shop xác nhận. Shop sẽ liên hệ lại; nếu cần gấp, hãy gửi yêu cầu tư vấn.', 'receiver_phone');
+        }
     }
 
     public function result(Request $request, string $key): Order
