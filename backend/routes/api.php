@@ -56,7 +56,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/products/{slug}', [\App\Http\Controllers\PublicCatalogController::class, 'detail']);
         Route::post('/catalog/hydrate', [\App\Http\Controllers\PublicCatalogController::class, 'hydrate']);
     });
-    Route::get('/health', function () {
+    Route::get('/health', function (\Illuminate\Http\Request $request) {
         $database = $redis = 'ok';
         try {
             DB::select('SELECT 1');
@@ -70,9 +70,19 @@ Route::prefix('v1')->group(function () {
             report($e);
             $redis = 'error';
         }
+        $secret = (string) config('app.storefront_internal_key');
         $proxy = app()->isProduction() && config('app.trusted_proxies') === [] ? 'error' : 'ok';
-        $ok = $database === 'ok' && $redis === 'ok' && $proxy === 'ok';
+        $internalKey = app()->isProduction() && strlen($secret) < 32 ? 'error' : 'ok';
+        $ok = $database === 'ok' && $redis === 'ok' && $proxy === 'ok' && $internalKey === 'ok';
+        // Component details are for the storefront server and operators holding the internal key only.
+        $internal = strlen($secret) >= 32 && hash_equals($secret, (string) $request->header('X-Mya-Storefront-Key'));
+        $body = ['status' => $ok ? 'ok' : 'degraded'] + ($internal ? [
+            'database' => $database,
+            'redis' => $redis,
+            'trusted_proxy_config' => $proxy,
+            'internal_key_config' => $internalKey,
+        ] : []);
 
-        return response()->json(['status' => $ok ? 'ok' : 'degraded', 'database' => $database, 'redis' => $redis, 'trusted_proxy_config' => $proxy], $ok ? 200 : 503);
-    });
+        return response()->json($body, $ok ? 200 : 503);
+    })->middleware('throttle:catalog');
 });

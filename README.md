@@ -61,7 +61,7 @@ docker compose exec frontend npm run lint
 docker compose exec frontend npm run build
 ```
 
-Mở http://localhost:3000 để xem shop trang điểm tông rose. Mặc định `STOREFRONT_MODE=live`: catalog/ảnh/tồn lấy DB, giỏ và đơn lưu thật vào admin. DB chưa có hàng thì hiển thị trống; không fallback fixture khi lỗi. Giữ noindex cho đến khi duyệt phát hành. Xem [hướng dẫn tích hợp](docs/fe-be-integration.md). `/health` kiểm tra DB/Redis.
+Mở http://localhost:3000 để xem shop trang điểm tông rose. Mặc định `STOREFRONT_MODE=live`: catalog/ảnh/tồn lấy DB, giỏ và đơn lưu thật vào admin. DB chưa có hàng thì hiển thị trống; không fallback fixture khi lỗi. Giữ noindex cho đến khi duyệt phát hành. Xem [hướng dẫn tích hợp](docs/fe-be-integration.md). `/health` kiểm tra API; chi tiết DB/Redis chỉ trả cho request có `X-Mya-Storefront-Key`.
 
 `lib/api.ts` dùng API_URL cho server, NEXT_PUBLIC_API_URL cho browser. Các biến NEXT_PUBLIC được chốt lúc build production. remotePatterns chỉ cho hostname/path lấy từ NEXT_PUBLIC_STORAGE_URL; đổi sang URL bucket/domain R2 khi deploy. MinIO local đi qua proxy Next tới STORAGE_INTERNAL_URL để optimizer thu nhỏ/chuyển WebP; chỉ proxy products/, banners/, posts/. Font Việt hóa được Next tải lúc build và phục vụ từ ứng dụng; máy build cần truy cập Google Fonts. Xem [tối ưu hiệu năng và số đo](docs/performance.md).
 
