@@ -116,7 +116,7 @@ services:
     logging: *logging
     image: mya-redis:7.4.6
     build: {context: ., dockerfile: docker/redis/Dockerfile}
-    environment: {REDIS_PASSWORD: "${REDIS_PASSWORD:?Set REDIS_PASSWORD}"}
+    environment: {REDIS_PASSWORD: "${REDIS_PASSWORD:?Set REDIS_PASSWORD}", REDIS_MAXMEMORY: "${REDIS_MAXMEMORY:-512mb}"}
     volumes: ["redisdata:/data"]
     restart: unless-stopped
     healthcheck:

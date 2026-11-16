@@ -151,7 +151,7 @@ class PublicCheckout
             $this->audit->record($u, 'order.website_created', $order, ['status' => 'new', 'subtotal' => $order->subtotal, 'total' => $order->total]);
             DB::table('checkout_requests')->insert(['principal_hash' => $principal, 'request_key' => $key, 'fingerprint' => $fingerprint, 'order_id' => $order->id, 'created_at' => now(), 'updated_at' => now()]);
             if (! $u) {
-                DB::table('guest_order_access')->insert(['order_id' => $order->id, 'secret_hash' => hash('sha256', $this->session->secret($r)), 'expires_at' => now()->addDays(30)]);
+                DB::table('guest_order_access')->insert(['order_id' => $order->id, 'secret_hash' => hash('sha256', $this->session->secret($r)), 'expires_at' => now()->addDays(7)]);
             }
             foreach ($data['items'] as $item) {
                 $row = $cart->items()->where('variant_id', $item['variant_id'])->firstOrFail();
