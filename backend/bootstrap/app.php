@@ -9,6 +9,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend(\App\Http\Middleware\CorrelateApiRequest::class);
         $middleware->web(replace: [\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class => \App\Http\Middleware\StorefrontCsrfToken::class]);
         $middleware->statefulApi();
+        // No route is named 'login'; send guests on admin web routes to the Filament login page.
+        $middleware->redirectGuestsTo(fn () => \Filament\Facades\Filament::getLoginUrl());
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\RequireBackofficeMfa::class);
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
     })
