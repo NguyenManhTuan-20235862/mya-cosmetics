@@ -68,9 +68,18 @@ try {
     app(\App\Services\InventoryService::class)->receive(['variant_id' => $variant->id, 'batch_code' => 'ABUSE-'.$suffix,
         'expiry_date' => now()->addYear()->toDateString()], $maximum + $perPhone + 20, $admin->id);
 
-    // Above the cap is rejected even with plenty of stock, so stock cannot be probed beyond the cap.
-    $expect($abuseCall('PUT', '/api/v1/cart/items/'.$variant->id, ['quantity' => $maximum + 1]), 422, 'Quantity above cap');
-    $expect($abuseCall('PUT', '/api/v1/cart/items/'.$variant->id, ['quantity' => $maximum]), 200, 'Quantity at cap');
+    // Above the cap is lowered to the cap even with plenty of stock, so stock cannot be probed beyond the cap.
+    $entries = $expect($abuseCall('PUT', '/api/v1/cart/items/'.$variant->id, ['quantity' => $maximum + 1]), 200, 'Quantity above cap')['data']['entries'];
+    if ($entries[0]['quantity'] !== $maximum) {
+        throw new RuntimeException('Quantity above the cap was not lowered to it.');
+    }
+    // A cart saved before the cap holds more; reading it lowers the row so it can be edited and ordered.
+    \App\Models\CartItem::where('variant_id', $variant->id)->update(['quantity' => $maximum + 5]);
+    $entries = $expect($abuseCall('GET', '/api/v1/cart'), 200, 'Legacy cart read')['data']['entries'];
+    if ($entries[0]['quantity'] !== $maximum || (int) \App\Models\CartItem::where('variant_id', $variant->id)->value('quantity') !== $maximum) {
+        throw new RuntimeException('Legacy cart quantity above the cap was not lowered.');
+    }
+    $expect($abuseCall('PUT', '/api/v1/cart/items/'.$variant->id, ['quantity' => 1000]), 422, 'Absurd quantity');
 
     $phone = '09'.str_pad((string) random_int(0, 99999999), 8, '0', STR_PAD_LEFT);
     $international = '+84'.substr($phone, 1);
@@ -134,4 +143,4 @@ try {
         Cache::forget('checkout:quote:'.$id);
     }
 }
-echo "PASS: quantity capped at $maximum per SKU (login merge capped, not blocked); guest ceiling counts created orders only; $perPhone pending orders per phone (+84/0 forms share it), other phones unaffected; IPv6 limited per /64; DB rolled back.\n";
+echo "PASS: quantity above $maximum per SKU lowered to it (cart, legacy cart, login merge); guest ceiling counts created orders only; $perPhone pending orders per phone (+84/0 forms share it), other phones unaffected; IPv6 limited per /64; DB rolled back.\n";

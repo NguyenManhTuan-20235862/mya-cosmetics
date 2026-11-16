@@ -41,7 +41,7 @@ class PublicCheckout
         $data = Validator::make($payload, [
             'items' => 'required|array|min:1|max:100',
             'items.*.variant_id' => 'required|uuid|distinct',
-            'items.*.quantity' => 'required|integer|min:1|max:'.config('shop.max_quantity_per_sku'),
+            'items.*.quantity' => 'required|integer|min:1|max:999',
             'coupon_code' => 'nullable|string|max:50',
             'receiver_name' => 'required|string|max:150',
             'receiver_phone' => ['required', 'string', new VietnameseMobileNumber],
@@ -59,7 +59,8 @@ class PublicCheckout
         }
         usort($data['items'], fn ($a, $b) => strcmp($a['variant_id'], $b['variant_id']));
         foreach ($data['items'] as &$item) {
-            $item['quantity'] = (int) $item['quantity'];
+            // Above the per-SKU cap is lowered to the cap, matching the cart.
+            $item['quantity'] = min((int) $item['quantity'], StorefrontCartService::maximum());
         }
         unset($item);
         $u = $this->session->customer($r);

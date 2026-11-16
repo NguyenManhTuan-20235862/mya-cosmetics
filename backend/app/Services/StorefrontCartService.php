@@ -28,11 +28,22 @@ class StorefrontCartService
 
     public function cart(Request $r): array
     {
-        return $this->cartData($this->session->findCart($r), $r->boolean('summary'));
+        $c = $this->session->findCart($r);
+        // Carts saved before the per-SKU cap may hold more; lower them so they can still be edited and ordered.
+        $c?->items()->where('quantity', '>', self::maximum())->update(['quantity' => self::maximum()]);
+
+        return $this->cartData($c, $r->boolean('summary'));
+    }
+
+    public static function maximum(): int
+    {
+        return (int) config('shop.max_quantity_per_sku');
     }
 
     public function putCart(Request $r, int $quantity, string $variant): array
     {
+        $quantity = min($quantity, self::maximum());
+
         return DB::transaction(function () use ($r, $variant, $quantity) {
             $c = $this->session->cart($r);
             $c = Cart::whereKey($c->id)->lockForUpdate()->firstOrFail();
