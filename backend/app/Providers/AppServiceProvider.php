@@ -22,11 +22,9 @@ class AppServiceProvider extends ServiceProvider {
         foreach(['storefront'=>60,'checkout-quote'=>15,'storefront-contact'=>5] as $name=>$maximum) {
             \Illuminate\Support\Facades\RateLimiter::for($name,fn($request)=>\Illuminate\Cache\RateLimiting\Limit::perMinute($maximum)->by($client($request)));
         }
-        // Guests also share one shop-wide hourly ceiling; signed-in customers keep ordering when it is reached.
-        \Illuminate\Support\Facades\RateLimiter::for('checkout-submit', fn ($request) => array_values(array_filter([
-            \Illuminate\Cache\RateLimiting\Limit::perMinute(5)->by($client($request)),
-            $request->user() ? null : \Illuminate\Cache\RateLimiting\Limit::perHour(config('shop.guest_checkouts_per_hour'))->by('guest-checkout-global'),
-        ])));
+        // The shop-wide hourly guest ceiling is enforced in PublicCheckout and counts created orders only,
+        // so rejected or junk requests cannot use it up and block real guests.
+        \Illuminate\Support\Facades\RateLimiter::for('checkout-submit', fn ($request) => \Illuminate\Cache\RateLimiting\Limit::perMinute(5)->by($client($request)));
         \Illuminate\Support\Facades\RateLimiter::for('catalog', function (\Illuminate\Http\Request $request) use ($client) {
             $secret = (string) config('app.storefront_internal_key');
             if ($request->isMethod('GET') && strlen($secret) >= 32 && hash_equals($secret, (string) $request->header('X-Mya-Storefront-Key'))) {

@@ -8,7 +8,9 @@ use App\Models\InventoryBatch;
 use App\Models\ProductVariant;
 use App\Rules\VietnameseMobileNumber;
 use Illuminate\Contracts\Bus\Dispatcher;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -16,6 +18,8 @@ use Illuminate\Support\Str;
 
 class PublicCheckout
 {
+    private const GUEST_CEILING_KEY = 'guest-checkout-global';
+
     public function __construct(
         private readonly StorefrontSession $session,
         private readonly OrderService $orders,
@@ -127,6 +131,10 @@ class PublicCheckout
             }
             $saved = Cache::get('checkout:quote:'.$r->input('quote_id'));
             abort_unless($saved && hash_equals($saved['principal'], $principal) && hash_equals($saved['input'], $fingerprint), 409, 'Bản tính tiền đã hết hạn hoặc thông tin đã đổi. Hãy kiểm tra lại đơn.');
+            $guest = ! $this->session->customer($r);
+            if ($guest && RateLimiter::tooManyAttempts(self::GUEST_CEILING_KEY, (int) config('shop.guest_checkouts_per_hour'))) {
+                throw new ThrottleRequestsException;
+            }
             $this->assertPhoneHasCapacity($data['receiver_phone']);
             $cart = $this->session->cart($r);
             $cart = \App\Models\Cart::whereKey($cart->id)->lockForUpdate()->firstOrFail();
@@ -154,6 +162,10 @@ class PublicCheckout
                 }
             }
             $cart->touch();
+            if ($guest) {
+                // Only orders that commit count toward the shop-wide guest ceiling.
+                DB::afterCommit(static fn () => RateLimiter::hit(self::GUEST_CEILING_KEY, 3600));
+            }
             if (config('order-notifications.shop_email')) {
                 $orderId = (string) $order->id;
                 DB::afterCommit(static function () use ($orderId): void {

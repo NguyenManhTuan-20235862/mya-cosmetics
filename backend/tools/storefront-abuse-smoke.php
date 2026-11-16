@@ -94,6 +94,38 @@ try {
     $quote = $expect($abuseCall('POST', '/api/v1/checkout/quote', $other), 200, 'Quote other phone')['data']['quote_id'];
     $quoteIds[] = $quote;
     $expect($abuseCall('POST', '/api/v1/checkout', $other + ['request_key' => (string) Str::uuid(), 'quote_id' => $quote]), 201, 'Order for another phone');
+
+    // The shop-wide guest ceiling counts created orders only: rejected requests leave it untouched.
+    $ceilingKey = 'guest-checkout-global';
+    $attempts = RateLimiter::attempts($ceilingKey);
+    $expect($abuseCall('POST', '/api/v1/checkout', []), 422, 'Junk checkout');
+    if (RateLimiter::attempts($ceilingKey) !== $attempts) {
+        throw new RuntimeException('A rejected checkout consumed the guest ceiling.');
+    }
+    if ($attempts === 0) {
+        RateLimiter::hit($ceilingKey, 3600);
+    }
+    config(['shop.guest_checkouts_per_hour' => max(1, $attempts)]);
+    $full = $input + ['receiver_phone' => '09'.str_pad((string) random_int(0, 99999999), 8, '0', STR_PAD_LEFT)];
+    $quote = $expect($abuseCall('POST', '/api/v1/checkout/quote', $full), 200, 'Quote at ceiling')['data']['quote_id'];
+    $quoteIds[] = $quote;
+    $expect($abuseCall('POST', '/api/v1/checkout', $full + ['request_key' => (string) Str::uuid(), 'quote_id' => $quote]), 429, 'Guest order over the ceiling');
+    if ($attempts === 0) {
+        RateLimiter::clear($ceilingKey);
+    }
+
+    // Logging in with a guest cart at the cap plus the same SKU in the account cart caps the sum instead of blocking login.
+    $password = Str::random(24);
+    $customer = (new \App\Models\User)->forceFill(['name' => 'Abuse merge', 'email' => 'abuse-merge-'.$suffix.'@example.test', 'password' => $password, 'role' => 'customer', 'is_active' => true]);
+    $customer->save();
+    $accountCart = \App\Models\Cart::create(['user_id' => $customer->id]);
+    $accountCart->items()->create(['variant_id' => $variant->id, 'quantity' => 3]);
+    $expect($abuseCall('PUT', '/api/v1/cart/items/'.$variant->id, ['quantity' => $maximum]), 200, 'Guest cart at cap');
+    $expect($abuseCall('POST', '/api/v1/customer/login', ['email' => $customer->email, 'password' => $password]), 200, 'Login merging over the cap');
+    $merged = (int) $accountCart->items()->where('variant_id', $variant->id)->value('quantity');
+    if ($merged !== $maximum) {
+        throw new RuntimeException("Merged quantity $merged, expected $maximum.");
+    }
 } finally {
     DB::rollBack();
     Auth::forgetGuards();
@@ -102,4 +134,4 @@ try {
         Cache::forget('checkout:quote:'.$id);
     }
 }
-echo "PASS: quantity capped at $maximum per SKU; $perPhone pending orders per phone (+84/0 forms share it), other phones unaffected; IPv6 limited per /64; DB rolled back.\n";
+echo "PASS: quantity capped at $maximum per SKU (login merge capped, not blocked); guest ceiling counts created orders only; $perPhone pending orders per phone (+84/0 forms share it), other phones unaffected; IPv6 limited per /64; DB rolled back.\n";

@@ -107,11 +107,9 @@ class StorefrontSession
                 if (! $old && ++$count > 100) {
                     throw \Illuminate\Validation\ValidationException::withMessages(['cart' => 'Hợp nhất vượt 100 SKU. Giỏ khách vẫn được giữ; hãy giảm giỏ rồi đăng nhập lại.']);
                 }
-                $quantity = ($old?->quantity ?? 0) + $row->quantity;
-                $maximum = (int) config('shop.max_quantity_per_sku');
-                if ($quantity > $maximum) {
-                    throw \Illuminate\Validation\ValidationException::withMessages(['cart' => "Hợp nhất vượt $maximum sản phẩm/SKU. Giỏ khách vẫn được giữ; hãy giảm số lượng rồi đăng nhập lại."]);
-                }
+                // Cap instead of rejecting: with a small per-SKU limit, a guest cart plus the account
+                // cart often exceed it, and refusing the merge would block the login itself.
+                $quantity = min(($old?->quantity ?? 0) + $row->quantity, (int) config('shop.max_quantity_per_sku'));
                 CartItem::updateOrCreate(['cart_id' => $target->id, 'variant_id' => $row->variant_id], ['quantity' => $quantity]);
             }
             $guest->items()->delete();
