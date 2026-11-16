@@ -58,6 +58,8 @@ class CustomerAuthController extends Controller
         Auth::guard('web')->logout();
         $r->session()->invalidate();
         $r->session()->regenerateToken();
+        // The guest cart/order key must not outlive the signed-in session on a shared device.
+        $this->session->forgetGuest($r);
 
         return response()->noContent();
     }

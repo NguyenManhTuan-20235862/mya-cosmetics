@@ -4,6 +4,8 @@
 
 - Sanctum kiểm tra dấu mật khẩu trong session; phiên cũ bị từ chối sau đổi/reset mật khẩu. Phiên đổi mật khẩu hiện tại được giữ; reset làm phiên đang đăng nhập hết hiệu lực ở request tiếp theo. Phiên legacy thiếu dấu mật khẩu và tài khoản bị khóa phải đăng nhập lại. Token đã cấp bị thu hồi khi đổi/reset mật khẩu.
 - CSP website dùng nonce mới cho từng request, cấm object/iframe và framing từ website khác. HTML/RSC dùng `private, no-store`; các trang render động để nonce khớp script. Cache dữ liệu công khai trong Laravel vẫn hoạt động. CSP admin cần `unsafe-inline`/`unsafe-eval` cho Filament/Livewire/Alpine; không tuyên bố CSP admin đã loại bỏ mọi rủi ro XSS.
+- Chống spam đơn: rate limit tính IPv6 theo dải /64; checkout khách có thêm trần chung `SHOP_GUEST_CHECKOUTS_PER_HOUR` (mặc định 120 đơn/giờ; chỉ đếm đơn khách tạo thành công nên request lỗi/rác không làm cạn trần; khách đã đăng nhập không bị chặn); mỗi SĐT người nhận tối đa `SHOP_PENDING_ORDERS_PER_PHONE` đơn `new` trong 24 giờ (mặc định 3, `+84…` và `0…` tính chung); mỗi SKU trong giỏ tối đa `SHOP_MAX_QTY_PER_SKU` (mặc định 30) để không dò được tồn chính xác; số lượng vượt trần (khi thêm vào giỏ, gộp giỏ lúc đăng nhập, giỏ cũ lưu từ trước, gửi đơn) được tự hạ về trần thay vì báo lỗi. Chưa có CAPTCHA.
+- Các route admin ngoài panel Filament (`/admin/media`, in phiếu, ảnh đơn/đánh giá, tải báo cáo) dùng chung nhóm middleware `auth` + `AuthenticateSession` + `EnsureBackofficeUser` + `RequireBackofficeMfa`; đổi mật khẩu kết thúc phiên cũ trên cả các route này.
 - Có nosniff, DENY framing, referrer policy, permissions policy; bỏ X-Powered-By frontend và ẩn phiên bản nginx. API/admin/Horizon không cache công khai.
 - Ảnh upload được giải mã và tái mã hóa, giới hạn 5 MB/16 triệu pixel, loại bỏ metadata/payload dư; GIF chuyển thành PNG tĩnh, codec GD không hỗ trợ bị từ chối.
 - Production PHP/FPM, Horizon, scheduler chạy `www-data`; frontend chạy `node`.
@@ -41,7 +43,7 @@ Mẫu [Nginx VPS](../docker/nginx/vps.conf.example) dành cho host chạy Nginx 
 
 1. Thay mọi `shop.example.com` và `api.example.com` trong mẫu. Cài fullchain và khóa riêng của chứng chỉ có SAN cho cả hai host. Nếu VPS đã có default vhost trên cổng 80/443, giữ đúng một default cho mỗi địa chỉ và cổng. Lưu bản cấu hình cũ trước khi thay, chạy `sudo nginx -t` rồi mới `sudo systemctl reload nginx`.
 2. Với VPS kết nối trực tiếp, edge dùng địa chỉ TCP client để ghi đè `X-Forwarded-For` và `X-Real-IP`. Đặt `TRUSTED_PROXIES` theo địa chỉ peer Nginx trong Compose thực sự chuyển tới PHP qua `REMOTE_ADDR`. Địa chỉ này có thể là gateway Docker. Xác minh từ mạng khác rằng log ứng dụng ghi đúng IP khách và header tự gửi không thay được IP đó. Nếu có CDN, cấu hình real IP theo CIDR chính thức của CDN trước khi nhận địa chỉ client từ header của họ, xác thực TLS tới origin và giới hạn đường vào origin theo sơ đồ đã chốt.
-3. Để HSTS tắt trong lần chạy đầu. Khi cả hai host và quy trình gia hạn chứng chỉ đã được xác minh, bật dòng HSTS ở cả hai vhost HTTPS với `max-age=300` rồi tăng dần sau khi theo dõi. Giữ phạm vi từng host tới khi rà hết các subdomain. Khi quay lại cấu hình trước, giữ một đường HTTPS hoạt động cho trình duyệt đã ghi nhớ HSTS.
+3. Để HSTS tắt trong lần chạy đầu. Khi cả hai host và quy trình gia hạn chứng chỉ đã được xác minh, bật dòng HSTS ở cả hai vhost HTTPS với `max-age=300` rồi tăng dần sau khi theo dõi (gợi ý 300 → 86400 → 31536000). Giữ phạm vi từng host tới khi rà hết các subdomain. Khi quay lại cấu hình trước, giữ một đường HTTPS hoạt động cho trình duyệt đã ghi nhớ HSTS.
 
 Ví dụ giá trị staging, dùng hostname thực trước khi build:
 
@@ -91,7 +93,8 @@ curl -si -X OPTIONS 'https://api.example.com/api/v1/customer/login' \
 - Tạo `STOREFRONT_INTERNAL_KEY` ngẫu nhiên riêng cho mỗi môi trường, tối thiểu 32 ký tự (ví dụ dùng `openssl rand -hex 32`). Đặt trong `.env` gốc của Compose production. Next.js và Laravel cần nhận cùng giá trị. Không đặt vào biến `NEXT_PUBLIC_*`, URL hoặc log. Khi đổi khóa, triển khai lại cả hai container cùng đợt.
 - Catalog công khai giữ 120 request/phút/IP. GET nội bộ đã xác thực có trần 1200 request/phút cho cả nhóm SSR. Edge Nginx xóa header `X-Mya-Storefront-Key` từ bên ngoài. Nếu dùng edge khác, cấu hình tương đương và đo 429 trên staging trước khi mở public.
 - Login và quên mật khẩu giới hạn riêng theo IP, email chuẩn hóa + IP và email trên nhiều IP. Các khóa giới hạn theo email dùng HMAC để không ghi địa chỉ thô vào cache.
-- Health production trả 503 với `trusted_proxy_config: error` nếu không có danh sách IP/CIDR hợp lệ. Wildcard và CIDR `/0` bị bỏ qua. Kiểm thêm IP khách thực tế từ mạng bên ngoài vì health chỉ xác minh cấu hình.
+- `/api/v1/health` công khai chỉ trả `status` (200 `ok` hoặc 503 `degraded`) và bị giới hạn theo throttle `catalog`. Chi tiết `database`, `redis`, `trusted_proxy_config`, `internal_key_config` chỉ trả khi request gửi đúng header `X-Mya-Storefront-Key`.
+- Health production trả 503 (chi tiết `trusted_proxy_config: error`) nếu không có danh sách IP/CIDR hợp lệ, và 503 (`internal_key_config: error`) nếu `STOREFRONT_INTERNAL_KEY` ngắn hơn 32 ký tự. Wildcard và CIDR `/0` bị bỏ qua. Kiểm thêm IP khách thực tế từ mạng bên ngoài vì health chỉ xác minh cấu hình.
 
 ## Triển khai MFA cho trang quản trị
 
@@ -104,8 +107,10 @@ curl -si -X OPTIONS 'https://api.example.com/api/v1/customer/login' \
 
 ```sh
 docker compose exec -T php php tools/storefront-http-smoke.php
+docker compose exec -T php php tools/storefront-abuse-smoke.php
 docker compose exec -T php php tools/security-smoke.php
 docker compose exec -T php php tools/email-verification-smoke.php
+docker compose exec -T php php tools/admin-route-session-smoke.php
 docker compose exec -T php php tools/admin-page-smoke.php
 docker compose exec -T php composer audit
 cd frontend
