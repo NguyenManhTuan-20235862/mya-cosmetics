@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { isolateCatalogGuest } from './catalog-guest.mjs';
+
+// A fresh receiver phone keeps repeated local runs under the pending-orders-per-phone limit.
+const syntheticPhone = () => `09${String(randomInt(100_000_000)).padStart(8, '0')}`;
 
 test('checkout validation returns exactly one request ID', async ({ page, baseURL }) => {
   const apiOrigin = `http://localhost:${process.env.MYA_E2E_API_PORT || '8080'}`;
@@ -81,7 +84,7 @@ test('guest cart survives registration from checkout and returns to the receiver
   expect((await cart.json()).data.entries.map(entry => entry.quantity)).toEqual([2]);
 
   await receiver.fill('Khách kiểm thử');
-  await page.getByLabel('Số điện thoại').fill('0901234567');
+  await page.getByLabel('Số điện thoại').fill(syntheticPhone());
   await page.getByLabel('Tỉnh / thành phố').selectOption({ label: 'Hồ Chí Minh' });
   await page.getByLabel('Phường / xã').fill('Phường kiểm thử');
   await page.getByLabel('Số nhà, tên đường').fill('1 Đường kiểm thử');
@@ -280,7 +283,7 @@ test('customer logs in, adds a SKU and receives one order for simultaneous check
   await page.getByRole('button', { name: 'Tiếp tục đặt hàng' }).click();
 
   await page.getByLabel('Họ và tên người nhận').fill('Khách kiểm thử CI');
-  await page.getByLabel('Số điện thoại').fill('0901234567');
+  await page.getByLabel('Số điện thoại').fill(syntheticPhone());
   await page.getByLabel('Tỉnh / thành phố').selectOption({ label: 'Hồ Chí Minh' });
   await page.getByLabel('Phường / xã').fill('Phường kiểm thử');
   await page.getByLabel('Số nhà, tên đường').fill('1 Đường kiểm thử');

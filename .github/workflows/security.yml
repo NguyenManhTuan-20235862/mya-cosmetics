@@ -53,7 +53,9 @@ jobs:
           docker compose exec -T php php artisan db:seed --force
           docker compose exec -T php php artisan storage:initialize
           docker compose exec -T php php tools/storefront-http-smoke.php
+          docker compose exec -T php php tools/storefront-abuse-smoke.php
           docker compose exec -T php php tools/security-smoke.php
+          docker compose exec -T php php tools/admin-route-session-smoke.php
           docker compose exec -T php php tools/foundation-smoke.php
           docker compose exec -T php php tools/admin-page-smoke.php
           docker compose exec -T php php tools/order-smoke.php
