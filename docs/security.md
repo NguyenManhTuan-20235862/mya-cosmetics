@@ -41,7 +41,7 @@ Mẫu [Nginx VPS](../docker/nginx/vps.conf.example) dành cho host chạy Nginx 
 
 1. Thay mọi `shop.example.com` và `api.example.com` trong mẫu. Cài fullchain và khóa riêng của chứng chỉ có SAN cho cả hai host. Nếu VPS đã có default vhost trên cổng 80/443, giữ đúng một default cho mỗi địa chỉ và cổng. Lưu bản cấu hình cũ trước khi thay, chạy `sudo nginx -t` rồi mới `sudo systemctl reload nginx`.
 2. Với VPS kết nối trực tiếp, edge dùng địa chỉ TCP client để ghi đè `X-Forwarded-For` và `X-Real-IP`. Đặt `TRUSTED_PROXIES` theo địa chỉ peer Nginx trong Compose thực sự chuyển tới PHP qua `REMOTE_ADDR`. Địa chỉ này có thể là gateway Docker. Xác minh từ mạng khác rằng log ứng dụng ghi đúng IP khách và header tự gửi không thay được IP đó. Nếu có CDN, cấu hình real IP theo CIDR chính thức của CDN trước khi nhận địa chỉ client từ header của họ, xác thực TLS tới origin và giới hạn đường vào origin theo sơ đồ đã chốt.
-3. Để HSTS tắt trong lần chạy đầu. Khi cả hai host và quy trình gia hạn chứng chỉ đã được xác minh, bật dòng HSTS ở cả hai vhost HTTPS với `max-age=300` rồi tăng dần sau khi theo dõi. Giữ phạm vi từng host tới khi rà hết các subdomain. Khi quay lại cấu hình trước, giữ một đường HTTPS hoạt động cho trình duyệt đã ghi nhớ HSTS.
+3. Để HSTS tắt trong lần chạy đầu. Khi cả hai host và quy trình gia hạn chứng chỉ đã được xác minh, bật dòng HSTS ở cả hai vhost HTTPS với `max-age=300` rồi tăng dần sau khi theo dõi (gợi ý 300 → 86400 → 31536000). Giữ phạm vi từng host tới khi rà hết các subdomain. Khi quay lại cấu hình trước, giữ một đường HTTPS hoạt động cho trình duyệt đã ghi nhớ HSTS.
 
 Ví dụ giá trị staging, dùng hostname thực trước khi build:
 

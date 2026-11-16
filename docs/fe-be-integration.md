@@ -67,7 +67,7 @@ Admin và customer dùng cookie phiên và CSRF riêng. Có thể kiểm tra hai
 6. Staff/admin xác nhận → FEFO trừ kho và coupon consume cùng transaction. Chưa chốt phí hoặc hết kho/lượt mã thì giữ đơn mới, báo lỗi.
 7. Khách xem trạng thái ở đơn thành công/lịch sử. Các dòng bị tách theo lô được gộp khi hiển thị. Sau `delivered`, customer gửi đánh giá; staff duyệt ở admin.
 
-Guest không dùng coupon/điểm. Tài khoản mới không tự nhận đơn guest cũ. Đơn guest đọc được bằng cookie đã đặt trong tối đa 30 ngày; mất cookie không thể lấy lại chỉ bằng mã/SĐT. Đây là giới hạn kỹ thuật của v1, chưa có luồng xác minh số điện thoại.
+Guest không dùng coupon/điểm. Tài khoản mới không tự nhận đơn guest cũ. Đơn guest đọc được bằng cookie đã đặt trong tối đa 7 ngày; cookie `mya_guest` bị xóa khi đăng xuất và sau khi đăng nhập/đăng ký gộp giỏ, nên trên máy dùng chung người sau không xem được giỏ/đơn guest trước đó; mất cookie không thể lấy lại chỉ bằng mã/SĐT. Đây là giới hạn kỹ thuật của v1, chưa có luồng xác minh số điện thoại.
 
 Khóa checkout unique theo chủ + UUID; cùng key/nội dung trả lại đơn đã lưu kể cả quote hết hạn, khác nội dung trả 409. Khi timeout/500, giữ giỏ và cùng key, không tuyên bố chắc chắn thất bại. Khi tải lại checkout, API tra cứu kết quả theo key và chủ. Sau thành công chỉ trừ các lượng đã duyệt khỏi giỏ, giữ lượng thêm sau đó.
 

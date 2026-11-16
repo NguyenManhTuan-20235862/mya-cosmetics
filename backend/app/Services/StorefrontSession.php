@@ -117,5 +117,13 @@ class StorefrontSession
             $guest->delete();
             $target->touch();
         }, 3);
+        // The guest cart now belongs to the account; stop linking this device to the old guest key.
+        $this->forgetGuest($r);
+    }
+
+    public function forgetGuest(Request $r): void
+    {
+        $r->attributes->remove('storefront_secret');
+        Cookie::queue(Cookie::forget('mya_guest', '/', config('session.domain')));
     }
 }
