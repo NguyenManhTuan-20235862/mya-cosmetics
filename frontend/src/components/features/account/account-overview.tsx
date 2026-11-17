@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { Icon } from '@/components/ui/icon';
-import { accountSections, type AccountSection } from '@/lib/account-navigation';
 import { useAccountPreview, type Customer } from './account-context';
 import { EmailVerificationBanner } from './email-verification';
 
@@ -18,29 +17,22 @@ function focusError(form: HTMLFormElement, errors: Record<string, string>) {
 }
 
 export function LiveOverview() {
-  const { user, addresses, wishlist, refresh, exitDemo } = useAccountPreview();
+  const { user, addresses, wishlist, refresh } = useAccountPreview();
   if (!user) return null;
-  const counts: Record<AccountSection, number | undefined> = {
-    '/tai-khoan/don-hang': user.orders_count,
-    '/tai-khoan/dia-chi': user.addresses_count ?? addresses.length,
-    '/tai-khoan/yeu-thich': user.wishlist_count ?? wishlist.length,
-  };
+  const cards = [
+    { href: '/tai-khoan/don-hang', count: user.orders_count, label: 'Đơn hàng', action: user.orders_count === 0 ? 'Xem lịch sử đơn hàng' : 'Theo dõi đơn hàng' },
+    { href: '/tai-khoan/dia-chi', count: user.addresses_count ?? addresses.length, label: 'Địa chỉ', action: (user.addresses_count ?? addresses.length) === 0 ? 'Thêm địa chỉ đầu tiên' : 'Quản lý địa chỉ' },
+    { href: '/tai-khoan/yeu-thich', count: user.wishlist_count ?? wishlist.length, label: 'Yêu thích', action: (user.wishlist_count ?? wishlist.length) === 0 ? 'Xem danh sách yêu thích' : 'Xem sản phẩm đã lưu' },
+  ];
   return <section className="account-overview" aria-label="Tổng quan tài khoản">
-    <div className="account-overview-header">
-      <p className="account-greeting">Chào {user.name}!</p>
-      <div className="account-overview-actions">
-        <a className="text-link account-signout" href="#profile-title">Hồ sơ</a>
-        <button type="button" className="text-link account-signout" onClick={exitDemo}>Đăng xuất</button>
-      </div>
-    </div>
-    <nav className="account-summary-links" aria-label="Điều hướng tài khoản">
-      {accountSections.map(([href, { label }]) => <Link key={href} href={href}>
-        <span>{label}</span>
-        <span className="account-summary-count">{counts[href] ?? '—'}</span>
-        <Icon name="chevron" width="16" height="16" />
-      </Link>)}
-    </nav>
+    <p className="account-greeting">Chào {user.name}, chúc bạn một ngày thật đẹp.</p>
     {user.email_verified === false && <EmailVerificationBanner email={user.email} onVerified={() => { void refresh?.(); }} />}
+    <div className="account-shortcuts account-stat-cards">{cards.map(card => <Link key={card.href} href={card.href}>
+      <strong className="account-stat-value">{card.count ?? '—'}</strong>
+      <span className="account-stat-label">{card.label}</span>
+      <span className="account-stat-action">{card.action}<Icon name="chevron" /></span>
+    </Link>)}</div>
+    {(user.wishlist_count ?? wishlist.length) === 0 && <p className="account-discovery">Chưa có lựa chọn yêu thích? <Link href="/products">Khám phá sản phẩm</Link></p>}
     <div className="account-form-sections">
       <ProfileForm key={user.id} user={user} refresh={refresh} />
       <PasswordForm />
@@ -79,7 +71,7 @@ function ProfileForm({ user, refresh }: { user: Customer; refresh?: () => Promis
     } finally { submitting.current = false; setBusy(false); }
   }
   return <section className="account-form-section" aria-labelledby="profile-title">
-    <h2 id="profile-title" tabIndex={-1}>Hồ sơ</h2>
+    <h2 id="profile-title">Hồ sơ</h2>
     <p className="account-section-description">Thông tin hồ sơ và số điện thoại để liên hệ với bạn. Địa chỉ nhận hàng được quản lý trong Sổ địa chỉ.</p>
     <form noValidate onSubmit={submit} aria-busy={busy} className="account-profile-form">
       <div className="checkout-field">
