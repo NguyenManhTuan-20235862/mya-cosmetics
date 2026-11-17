@@ -345,7 +345,7 @@ test('populated account, ownership and expired sessions', async ({ page, browser
   await page.goto('/tai-khoan/don-hang');
   await expect(main.getByRole('link', { name: 'Đăng nhập', exact: true })).toBeVisible();
   await expect(main.getByText(orders[0].order_code, { exact: true })).toHaveCount(0);
-  await expect(header).toBeVisible();
+  await expect(page.locator('.site-header')).toBeVisible();
 });
 
 test('account authentication forms pass axe on mobile and desktop', async ({ page, baseURL }) => {
