@@ -31,7 +31,14 @@ class PublicCatalogController {
             ]);
         }
 
-        return response()->json($this->cached('products', $filters, fn () => $catalog->products($filters)));
+        $read = fn () => $catalog->products($filters);
+        // Free-text searches are rarely repeated within the cache TTL; caching each one only lets
+        // arbitrary queries fill Redis. Searches read the trigram-indexed tables directly.
+        if (trim($filters['q'] ?? '') !== '') {
+            return response()->json($read());
+        }
+
+        return response()->json($this->cached('products', $filters, $read));
     }
     public function hydrate(Request $r,PublicCatalog $s){$d=$r->validate(['ids'=>'present|array|max:100','ids.*'=>'required|uuid']);return response()->json(['data'=>$s->hydrate($d['ids'])]);}
 }

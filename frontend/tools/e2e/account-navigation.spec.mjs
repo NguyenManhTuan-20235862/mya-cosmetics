@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
 import { test } from './isolated-test.mjs';
 import { readFile } from 'node:fs/promises';
@@ -40,6 +40,9 @@ test('account entry points return a guest to the requested section', async ({ pa
   page.on('pageerror', error => browserErrors.push(error.message));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/tai-khoan/xac-minh-email');
+  await expect(page.getByRole('region', { name: 'Xác minh email', exact: true }).getByRole('alert'))
+    .toHaveText('Liên kết xác minh không đầy đủ. Hãy mở lại liên kết trong email.');
   await page.goto('/tai-khoan');
 
   const main = page.getByRole('main');
@@ -111,6 +114,8 @@ test('account entry points return a guest to the requested section', async ({ pa
   await expect(summaryLinks).toHaveCount(3);
   await expect(menu.locator('.account-summary-count')).toHaveText(['0', '0', '0']);
   const favorite = menu.getByRole('link', { name: /Yêu thích/ });
+  const resendVerification = main.getByRole('button', { name: 'Gửi lại email xác minh' });
+  await expect(resendVerification).toBeVisible();
   const profileLink = main.getByRole('link', { name: 'Hồ sơ', exact: true });
   const profileTitle = main.getByRole('heading', { name: 'Hồ sơ', exact: true });
   const header = page.locator('.site-header');
@@ -127,6 +132,8 @@ test('account entry points return a guest to the requested section', async ({ pa
   });
   await page.keyboard.press('Tab');
   await expect(main.getByLabel('Họ và tên', { exact: true })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(resendVerification).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(favorite).toBeFocused();
 
@@ -255,9 +262,10 @@ test('populated account, ownership and expired sessions', async ({ page, browser
   }
   const sku = products[0].variants.find(variant => variant.sku === 'CI-E2E-01');
   const orders = [];
+  const checkoutPhone = `09${String(randomInt(100_000_000)).padStart(8, '0')}`;
   for (let index = 0; index < 2; index++) {
     expect((await api('PUT', `cart/items/${sku.id}`, { quantity: 1 })).ok()).toBeTruthy();
-    const data = { ...addressFields, items: [{ variant_id: sku.id, quantity: 1 }] };
+    const data = { ...addressFields, receiver_phone: checkoutPhone, items: [{ variant_id: sku.id, quantity: 1 }] };
     const quote = await api('POST', 'checkout/quote', data);
     expect(quote.ok()).toBeTruthy();
     const confirmed = await api('POST', 'checkout', { ...data, quote_id: (await quote.json()).data.quote_id, request_key: randomUUID() });

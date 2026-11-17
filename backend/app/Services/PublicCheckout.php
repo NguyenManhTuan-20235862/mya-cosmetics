@@ -8,7 +8,9 @@ use App\Models\InventoryBatch;
 use App\Models\ProductVariant;
 use App\Rules\VietnameseMobileNumber;
 use Illuminate\Contracts\Bus\Dispatcher;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -16,6 +18,8 @@ use Illuminate\Support\Str;
 
 class PublicCheckout
 {
+    private const GUEST_CEILING_KEY = 'guest-checkout-global';
+
     public function __construct(
         private readonly StorefrontSession $session,
         private readonly OrderService $orders,
@@ -55,12 +59,16 @@ class PublicCheckout
         }
         usort($data['items'], fn ($a, $b) => strcmp($a['variant_id'], $b['variant_id']));
         foreach ($data['items'] as &$item) {
-            $item['quantity'] = (int) $item['quantity'];
+            // Above the per-SKU cap is lowered to the cap, matching the cart.
+            $item['quantity'] = min((int) $item['quantity'], StorefrontCartService::maximum());
         }
         unset($item);
         $u = $this->session->customer($r);
         if (! empty($data['coupon_code']) && ! $u) {
             $this->orders->invalid('Khách vãng lai chưa được sử dụng coupon.', 'coupon_code');
+        }
+        if (! empty($data['coupon_code']) && config('shop.coupons_require_verified_email') && ! $u->hasVerifiedEmail()) {
+            $this->orders->invalid('Hãy xác minh email tài khoản trước khi dùng mã giảm giá.', 'coupon_code');
         }
 
         return $data;
@@ -127,6 +135,11 @@ class PublicCheckout
             }
             $saved = Cache::get('checkout:quote:'.$r->input('quote_id'));
             abort_unless($saved && hash_equals($saved['principal'], $principal) && hash_equals($saved['input'], $fingerprint), 409, 'Bản tính tiền đã hết hạn hoặc thông tin đã đổi. Hãy kiểm tra lại đơn.');
+            $guest = ! $this->session->customer($r);
+            if ($guest && RateLimiter::tooManyAttempts(self::GUEST_CEILING_KEY, (int) config('shop.guest_checkouts_per_hour'))) {
+                throw new ThrottleRequestsException;
+            }
+            $this->assertPhoneHasCapacity($data['receiver_phone']);
             $cart = $this->session->cart($r);
             $cart = \App\Models\Cart::whereKey($cart->id)->lockForUpdate()->firstOrFail();
             foreach ($data['items'] as $item) {
@@ -141,7 +154,7 @@ class PublicCheckout
             $this->audit->record($u, 'order.website_created', $order, ['status' => 'new', 'subtotal' => $order->subtotal, 'total' => $order->total]);
             DB::table('checkout_requests')->insert(['principal_hash' => $principal, 'request_key' => $key, 'fingerprint' => $fingerprint, 'order_id' => $order->id, 'created_at' => now(), 'updated_at' => now()]);
             if (! $u) {
-                DB::table('guest_order_access')->insert(['order_id' => $order->id, 'secret_hash' => hash('sha256', $this->session->secret($r)), 'expires_at' => now()->addDays(30)]);
+                DB::table('guest_order_access')->insert(['order_id' => $order->id, 'secret_hash' => hash('sha256', $this->session->secret($r)), 'expires_at' => now()->addDays(7)]);
             }
             foreach ($data['items'] as $item) {
                 $row = $cart->items()->where('variant_id', $item['variant_id'])->firstOrFail();
@@ -153,6 +166,10 @@ class PublicCheckout
                 }
             }
             $cart->touch();
+            if ($guest) {
+                // Only orders that commit count toward the shop-wide guest ceiling.
+                DB::afterCommit(static fn () => RateLimiter::hit(self::GUEST_CEILING_KEY, 3600));
+            }
             if (config('order-notifications.shop_email')) {
                 $orderId = (string) $order->id;
                 DB::afterCommit(static function () use ($orderId): void {
@@ -166,6 +183,22 @@ class PublicCheckout
 
             return $order->refresh();
         }, 3);
+    }
+
+    /** Bounds unconfirmed website orders per receiver phone; called inside the checkout transaction. */
+    private function assertPhoneHasCapacity(string $phone): void
+    {
+        // +84xxxxxxxxx and 0xxxxxxxxx are the same subscriber.
+        $local = preg_replace('/^\+84/', '0', $phone);
+        $variants = [$local, '+84'.substr($local, 1)];
+        DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?,0))', ['checkout-phone:'.$local]);
+        $pending = Order::whereIn('receiver_phone', $variants)
+            ->where('status', 'new')
+            ->where('created_at', '>=', now()->subDay())
+            ->count();
+        if ($pending >= (int) config('shop.pending_orders_per_phone')) {
+            $this->orders->invalid('Số điện thoại này đã có nhiều đơn đang chờ shop xác nhận. Shop sẽ liên hệ lại; nếu cần gấp, hãy gửi yêu cầu tư vấn.', 'receiver_phone');
+        }
     }
 
     public function result(Request $request, string $key): Order

@@ -13,6 +13,8 @@ function httpCall(string $method,string $path,array $data=[],bool $csrf=true){gl
     $r=Request::create('http://localhost:8080'.$path,$method,[],$cookies,[],$server,json_encode($data));
     $response=$kernel->handle($r);foreach($response->headers->getCookies() as $cookie)$cookies[$cookie->getName()]=$cookie->getValue();$kernel->terminate($r,$response);return $response;
 }
+// A forgotten cookie still arrives encrypted (with an empty value and a past expiry).
+function guestCookieValue():string{global $cookies;if(empty($cookies['mya_guest']))return '';return \Illuminate\Cookie\CookieValuePrefix::remove(\Illuminate\Support\Facades\Crypt::decryptString($cookies['mya_guest']));}
 function httpExpect($response,int $status){if($response->getStatusCode()!==$status)throw new RuntimeException('Expected '.$status.', got '.$response->getStatusCode().': '.$response->getContent());}
 DB::beginTransaction();
 $quoteId=null;
@@ -44,6 +46,7 @@ try{
     httpExpect(httpCall('GET','/api/v1/checkout/requests/'.$key),200);$original=$cookies;$cookies=[];httpExpect(httpCall('GET','/api/v1/orders/'.$orderId),404);$cookies=$original;
     $email='http-'.bin2hex(random_bytes(5)).'@example.test';$password=bin2hex(random_bytes(20));
     httpExpect(httpCall('POST','/api/v1/customer/register',['name'=>'HTTP smoke','email'=>$email,'password'=>$password,'password_confirmation'=>$password,'role'=>'admin']),201);
+    if(guestCookieValue()!=='')throw new RuntimeException('Guest cookie kept after registration merged the guest cart.');
     $me=httpCall('GET','/api/v1/customer/me');httpExpect($me,200);
     $profile=json_decode($me->getContent(),true)['data'];if($profile['orders_count']!==0 || $profile['addresses_count']!==0 || $profile['wishlist_count']!==0)throw new RuntimeException('Profile counts incorrect.');
     httpExpect(httpCall('PATCH','/api/v1/customer/me',['name'=>'Updated profile','phone'=>'090 123 4567']),422);
@@ -57,7 +60,7 @@ try{
     httpExpect(httpCall('GET','/api/v1/orders/'.$orderId),404);
     $cart=httpCall('GET','/api/v1/cart');httpExpect($cart,200);if(json_decode($cart->getContent(),true)['data']['entries'][0]['quantity']!==1)throw new RuntimeException('HTTP guest merge failed');
     httpExpect(httpCall('GET','/api/v1/cart'),200);httpExpect(httpCall('GET','/api/v1/customer/addresses'),200);
-    httpExpect(httpCall('POST','/api/v1/customer/logout'),204);$guestMe=httpCall('GET','/api/v1/customer/me');httpExpect($guestMe,200);if(json_decode($guestMe->getContent(),true)['data']!==null)throw new RuntimeException('Guest profile exposed.');
+    httpExpect(httpCall('POST','/api/v1/customer/logout'),204);if(guestCookieValue()!=='')throw new RuntimeException('Guest cookie kept after logout.');httpExpect(httpCall('GET','/api/v1/orders/'.$orderId),404);$guestMe=httpCall('GET','/api/v1/customer/me');httpExpect($guestMe,200);if(json_decode($guestMe->getContent(),true)['data']!==null)throw new RuntimeException('Guest profile exposed.');
     httpExpect(httpCall('GET','/sanctum/csrf-cookie'),204);httpExpect(httpCall('POST','/api/v1/customer/login',['email'=>$email,'password'=>$password]),200);
     httpExpect(httpCall('GET','/api/v1/customer/me'),200);
     $deviceOne=$cookies;$cookies=[];httpExpect(httpCall('GET','/sanctum/csrf-cookie'),204);
@@ -76,5 +79,10 @@ try{
     $u->fresh()->forceFill(['is_active'=>true])->save();
     $admin=\App\Models\User::where('role','admin')->firstOrFail();httpExpect(httpCall('GET','/sanctum/csrf-cookie'),204);
     httpExpect(httpCall('POST','/api/v1/customer/login',['email'=>$admin->email,'password'=>'not-admin-password']),422);
-    echo "PASS: HTTP checkout/isolation/CSRF, role/session/login/logout, two-device password revocation, reset revokes current session, inactive account revoked; DB rolled back\n";
+    echo "PASS: HTTP checkout/isolation/CSRF, role/session/login/logout, two-device password revocation, reset revokes current session, inactive account revoked, guest cookie cleared on merge/logout; DB rolled back\n";
 }finally{DB::rollBack();Auth::forgetGuards();app('session')->driver()->invalidate();if($quoteId)\Illuminate\Support\Facades\Cache::forget('checkout:quote:'.$quoteId);}
+// Public cache is skipped inside transactions, so check search caching after the rollback (read-only GETs, 30 s TTL).
+$cacheKeys=fn()=>count(\Illuminate\Support\Facades\Cache::getStore()->connection()->keys('*public:catalog:*'));$beforeSearch=$cacheKeys();
+httpExpect(httpCall('GET','/api/v1/products?q='.bin2hex(random_bytes(4))),200);httpExpect(httpCall('GET','/api/v1/products?per_page=7&page='.random_int(2,99999)),200);
+if($cacheKeys()!==$beforeSearch+1)throw new RuntimeException('Free-text search was cached or the plain listing was not.');
+echo "PASS: free-text product searches bypass the public cache; plain listings are cached\n";

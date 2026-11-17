@@ -107,15 +107,22 @@ class StorefrontSession
                 if (! $old && ++$count > 100) {
                     throw \Illuminate\Validation\ValidationException::withMessages(['cart' => 'Hợp nhất vượt 100 SKU. Giỏ khách vẫn được giữ; hãy giảm giỏ rồi đăng nhập lại.']);
                 }
-                $quantity = ($old?->quantity ?? 0) + $row->quantity;
-                if ($quantity > 999) {
-                    throw \Illuminate\Validation\ValidationException::withMessages(['cart' => 'Hợp nhất vượt 999 sản phẩm/SKU. Giỏ khách vẫn được giữ.']);
-                }
+                // Cap instead of rejecting: with a small per-SKU limit, a guest cart plus the account
+                // cart often exceed it, and refusing the merge would block the login itself.
+                $quantity = min(($old?->quantity ?? 0) + $row->quantity, (int) config('shop.max_quantity_per_sku'));
                 CartItem::updateOrCreate(['cart_id' => $target->id, 'variant_id' => $row->variant_id], ['quantity' => $quantity]);
             }
             $guest->items()->delete();
             $guest->delete();
             $target->touch();
         }, 3);
+        // The guest cart now belongs to the account; stop linking this device to the old guest key.
+        $this->forgetGuest($r);
+    }
+
+    public function forgetGuest(Request $r): void
+    {
+        $r->attributes->remove('storefront_secret');
+        Cookie::queue(Cookie::forget('mya_guest', '/', config('session.domain')));
     }
 }

@@ -7,7 +7,7 @@ import { accountAuthHref, accountSection, accountSections } from '@/lib/account-
 import { useAccountPreview } from './account-context';
 
 const accountHome = '/tai-khoan';
-const authPages = new Set(['/tai-khoan/dang-nhap', '/tai-khoan/dang-ky', '/tai-khoan/quen-mat-khau', '/tai-khoan/dat-lai-mat-khau']);
+const authPages = new Set(['/tai-khoan/dang-nhap', '/tai-khoan/dang-ky', '/tai-khoan/quen-mat-khau', '/tai-khoan/dat-lai-mat-khau', '/tai-khoan/xac-minh-email']);
 const navigation = [[accountHome, 'Tổng quan'], ...accountSections.map(([href, section]) => [href, section.label])];
 
 export function AccountFrame({ children }: { children: ReactNode }) {

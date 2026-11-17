@@ -33,6 +33,7 @@ Nếu DB chưa có sản phẩm, trạng thái trống là đúng. Dữ liệu d
 | `/tai-khoan` | Hồ sơ, đổi mật khẩu và các tiện ích tài khoản |
 | `/tai-khoan/dang-nhap`, `/tai-khoan/dang-ky` | Đăng nhập/đăng ký customer |
 | `/tai-khoan/quen-mat-khau`, `/tai-khoan/dat-lai-mat-khau` | Khôi phục mật khẩu; cần SMTP thật khi deploy |
+| `/tai-khoan/xac-minh-email` | Mở từ link trong email xác minh, không cần đăng nhập ([email.md](email.md)) |
 | `/tai-khoan/dia-chi` | Sổ địa chỉ và địa chỉ mặc định |
 | `/tai-khoan/yeu-thich` | Wishlist của customer |
 | `/tai-khoan/don-hang`, `/tai-khoan/don-hang/[id]` | Lịch sử/chi tiết đơn của chính customer |
@@ -73,7 +74,7 @@ Khi API trả lỗi, tra `X-Request-ID` trong access log Nginx và sự kiện L
 6. Staff/admin xác nhận → FEFO trừ kho và coupon consume cùng transaction. Chưa chốt phí hoặc hết kho/lượt mã thì giữ đơn mới, báo lỗi.
 7. Khách xem trạng thái ở đơn thành công/lịch sử. Các dòng bị tách theo lô được gộp khi hiển thị. Sau `delivered`, customer gửi đánh giá; staff duyệt ở admin.
 
-Guest không dùng coupon/điểm. Tài khoản mới không tự nhận đơn guest cũ. Đơn guest đọc được bằng cookie đã đặt trong tối đa 30 ngày; mất cookie không thể lấy lại chỉ bằng mã/SĐT. Đây là giới hạn kỹ thuật của v1, chưa có luồng xác minh số điện thoại.
+Guest không dùng coupon/điểm. Tài khoản mới không tự nhận đơn guest cũ. Đơn guest đọc được bằng cookie đã đặt trong tối đa 7 ngày; cookie `mya_guest` bị xóa khi đăng xuất và sau khi đăng nhập/đăng ký gộp giỏ, nên trên máy dùng chung người sau không xem được giỏ/đơn guest trước đó; mất cookie không thể lấy lại chỉ bằng mã/SĐT. Đây là giới hạn kỹ thuật của v1, chưa có luồng xác minh số điện thoại.
 
 Khóa checkout unique theo chủ + UUID; cùng key/nội dung trả lại đơn đã lưu kể cả quote hết hạn, khác nội dung trả 409. Khi timeout/500, giữ giỏ và cùng key, không tuyên bố chắc chắn thất bại. Khi tải lại checkout, API tra cứu kết quả theo key và chủ. Sau thành công chỉ trừ các lượng đã duyệt khỏi giỏ, giữ lượng thêm sau đó.
 
@@ -101,7 +102,9 @@ Tất cả path bên dưới nằm trong `/api/v1`.
 | POST | checkout/quote; checkout | Session, CSRF, rate limit, kiểm tra chủ/giỏ/quote |
 | GET | orders/{uuid}; checkout/requests/{key} | Chính customer hoặc guest có cookie quyền |
 | POST | customer/register, login, logout, forgot, reset | Cookie/CSRF; role customer do server đặt |
-| GET / PATCH | customer/me | Chính customer |
+| POST | customer/verify | Link xác minh ký HMAC, hết hạn sau `AUTH_VERIFICATION_EXPIRE` phút; không cần đăng nhập |
+| POST | customer/email/verification-notification | Chính customer; 3 lần/10 phút mỗi tài khoản |
+| GET / PATCH | customer/me | Chính customer; có `email_verified` |
 | PUT | customer/password | Mật khẩu hiện tại + confirmation |
 | GET / POST | customer/addresses | Chính customer |
 | PUT / DELETE | customer/addresses/{id} | Scope chủ trước khi thao tác |
@@ -161,7 +164,7 @@ Không công bố cam kết giao nhanh/hoàn tiền/chất lượng khi chưa đ
 ## Trước khi lên VPS
 
 - Domain frontend/API cùng parent domain, HTTPS, `SESSION_DOMAIN=.your-domain`, secure cookie, Sanctum hosts, CORS origin cụ thể. Chuyển tiếp Host/protocol và chỉ tin proxy thực.
-- Cấu hình SMTP (`MAIL_MAILER=smtp`, host/port/credentials/from) và `FRONTEND_URL` để link reset đúng shop. Local mail dùng log; chưa gửi mail ra dịch vụ bên ngoài.
+- Cấu hình SMTP (`MAIL_MAILER=smtp`, host/port/credentials/from) và `FRONTEND_URL` để link đặt lại mật khẩu và link xác minh email đúng shop, rồi chạy `php artisan shop:mail-test <email>`. Hướng dẫn chi tiết trong [email.md](email.md). Local mail dùng log.
 - Đặt `SHOP_NEW_ORDER_EMAIL` trong `backend/.env` để bật email báo đơn mới. Đặt `APP_URL` thành địa chỉ backend mà nhân viên dùng để mở admin. Nạp lại cấu hình và khởi động lại Horizon sau khi đổi các biến này. Tác vụ gửi thử tối đa 3 lần và dùng cache để tránh gửi lại sau khi mailer báo thành công. Nếu không đưa được tác vụ vào hàng đợi, lỗi được ghi log và đơn vẫn nằm trong tab **Mới**. Với lỗi gửi hết lượt thử, kiểm tra failed jobs của Horizon và thử lại sau khi xử lý nguyên nhân.
 - R2/public ảnh và bucket riêng private cho CSV/ảnh review; không gắn public domain cho bucket có ảnh review riêng tư; endpoint/public URL/browser remotePatterns đúng domain. Backup PostgreSQL, thử migration trên bản sao, kiểm tra Horizon/scheduler.
 - Chủ shop nhập catalog thật, duyệt chính sách/địa chỉ/kênh liên hệ. Nghiệm thu browser với tài khoản customer và admin riêng, kiểm tra layout mobile và tình huống mất mạng.

@@ -109,6 +109,11 @@ textarea:focus-visible, select:focus-visible { outline: 2px solid var(--rose); o
 .account-summary-count { min-width: 2ch; color: var(--muted); text-align: end; font-variant-numeric: tabular-nums; }
 .account-summary-links svg { color: var(--rose-dark); }
 #profile-title { scroll-margin-top: 16px; }
+.account-verify-banner { display: grid; gap: 10px; justify-items: start; padding: 18px 20px; border: 1px solid #ecd3a8; border-radius: 8px; background: #fdf7ec; }
+.account-verify-banner h2 { margin: 0; font-size: 15px; }
+.account-verify-banner p { margin: 0; font-size: 13px; }
+.account-verify-banner .auth-notice { margin-top: 0; }
+.account-verify-banner .button:disabled { opacity: .65; cursor: not-allowed; }
 .account-form-sections { max-width: 640px; display: grid; gap: 44px; margin-top: 36px; }
 .account-form-section h2 { font-size: 26px; margin: 0 0 8px; }
 .account-section-description { font-size: 14px; line-height: 1.7; color: var(--muted); margin: 0 0 24px; }

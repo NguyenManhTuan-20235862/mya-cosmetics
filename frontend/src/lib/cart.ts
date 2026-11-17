@@ -1,6 +1,7 @@
 import type { Product } from '@/types/catalog';
 export const CART_KEY = 'mya.cart.preview.v1';
-export const MAX_QUANTITY = 999;
+// Keep equal to backend config('shop.max_quantity_per_sku') (SHOP_MAX_QTY_PER_SKU, default 30).
+export const MAX_QUANTITY = 30;
 export const cartQuantityLimit = (variant?: Product['variants'][number] | null) =>
   variant?.stock_status === 'in' || variant?.stock_status === 'low' ? Math.min(MAX_QUANTITY, variant.previewStock ?? MAX_QUANTITY) : 0;
 export type CartEntry = { variantId: string; quantity: number };

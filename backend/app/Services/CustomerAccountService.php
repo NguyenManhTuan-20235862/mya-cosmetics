@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Notifications\VerifyCustomerEmail;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -34,8 +36,43 @@ class CustomerAccountService
             return $u;
         });
         $r->session()->regenerate();
+        $u->sendEmailVerificationNotification();
 
         return $u;
+    }
+
+    /** Confirms a link from VerifyCustomerEmail. Works without a login so the link opens on any device. */
+    public function verifyEmail(array $v): User
+    {
+        $invalid = fn () => ValidationException::withMessages(['email' => 'Liên kết xác minh không hợp lệ hoặc đã hết hạn.']);
+        $expires = (int) $v['expires'];
+        if (! hash_equals(VerifyCustomerEmail::signature((string) $v['id'], (string) $v['hash'], $expires), (string) $v['signature']) || $expires < now()->getTimestamp()) {
+            throw $invalid();
+        }
+
+        return DB::transaction(function () use ($v, $invalid) {
+            $u = User::whereKey($v['id'])->where('role', 'customer')->where('is_active', true)->lockForUpdate()->first();
+            if (! $u || ! hash_equals(sha1($u->getEmailForVerification()), (string) $v['hash'])) {
+                throw $invalid();
+            }
+            if (! $u->hasVerifiedEmail()) {
+                $u->markEmailAsVerified();
+                event(new Verified($u));
+                $this->audit->record($u, 'account.email_verified', $u);
+            }
+
+            return $u;
+        });
+    }
+
+    public function resendVerification(User $u): bool
+    {
+        if ($u->hasVerifiedEmail()) {
+            return false;
+        }
+        $u->sendEmailVerificationNotification();
+
+        return true;
     }
 
     public function login(Request $r, array $v): User
