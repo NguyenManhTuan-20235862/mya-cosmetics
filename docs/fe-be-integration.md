@@ -114,6 +114,7 @@ Tất cả path bên dưới nằm trong `/api/v1`.
 | GET | customer/orders; customer/wishlist | Chính customer |
 | PUT / DELETE | customer/wishlist/{product} | Chính customer |
 | GET | posts; posts/{slug}; products/{slug}/reviews | Chỉ bài đã xuất bản đúng thời điểm/review đã duyệt |
+| GET | products/{slug}/reviews | `meta.summary`: `count`, `average` (2 chữ số), `distribution` theo sao 1–5, chỉ tính review đã duyệt; ngưỡng hiển thị điểm do frontend quyết định (3 đánh giá) |
 | GET | products/{slug}/reviews/{id}/images/{index} | Công khai nhưng chỉ ảnh của review đã duyệt; cache công khai 1 giờ, không cookie |
 | GET | customer/products/{product}/reviewable-orders | Chính customer; đơn đã giao có sản phẩm, chưa đánh giá |
 | POST | contact | CSRF, rate limit, key chống gửi trùng |

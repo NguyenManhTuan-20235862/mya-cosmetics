@@ -3,9 +3,10 @@ import '@/styles/reviews.css';
 import { useCallback, useEffect, useRef, useState, type UIEvent } from 'react';
 import { api } from '@/lib/api';
 import { firstReviewWithImages, type ReviewRow } from '@/lib/reviews';
+import type { RatingSummary } from '@/lib/rating';
 import { ReviewStars } from './review-stars';
 
-type Page = { data: ReviewRow[]; meta: { last_page: number } };
+type Page = { data: ReviewRow[]; meta: { last_page: number; summary?: RatingSummary } };
 
 function alignFocusedReviews(list: HTMLDivElement | null) {
   const anchor = list?.closest('#product-reviews');
@@ -15,9 +16,10 @@ function alignFocusedReviews(list: HTMLDivElement | null) {
   }
 }
 
-export function ProductReviews({ slug, onActive, onOpen }: {
+export function ProductReviews({ slug, onActive, onOpen, onSummary }: {
   slug: string;
   onActive: (review: ReviewRow | null) => void;
+  onSummary?: (summary: RatingSummary) => void;
   onOpen: (review: ReviewRow, index: number) => void;
 }) {
   const [rows, setRows] = useState<ReviewRow[]>([]);
@@ -29,7 +31,8 @@ export function ProductReviews({ slug, onActive, onOpen }: {
   const busy = useRef(false);
   const generation = useRef(0);
   const onActiveRef = useRef(onActive);
-  useEffect(() => { onActiveRef.current = onActive; }, [onActive]);
+  const onSummaryRef = useRef(onSummary);
+  useEffect(() => { onActiveRef.current = onActive; onSummaryRef.current = onSummary; }, [onActive, onSummary]);
 
   const load = useCallback(async (page: number) => {
     if (busy.current) return;
@@ -40,7 +43,11 @@ export function ProductReviews({ slug, onActive, onOpen }: {
       if (version !== generation.current) return;
       // A response cached before photos existed has no images field.
       const incoming = reply.data.map(row => ({ ...row, images: row.images ?? [] }));
-      if (page === 1) onActiveRef.current(firstReviewWithImages(incoming));
+      if (page === 1) {
+        onActiveRef.current(firstReviewWithImages(incoming));
+        // A response cached before summaries existed has no summary; the section then shows none.
+        if (reply.meta.summary) onSummaryRef.current?.(reply.meta.summary);
+      }
       setRows(previous => {
         if (page === 1) return incoming;
         const seen = new Set(previous.map(row => row.id));

@@ -40,9 +40,27 @@ class StorefrontReviewController extends Controller
                     'images' => array_map(fn ($index) => "products/{$slug}/reviews/{$v->id}/images/{$index}", array_keys($v->image_paths)),
                     'created_at' => $v->created_at->toIso8601String(), 'author' => 'Khách đã mua hàng',
                 ])->all(),
-                'meta' => ['page' => $p->currentPage(), 'last_page' => $p->lastPage(), 'total' => $p->total(), 'per_page' => 10],
+                'meta' => ['page' => $p->currentPage(), 'last_page' => $p->lastPage(), 'total' => $p->total(), 'per_page' => 10,
+                    'summary' => $this->summary($product)],
             ];
         });
+    }
+
+    /** Approved reviews only, the same population as product_review_stats. */
+    private function summary($product): array
+    {
+        $totals = $product->reviews()->where('is_approved', true)->selectRaw('rating, COUNT(*) AS total')->groupBy('rating')->pluck('total', 'rating');
+        $distribution = [];
+        $count = 0;
+        $sum = 0;
+        foreach ([5, 4, 3, 2, 1] as $stars) {
+            $n = (int) ($totals[$stars] ?? 0);
+            $distribution[$stars] = $n;
+            $count += $n;
+            $sum += $stars * $n;
+        }
+
+        return ['count' => $count, 'average' => $count ? round($sum / $count, 2) : 0.0, 'distribution' => $distribution];
     }
 
     /** Public photo of an approved review. The review bucket itself stays private. */

@@ -211,13 +211,14 @@ function reviewHarness(request,handlers) {
 const imagePath=(id,index)=>`products/synthetic-review/reviews/${id}/images/${index}`;
 const review={id:'review-1',rating:5,content:'Customer comment',created_at:'2026-10-18T08:00:00Z',author:'Khách đã mua hàng',images:[]};
 const reply="Cảm ơn bạn!\n<script>window.syntheticReviewXss=true</script>";
-const reviewCalls=[];const activated=[];const opened=[];
+const reviewCalls=[];const activated=[];const opened=[];const summaries=[];
+const syntheticSummary={count:4,average:4.5,distribution:{5:3,4:1,3:0,2:0,1:0}};
 const reviews=reviewHarness(async path=>{
   reviewCalls.push(path);
   return path.endsWith('page=1')
-    ? {data:[{...review,admin_reply:reply,images:[imagePath('review-1',0),imagePath('review-1',1)]},{...review,id:'no-reply',admin_reply:null},{...review,id:'empty-reply',admin_reply:''},{...review,id:'blank-reply',admin_reply:'  \n ',content:'<b>Injected</b>'}],meta:{last_page:2}}
+    ? {data:[{...review,admin_reply:reply,images:[imagePath('review-1',0),imagePath('review-1',1)]},{...review,id:'no-reply',admin_reply:null},{...review,id:'empty-reply',admin_reply:''},{...review,id:'blank-reply',admin_reply:'  \n ',content:'<b>Injected</b>'}],meta:{last_page:2,summary:syntheticSummary}}
     : {data:[{...review,id:'second-page',admin_reply:'Page two reply',content:'Second page comment'}],meta:{last_page:2}};
-},{onActive:row=>activated.push(row?.id ?? null),onOpen:(row,index)=>opened.push([row.id,index])});
+},{onActive:row=>activated.push(row?.id ?? null),onOpen:(row,index)=>opened.push([row.id,index]),onSummary:summary=>summaries.push(summary)});
 assert(reviews.render().includes('Đang tải đánh giá…'));
 const firstPage=await reviews.settle();
 assert.equal((firstPage.match(/class="product-review-card"/g) || []).length,4);
@@ -225,6 +226,7 @@ assert.equal((firstPage.match(/Shop đã phản hồi/g) || []).length,1,'Only n
 assert(firstPage.includes('Customer comment') && firstPage.includes('2 ảnh'));
 assert(firstPage.includes('&lt;b&gt;Injected&lt;/b&gt;') && !firstPage.includes('<b>Injected</b>'),'Review text must be escaped');
 assert.deepEqual(activated,['review-1'],'The first review with photos is previewed by default');
+assert.deepEqual(summaries,[syntheticSummary],'The first page reports its rating summary');
 const hovered=reviews.elements(node=>node.type==='article' && node.props.onMouseEnter)[1];hovered.props.onMouseEnter();
 assert.equal(activated.at(-1),'no-reply','Pointing at a review previews it');
 reviews.click('Xem chi tiết');assert.deepEqual(opened,[['review-1',0]]);
@@ -237,6 +239,7 @@ scroller.props.onScroll({currentTarget:{scrollHeight:1000,scrollTop:800,clientHe
 const secondPage=await reviews.settle();
 assert(secondPage.includes('Second page comment') && secondPage.includes('Customer comment'),'The next page is appended, not swapped in');
 assert.deepEqual(reviewCalls,['products/synthetic-review/reviews?page=1','products/synthetic-review/reviews?page=2']);
+assert.equal(summaries.length,1,'Later pages do not report the summary again');
 assert(!secondPage.includes('Xem thêm đánh giá'),'No more-button once every page is loaded');
 reviews.dispose();
 // A page cached before photos existed has no images field.
@@ -262,4 +265,33 @@ assert(detailMarkup.includes('Line one\nLine two'),'Customer text keeps its line
 assert(detailMarkup.includes('src="https://api.example.test/api/v1/'+imagePath('review-1',1)+'"'),'The photo opens at the requested index from the API base');
 const noReplyMarkup=renderToStaticMarkup(realReact.createElement(detail,{review:{...review,admin_reply:' \n'},onClose(){}}));
 assert(!noReplyMarkup.includes('Phản hồi từ shop'),'Blank replies create no shop block');
-console.log('PASS: real review components render scrolling list with lazy pages, hover preview and open handlers, shop reply flag, detail dialog with escaped reply/photos, legacy payloads and error/retry/empty states');
+const ratingLib=loadModule('src/lib/rating.ts',name=>{throw new Error('Unexpected rating lib dependency: '+name);});
+const ratingParts=loadModule('src/components/features/products/product-rating.tsx',name=>{
+  if(name==='react/jsx-runtime')return jsxRuntime;
+  if(name==='@/lib/rating')return ratingLib;
+  if(name==='@/styles/rating.css')return {};
+  throw new Error('Unexpected rating component dependency: '+name);
+});
+const summaryPart=loadModule('src/components/features/products/review-summary.tsx',name=>{
+  if(name==='react/jsx-runtime')return jsxRuntime;
+  if(name==='@/lib/rating')return ratingLib;
+  if(name==='./product-rating')return ratingParts;
+  if(name==='@/styles/rating.css')return {};
+  throw new Error('Unexpected review summary dependency: '+name);
+});
+const cardRating=props=>renderToStaticMarkup(realReact.createElement(ratingParts.ProductRating,props));
+assert.equal(cardRating({}),'');
+assert.equal(cardRating({average:0,count:0}),'','A product without reviews shows no rating line');
+const fewMarkup=cardRating({average:1,count:2});
+assert(fewMarkup.includes('Mới có 2 đánh giá') && !fewMarkup.includes('rating-stars') && !fewMarkup.includes('1,0'),'Under three reviews only the count is shown');
+const scoreMarkup=cardRating({average:4.5,count:18});
+assert(scoreMarkup.includes('4,5') && scoreMarkup.includes('(18)') && scoreMarkup.includes('width:90%') && scoreMarkup.includes('aria-label="4,5 trên 5 sao"'),'Three or more reviews show stars, score and count');
+const summaryMarkup=summary=>renderToStaticMarkup(realReact.createElement(summaryPart.ReviewSummary,{summary}));
+assert.equal(summaryMarkup({count:0,average:0,distribution:{}}),'');
+const fewSummary=summaryMarkup({count:2,average:1.5,distribution:{1:1,2:1}});
+assert(fewSummary.includes('Mới có 2 đánh giá') && !fewSummary.includes('<ul'),'Under three reviews there is no score or bars');
+const fullSummary=summaryMarkup(syntheticSummary);
+assert.equal((fullSummary.match(/<li>/g) || []).length,5,'One bar per star');
+assert(fullSummary.includes('4,5') && fullSummary.includes('4 đánh giá') && fullSummary.includes('width:75%') && fullSummary.includes('width:25%') && fullSummary.includes('width:0%'),'Bars are proportional to the review count');
+assert(fullSummary.indexOf('5 sao')<fullSummary.indexOf('1 sao'),'Bars run from five stars down to one');
+console.log('PASS: real review components render scrolling list with lazy pages, hover preview and open handlers, shop reply flag, detail dialog with escaped reply/photos, legacy payloads and error/retry/empty states, plus the rating line and summary');

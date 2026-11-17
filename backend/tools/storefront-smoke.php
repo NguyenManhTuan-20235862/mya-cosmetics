@@ -108,6 +108,7 @@ try{
     $publicKeys=array_keys($published['data'][0]);sort($publicKeys);
     check($publicKeys===['admin_reply','author','content','created_at','id','images','rating'],'Review DTO exposes private fields');
     check($published['data'][0]['images']===["products/{$p->slug}/reviews/{$review->id}/images/0","products/{$p->slug}/reviews/{$review->id}/images/1"],'Review DTO photo paths wrong');
+    check($published['meta']['summary']===['count'=>1,'average'=>5.0,'distribution'=>[5=>1,4=>0,3=>0,2=>0,1=>0]],'Review summary wrong');
     $later=app(StorefrontReviewController::class)->reviews(req(['page'=>2]),$p->slug);
     check($later['data']===[] && $later['meta']['page']===2 && $later['meta']['total']===1 && $later['meta']['per_page']===10,'Review pagination changed');
     $moderator->moderate($admin,$review->id,['is_approved'=>true,'admin_reply'=>'Updated reply']);
@@ -115,6 +116,8 @@ try{
     $moderator->moderate($admin,$review->id,['is_approved'=>false,'admin_reply'=>'Hidden reply']);
     check(app(StorefrontReviewController::class)->reviews(req(),$p->slug)['data']===[],'Hidden review or reply leaked');
     reject(fn()=>$imageCall($p->slug,$review->id,'0'),404,'Hidden review photo served');
+    $hiddenSummary=app(StorefrontReviewController::class)->reviews(req(),$p->slug)['meta']['summary'];
+    check($hiddenSummary['count']===0 && $hiddenSummary['average']===0.0 && array_sum($hiddenSummary['distribution'])===0,'Hidden review still counted in the summary');
     echo "PASS: approved review reply nullable/update/hide, unchanged customer content, public field allowlist and pagination, review photos (limits, cleanup, pending/hidden 404, approved public cache)\n";
     reject(fn()=>app(StorefrontReviewController::class)->review(form(SubmitStorefrontReviewRequest::class, req(['product_id'=>$p->id,'rating'=>5],$u)),$customerOrder->id));
     $contact=['request_key'=>(string)Str::uuid(),'name'=>'Test','email'=>'support@example.test','message'=>'Please help with this product.'];app(StorefrontContactController::class)->contact(form(StorefrontContactRequest::class, req($contact)));app(StorefrontContactController::class)->contact(form(StorefrontContactRequest::class, req($contact)));check(M\ContactMessage::where('email','support@example.test')->where('message',$contact['message'])->count()===1,'Duplicate contact');
