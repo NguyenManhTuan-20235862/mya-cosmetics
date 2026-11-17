@@ -7,6 +7,14 @@ import { ReviewStars } from './review-stars';
 
 type Page = { data: ReviewRow[]; meta: { last_page: number } };
 
+function alignFocusedReviews(list: HTMLDivElement | null) {
+  const anchor = list?.closest('#product-reviews');
+  // Realign after the lazy content mounts, unless the user has moved focus away.
+  if (anchor && document.activeElement === anchor && window.location.hash === '#product-reviews') {
+    anchor.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
+}
+
 export function ProductReviews({ slug, onActive, onOpen }: {
   slug: string;
   onActive: (review: ReviewRow | null) => void;
@@ -61,11 +69,13 @@ export function ProductReviews({ slug, onActive, onOpen }: {
     if (hasMore && !busy.current && box.scrollHeight - box.scrollTop - box.clientHeight < 140) void load(loaded + 1);
   }
 
-  if (status === 'loading') return <p role="status">Đang tải đánh giá…</p>;
-  if (status === 'error') return <p role="alert">{error} <button type="button" className="text-link" onClick={() => void load(1)}>Thử lại</button></p>;
-  if (!rows.length) return <p>Chưa có đánh giá được duyệt. Hãy là người đầu tiên chia sẻ trải nghiệm.</p>;
-  return <div className="review-scroll" role="region" aria-label="Danh sách đánh giá, cuộn để xem thêm" tabIndex={0} onScroll={onScroll}>
-    <ul className="product-review-list">
+  // The wrapper exists in every state so the section can be realigned once the lazy chunk mounts.
+  let body;
+  if (status === 'loading') body = <p role="status">Đang tải đánh giá…</p>;
+  else if (status === 'error') body = <p role="alert">{error} <button type="button" className="text-link" onClick={() => void load(1)}>Thử lại</button></p>;
+  else if (!rows.length) body = <p>Chưa có đánh giá được duyệt. Hãy là người đầu tiên chia sẻ trải nghiệm.</p>;
+  else body = <div className="review-scroll" role="region" aria-label="Danh sách đánh giá, cuộn để xem thêm" tabIndex={0} onScroll={onScroll}>
+    <ul className="review-items">
       {rows.map(row => <li key={row.id}>
         <article className="product-review-card" aria-labelledby={`review-${row.id}`}
           onMouseEnter={() => onActive(row)} onFocusCapture={() => onActive(row)}>
@@ -86,4 +96,5 @@ export function ProductReviews({ slug, onActive, onOpen }: {
       <button type="button" className="text-link" disabled={fetching} onClick={() => void load(loaded + 1)}>{fetching ? 'Đang tải…' : 'Xem thêm đánh giá'}</button>
     </div>}
   </div>;
+  return <div className="product-review-list" ref={alignFocusedReviews}>{body}</div>;
 }

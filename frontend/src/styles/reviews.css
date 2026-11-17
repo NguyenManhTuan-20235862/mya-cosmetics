@@ -18,9 +18,10 @@
 /* Scrolling list: about four reviews are visible, the rest load while scrolling. */
 .review-scroll { max-height: 31rem; overflow-y: auto; overscroll-behavior: contain; border-block: 1px solid var(--line); scrollbar-gutter: stable; }
 .review-scroll:focus-visible { outline: 2px solid var(--rose); outline-offset: 2px; }
-.product-review-list { min-width: 0; margin: 0; padding: 0; list-style: none; }
+.product-review-list { min-width: 0; }
+.review-items { margin: 0; padding: 0; list-style: none; }
 .product-review-card { position: relative; padding: 16px 18px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; transition: background-color .15s; }
-.product-review-list > li:last-child .product-review-card { border-bottom: 0; }
+.review-items > li:last-child .product-review-card { border-bottom: 0; }
 .product-review-card:hover, .product-review-card:focus-within { background: color-mix(in srgb, var(--blush) 55%, transparent); }
 .product-review-card h3 { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 14px; font-weight: 600; margin: 0; }
 .product-review-card h3 > span:last-child { color: var(--muted); font-weight: 500; font-size: 13px; }

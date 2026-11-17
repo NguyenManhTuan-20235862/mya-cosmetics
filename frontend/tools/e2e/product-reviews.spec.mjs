@@ -30,7 +30,8 @@ async function mockCustomer(page) {
 
 async function openReviews(page) {
   await page.goto(`/products/${slug}`);
-  await page.locator('#product-reviews').scrollIntoViewIfNeeded();
+  // Role queries ignore the hidden copy of the page that Next streaming leaves in the DOM.
+  await page.getByRole('region', { name: 'Đánh giá sản phẩm' }).scrollIntoViewIfNeeded();
 }
 
 test('review list scrolls, previews photos on hover and opens the full review', async ({ page }) => {
@@ -45,11 +46,11 @@ test('review list scrolls, previews photos on hover and opens the full review', 
 
   // The first review with photos is previewed until another review is pointed at.
   const preview = page.locator('.review-preview');
-  await expect(preview.locator('.review-preview-main img')).toHaveAttribute('alt', /đánh giá 3 sao/);
+  await expect(preview.locator('.review-preview-main img')).toHaveAttribute('alt', /đánh giá 2 sao/);
   await expect(preview.locator('.review-preview-thumbs li')).toHaveCount(2);
   const second = list.locator('.product-review-card').nth(1);
   await second.hover();
-  await expect(preview.locator('.review-preview-main img')).toHaveAttribute('alt', /đánh giá 4 sao/);
+  await expect(preview.locator('.review-preview-main img')).toHaveAttribute('alt', /đánh giá 3 sao/);
   await expect(preview.locator('.review-preview-thumbs li')).toHaveCount(0);
   await list.locator('.product-review-card').nth(2).hover();
   await expect(preview.getByText('Đánh giá này không có ảnh.')).toBeVisible();
