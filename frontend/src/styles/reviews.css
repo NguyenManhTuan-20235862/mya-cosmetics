@@ -1,0 +1,96 @@
+/* Product reviews: heading column (write button + photo preview), scrolling list, detail dialog, review form. */
+.review-heading { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; min-width: 0; }
+.review-write-button { min-height: 44px; padding-inline: 20px; gap: 10px; }
+.review-write-button:disabled { opacity: .6; cursor: progress; }
+
+.review-stars { display: inline-flex; color: var(--rose); letter-spacing: 1px; white-space: nowrap; }
+.review-stars > span > span { color: var(--line); }
+
+/* Preview of the photos of the review under the pointer. */
+.review-preview { width: 100%; max-width: 340px; }
+.review-preview-main { display: block; width: 100%; aspect-ratio: 1; margin-top: 10px; padding: 0; border: 1px solid var(--line); background: #f2e6e2; overflow: hidden; cursor: zoom-in; }
+.review-preview-main img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.review-preview-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+.review-preview-thumbs button { display: block; width: 72px; height: 72px; padding: 0; border: 1px solid var(--line); background: #f2e6e2; overflow: hidden; cursor: zoom-in; }
+.review-preview-thumbs img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.review-preview-empty { margin: 0; padding: 18px 20px; border: 1px dashed var(--line); font-size: 12px; line-height: 1.9; color: var(--muted); }
+
+/* Scrolling list: about four reviews are visible, the rest load while scrolling. */
+.review-scroll { max-height: 31rem; overflow-y: auto; overscroll-behavior: contain; border-block: 1px solid var(--line); scrollbar-gutter: stable; }
+.review-scroll:focus-visible { outline: 2px solid var(--rose); outline-offset: 2px; }
+.product-review-list { min-width: 0; }
+.review-items { margin: 0; padding: 0; list-style: none; }
+.product-review-card { position: relative; padding: 16px 18px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; transition: background-color .15s; }
+.review-items > li:last-child .product-review-card { border-bottom: 0; }
+.product-review-card:hover, .product-review-card:focus-within { background: color-mix(in srgb, var(--blush) 55%, transparent); }
+.product-review-card h3 { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 14px; font-weight: 600; margin: 0; }
+.product-review-card h3 > span:last-child { color: var(--muted); font-weight: 500; font-size: 13px; }
+.review-text { margin: 8px 0 0; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.review-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+.review-card-meta time { margin: 0; }
+.review-open { margin-left: auto; padding-block: 0; }
+/* The whole card is clickable: the button stretches over it. */
+.review-open::after { content: ''; position: absolute; inset: 0; }
+.review-open:focus-visible { outline-offset: -2px; }
+.review-more { padding: 6px 18px 10px; }
+.review-more p { margin: 0 0 4px; }
+
+.product-review-reply { margin-top: 16px; padding: 16px 20px; background: var(--blush); border-left: 2px solid var(--rose); }
+.product-review-reply h3, .product-review-reply h4 { margin: 0; font-size: 13px; font-weight: 600; }
+.product-review-reply p { margin: 6px 0 0; white-space: pre-wrap; }
+
+/* Detail dialog. */
+.review-modal, .review-dialog { width: min(760px, calc(100% - 32px)); padding: 28px; }
+.review-modal h2, .review-dialog h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 40px 4px 0; font-size: 22px; }
+.review-modal h2 > span:last-child { color: var(--muted); font-size: 15px; font-weight: 500; }
+.review-modal time { display: block; font-size: 12px; color: var(--muted); }
+.review-modal-text { margin: 16px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; }
+.review-modal-muted { color: var(--muted); }
+.review-modal-photos { margin-top: 20px; }
+.review-modal-photos > img { display: block; width: 100%; max-height: 60vh; object-fit: contain; background: #f2e6e2; }
+.review-modal-photos ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.review-modal-photos ul button { display: block; width: 72px; height: 72px; padding: 0; border: 2px solid transparent; background: #f2e6e2; overflow: hidden; cursor: pointer; }
+.review-modal-photos ul button[aria-pressed=true] { border-color: var(--rose); }
+.review-modal-photos ul img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* Review form (product dialog and order page). */
+.review-dialog > p { margin-top: 12px; }
+.order-review { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--line); max-width: 560px; }
+.review-form { display: grid; gap: 18px; margin-top: 14px; }
+.review-form-product { margin: 0; font-weight: 600; }
+/* checkout.css is not loaded on product pages, so the form styles its own fields. */
+:is(.review-form, .review-dialog) .checkout-field { min-width: 0; margin-top: 14px; }
+.review-form .checkout-field { margin-top: 0; }
+:is(.review-form, .review-dialog) .checkout-field label { display: block; margin-bottom: 9px; font-size: 12px; font-weight: 500; }
+:is(.review-form, .review-dialog) .checkout-field label span { color: var(--muted); font-weight: 400; }
+:is(.review-form, .review-dialog) .checkout-field :is(select, textarea) { display: block; width: 100%; background: #fff; border: 1px solid var(--line); border-radius: 0; padding: 13px 14px; color: var(--ink); font: inherit; font-size: 13px; }
+.review-form .checkout-field textarea { resize: vertical; }
+.review-form-note { margin: 0; font-size: 12px; color: var(--muted); }
+.review-form-done { margin: 14px 0; padding: 14px 18px; background: var(--blush); border-left: 2px solid var(--rose); }
+.review-rating { margin: 0; padding: 0; border: 0; min-width: 0; }
+.review-rating legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+.review-rating > div { display: flex; gap: 2px; }
+.review-rating label { position: relative; display: inline-flex; width: 44px; height: 44px; align-items: center; justify-content: center; font-size: 30px; line-height: 1; color: var(--line); cursor: pointer; }
+.review-rating label.is-on { color: var(--rose); }
+.review-rating input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.review-rating label:has(input:focus-visible) { outline: 2px solid var(--rose); outline-offset: 2px; }
+.review-rating p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.review-photos-title { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.review-photos-title span { font-weight: 400; color: var(--muted); }
+.review-photos ul { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.review-photos li { position: relative; width: 88px; height: 88px; }
+.review-photos li img { display: block; width: 100%; height: 100%; object-fit: cover; border: 1px solid var(--line); }
+.review-photo-remove { position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--ink); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+.review-photo-add { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; border: 1px dashed var(--rose); color: var(--rose); font-size: 12px; text-align: center; cursor: pointer; }
+.review-photo-add input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.review-photo-add:has(input:focus-visible) { outline: 2px solid var(--rose); outline-offset: 2px; }
+.review-form-error p { margin: 0 0 4px; }
+.review-form-error:focus-visible { outline: 2px solid var(--rose); outline-offset: 3px; }
+
+/* Touch screens have no hover: the preview column is replaced by the detail dialog. */
+@media (max-width: 768px) {
+  .review-preview { display: none; }
+  .review-scroll { max-height: 27rem; }
+  .review-modal, .review-dialog { padding: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .product-review-card { transition: none; } }

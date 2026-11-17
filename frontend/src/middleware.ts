@@ -11,7 +11,7 @@ export function middleware(request: NextRequest) {
   const csp = [
     "default-src 'self'", "base-uri 'self'", "object-src 'none'", "frame-ancestors 'none'", "form-action 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ''}`,
-    "style-src 'self' 'unsafe-inline'", `img-src 'self' data: blob: ${storage}`,
+    "style-src 'self' 'unsafe-inline'", `img-src 'self' data: blob: ${storage} ${api}`,
     "font-src 'self'", `connect-src 'self' ${api} ${storage}${development ? ' ws://localhost:3000 ws://127.0.0.1:3000' : ''}`,
     `media-src 'self' ${storage}`, "frame-src 'none'",
   ].join('; ');

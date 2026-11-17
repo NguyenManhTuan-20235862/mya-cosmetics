@@ -73,6 +73,16 @@ try {
     $put($private, $wrongMime, 'not an image', ['ContentType' => 'text/plain']);
     mediaCheck($anonymous('private_reviews', $path) === 403, 'Anonymous review bucket access is enabled.');
 
+    // Customer review photos use the same private bucket: re-encoded, never anonymously readable, removable.
+    $photos = app(\App\Services\StorefrontImage::class);
+    $stored = $photos->storeReview(\Illuminate\Http\UploadedFile::fake()->image('probe.jpg', 640, 480));
+    $written[] = [$private, $stored];
+    mediaCheck(preg_match('#^reviews/[0-9a-f-]{36}\.jpg$#D', $stored) === 1 && $private->exists($stored), 'Review photo was not stored in the private bucket.');
+    mediaCheck($anonymous('private_reviews', $stored) === 403, 'Stored review photo is anonymously readable.');
+    mediaCheck(str_starts_with((string) $private->get($stored), "\xFF\xD8"), 'Stored review photo was not re-encoded as JPEG.');
+    $photos->deleteReview([$stored]);
+    mediaCheck(!$private->exists($stored), 'Review photo cleanup failed.');
+
     // Exercise the real controller and policy with in-memory users; no DB fixtures or sessions are saved.
     $review = (new Review())->forceFill(['image_paths' => [$path, $legacyOnly, $wrongMime, 'products/other.png']]);
     $read = fn (int $index) => app(ReviewImageController::class)($review, $index);

@@ -26,6 +26,7 @@
 .detail-info { grid-area: purchase; min-width: 0; padding-left: 10px; }
 .detail-heading h1 { font-size: clamp(2rem, 3.3vw, 2.9375rem); letter-spacing: -.02em; margin-top: 8px; overflow-wrap: anywhere; }
 .detail-review-link { display: inline-flex; align-items: center; min-height: 44px; font-size: .8125rem; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; }
+button.detail-review-write { background: none; border: 0; padding: 0; font-family: inherit; cursor: pointer; }
 /* Keep the native fragment jump synchronous while the review content loads. */
 html:has(#product-reviews:target) { scroll-behavior: auto; }
 .detail-price { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding-top: 13px; }
@@ -58,16 +59,6 @@ html:has(#product-reviews:target) { scroll-behavior: auto; }
 .detail-description-block + .detail-description-block { margin-top: 24px; }
 .detail-description p { font-size: 13px; color: var(--muted); line-height: 1.9; white-space: pre-line; }
 .detail-description .detail-content-note { margin-top: 25px; font-size: 11px; }
-.product-review-list { min-width: 0; }
-.product-review-card { padding-block: 20px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-.product-review-card:first-child { padding-top: 0; }
-.product-review-card h3 { font-size: 14px; font-weight: 600; }
-.product-review-card p { white-space: pre-wrap; margin-top: 8px; }
-.product-review-card time { display: block; margin-top: 8px; font-size: 12px; color: var(--muted); }
-.product-review-reply { margin-top: 16px; padding: 16px 20px; background: var(--blush); border-left: 2px solid var(--rose); }
-.product-review-reply h4 { margin: 0; font-size: 13px; font-weight: 600; }
-.product-review-pagination { display: flex; flex-wrap: wrap; gap: 16px; }
-.product-review-pagination button { min-height: 44px; margin-top: 16px; }
 .detail-review-empty { background: #f7f1ef; padding: 27px 30px; }
 .detail-review-empty h3 { font-size: 14px; font-weight: 500; }
 .detail-review-empty p { font-size: 12px; line-height: 1.9; color: var(--muted); margin-top: 14px; }

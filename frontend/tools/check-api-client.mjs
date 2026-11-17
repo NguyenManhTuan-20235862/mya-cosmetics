@@ -163,56 +163,103 @@ assert.equal(reloadUi.redirects.at(-1),'/dat-hang-thanh-cong?order=original-orde
 assert.equal(reloadStorage.getItem(pendingKey),null);
 console.log('PASS: checkout timeout + receiver edit preserves key; delayed 404/409 recovers original order; reload/empty cart, legacy key, storage/network and cart-refresh failures are safe');
 
-// Render the real review component with HTTP/hook doubles; React performs text escaping.
+// Render the real review components with HTTP/hook doubles; React performs text escaping.
 const {renderToStaticMarkup}=await import('react-dom/server');
 const jsxRuntime=await import('react/jsx-runtime');
-function reviewHarness(request) {
+const realReact=await import('react');
+function loadModule(file,requireModule){
+  const exports={};
+  const code=ts.transpileModule(readFileSync(file,'utf8'),{
+    compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX},
+  }).outputText;
+  vm.runInNewContext(code,{exports,process:{env:{NEXT_PUBLIC_API_URL:'https://api.example.test/api/v1'}},require:requireModule});
+  return exports;
+}
+const reviewLib=loadModule('src/lib/reviews.ts',name=>{throw new Error('Unexpected reviews lib dependency: '+name);});
+const stars=loadModule('src/components/features/products/review-stars.tsx',name=>{
+  if(name==='react/jsx-runtime')return jsxRuntime;
+  throw new Error('Unexpected stars dependency: '+name);
+});
+function reviewHarness(request,handlers) {
   const slots=[];const dependencies=[];const cleanups=[];let cursor=0;let effects=[];let tree;
   const hooks={
     useState(initial){const i=cursor++;if(!(i in slots))slots[i]=initial;return [slots[i],next=>{slots[i]=typeof next==='function' ? next(slots[i]) : next;}];},
+    useRef(initial){const i=cursor++;if(!(i in slots))slots[i]={current:initial};return slots[i];},
+    useCallback(callback,deps){const i=cursor++;if(!dependencies[i] || deps.some((value,index)=>value!==dependencies[i][index])){dependencies[i]=deps;slots[i]=callback;}return slots[i];},
     useEffect(effect,deps){const i=cursor++;if(!dependencies[i] || deps.some((value,index)=>value!==dependencies[i][index])){
       cleanups[i]?.();dependencies[i]=deps;effects.push(()=>{cleanups[i]=effect();});
     }},
   };
-  const exports={};
-  const code=ts.transpileModule(readFileSync('src/components/features/products/product-reviews.tsx','utf8'),{
-    compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX},
-  }).outputText;
-  vm.runInNewContext(code,{exports,require:name=>{
+  const component=loadModule('src/components/features/products/product-reviews.tsx',name=>{
     if(name==='react')return hooks;
     if(name==='react/jsx-runtime')return jsxRuntime;
     if(name==='@/lib/api')return {api:request};
+    if(name==='@/lib/reviews')return reviewLib;
+    if(name==='./review-stars')return stars;
+    if(name==='@/styles/reviews.css')return {};
     throw new Error('Unexpected review dependency: '+name);
-  }});
-  function render(){cursor=0;tree=exports.ProductReviews({slug:'synthetic-review'});return renderToStaticMarkup(tree);}
+  });
+  function render(){cursor=0;tree=component.ProductReviews({slug:'synthetic-review',...handlers});return renderToStaticMarkup(tree);}
   async function settle(){const queued=effects;effects=[];queued.forEach(effect=>effect());for(let i=0;i<12;i++)await Promise.resolve();return render();}
   function elements(node,predicate){
     if(Array.isArray(node))return node.flatMap(child=>elements(child,predicate));
     if(!node || typeof node!=='object' || !node.props)return [];
     return [...(predicate(node) ? [node] : []),...elements(node.props.children,predicate)];
   }
-  return {render,settle,click(label){const button=elements(tree,node=>node.type==='button' && node.props.children===label)[0];assert(button,'Missing button: '+label);button.props.onClick();render();},dispose(){cleanups.forEach(cleanup=>cleanup?.());}};
+  return {render,settle,elements:predicate=>elements(tree,predicate),click(label){const button=elements(tree,node=>node.type==='button' && node.props.children===label)[0];assert(button,'Missing button: '+label);button.props.onClick();render();},dispose(){cleanups.forEach(cleanup=>cleanup?.());}};
 }
-const review={id:'review-1',rating:5,content:'Customer comment',created_at:'2026-10-18T08:00:00Z',author:'Khách đã mua hàng'};
+const imagePath=(id,index)=>`products/synthetic-review/reviews/${id}/images/${index}`;
+const review={id:'review-1',rating:5,content:'Customer comment',created_at:'2026-10-18T08:00:00Z',author:'Khách đã mua hàng',images:[]};
 const reply="Cảm ơn bạn!\n<script>window.syntheticReviewXss=true</script>";
-const reviewCalls=[];
+const reviewCalls=[];const activated=[];const opened=[];
 const reviews=reviewHarness(async path=>{
   reviewCalls.push(path);
   return path.endsWith('page=1')
-    ? {data:[{...review,admin_reply:reply},{...review,id:'no-reply',admin_reply:null},{...review,id:'empty-reply',admin_reply:''},{...review,id:'blank-reply',admin_reply:'  \n '}],meta:{last_page:2}}
-    : {data:[{...review,id:'second-page',admin_reply:'Page two reply'}],meta:{last_page:2}};
-});
-assert(reviews.render().includes('Đang tải…'));
+    ? {data:[{...review,admin_reply:reply,images:[imagePath('review-1',0),imagePath('review-1',1)]},{...review,id:'no-reply',admin_reply:null},{...review,id:'empty-reply',admin_reply:''},{...review,id:'blank-reply',admin_reply:'  \n ',content:'<b>Injected</b>'}],meta:{last_page:2}}
+    : {data:[{...review,id:'second-page',admin_reply:'Page two reply',content:'Second page comment'}],meta:{last_page:2}};
+},{onActive:row=>activated.push(row?.id ?? null),onOpen:(row,index)=>opened.push([row.id,index])});
+assert(reviews.render().includes('Đang tải đánh giá…'));
 const firstPage=await reviews.settle();
-assert.equal((firstPage.match(/class="product-review-reply"/g) || []).length,1,'Only nonblank replies have a shop block');
-assert(firstPage.includes('Phản hồi từ shop') && firstPage.includes('Customer comment'));
-assert(firstPage.includes('Cảm ơn bạn!\n&lt;script&gt;') && !firstPage.includes('<script>'),'Reply must be escaped text with newlines preserved');
-reviews.click('Trang sau');const secondPage=await reviews.settle();
-assert(secondPage.includes('Page two reply') && !secondPage.includes('Cảm ơn bạn!'));
+assert.equal((firstPage.match(/class="product-review-card"/g) || []).length,4);
+assert.equal((firstPage.match(/Shop đã phản hồi/g) || []).length,1,'Only nonblank replies are flagged; the reply text itself belongs to the detail dialog');
+assert(firstPage.includes('Customer comment') && firstPage.includes('2 ảnh'));
+assert(firstPage.includes('&lt;b&gt;Injected&lt;/b&gt;') && !firstPage.includes('<b>Injected</b>'),'Review text must be escaped');
+assert.deepEqual(activated,['review-1'],'The first review with photos is previewed by default');
+const hovered=reviews.elements(node=>node.type==='article' && node.props.onMouseEnter)[1];hovered.props.onMouseEnter();
+assert.equal(activated.at(-1),'no-reply','Pointing at a review previews it');
+reviews.click('Xem chi tiết');assert.deepEqual(opened,[['review-1',0]]);
+// Scrolling near the end loads the next page once; a second event while loading is ignored.
+const scroller=reviews.elements(node=>typeof node.props.onScroll==='function')[0];
+scroller.props.onScroll({currentTarget:{scrollHeight:1000,scrollTop:100,clientHeight:300}});await reviews.settle();
+assert.deepEqual(reviewCalls,['products/synthetic-review/reviews?page=1'],'Far from the end loads nothing');
+scroller.props.onScroll({currentTarget:{scrollHeight:1000,scrollTop:800,clientHeight:300}});
+scroller.props.onScroll({currentTarget:{scrollHeight:1000,scrollTop:800,clientHeight:300}});
+const secondPage=await reviews.settle();
+assert(secondPage.includes('Second page comment') && secondPage.includes('Customer comment'),'The next page is appended, not swapped in');
 assert.deepEqual(reviewCalls,['products/synthetic-review/reviews?page=1','products/synthetic-review/reviews?page=2']);
-reviews.click('Trang trước');assert((await reviews.settle()).includes('Cảm ơn bạn!'));reviews.dispose();
+assert(!secondPage.includes('Xem thêm đánh giá'),'No more-button once every page is loaded');
+reviews.dispose();
+// A page cached before photos existed has no images field.
+const legacy=reviewHarness(async()=>({data:[{id:'legacy',rating:3,content:'Old cached review',created_at:'2026-10-01T08:00:00Z',author:'Khách đã mua hàng',admin_reply:null}],meta:{last_page:1}}),{onActive:()=>{},onOpen:()=>{}});
+legacy.render();assert((await legacy.settle()).includes('Old cached review'));legacy.dispose();
 let attempts=0;
-const retry=reviewHarness(async()=>{if(attempts++===0)throw new Error('Synthetic review failure');return {data:[],meta:{last_page:1}};});
+const retry=reviewHarness(async()=>{if(attempts++===0)throw new Error('Synthetic review failure');return {data:[],meta:{last_page:1}};},{onActive:()=>{},onOpen:()=>{}});
 retry.render();assert((await retry.settle()).includes('role="alert"'));retry.click('Thử lại');
 assert((await retry.settle()).includes('Chưa có đánh giá được duyệt.'));retry.dispose();
-console.log('PASS: real review component renders shop replies, omits blank replies, escapes HTML, preserves line breaks, pagination and error/retry/empty states');
+// The detail dialog shows the full text, the shop reply and the photos. The modal frame is a pass-through here.
+const detail=loadModule('src/components/features/products/review-detail.tsx',name=>{
+  if(name==='react')return realReact;
+  if(name==='react/jsx-runtime')return jsxRuntime;
+  if(name==='@/components/ui/modal')return {Modal:({children})=>children};
+  if(name==='@/lib/reviews')return reviewLib;
+  if(name==='./review-stars')return stars;
+  if(name==='@/styles/reviews.css')return {};
+  throw new Error('Unexpected review detail dependency: '+name);
+}).default;
+const detailMarkup=renderToStaticMarkup(realReact.createElement(detail,{review:{...review,content:'Line one\nLine two',admin_reply:reply,images:[imagePath('review-1',0),imagePath('review-1',1)]},startIndex:1,onClose(){}}));
+assert(detailMarkup.includes('Phản hồi từ shop') && detailMarkup.includes('Cảm ơn bạn!\n&lt;script&gt;') && !detailMarkup.includes('<script>'),'Reply must be escaped text with newlines preserved');
+assert(detailMarkup.includes('Line one\nLine two'),'Customer text keeps its line breaks');
+assert(detailMarkup.includes('src="https://api.example.test/api/v1/'+imagePath('review-1',1)+'"'),'The photo opens at the requested index from the API base');
+const noReplyMarkup=renderToStaticMarkup(realReact.createElement(detail,{review:{...review,admin_reply:' \n'},onClose(){}}));
+assert(!noReplyMarkup.includes('Phản hồi từ shop'),'Blank replies create no shop block');
+console.log('PASS: real review components render scrolling list with lazy pages, hover preview and open handlers, shop reply flag, detail dialog with escaped reply/photos, legacy payloads and error/retry/empty states');

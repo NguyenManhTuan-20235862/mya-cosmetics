@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { Product } from '@/types/catalog';
 import { formatPrice } from '@/lib/catalog';
 import { initialVariant, variantGallery } from '@/lib/product-detail';
+import { WRITE_REVIEW_EVENT } from '@/lib/reviews';
 import { ProductGallery } from './product-gallery';
 import { ProductDescription } from './product-description';
 import { AddToCart } from '../cart/add-to-cart';
@@ -57,6 +58,7 @@ export function ProductDetailInfo({ product, requestedVariant, showReviews }: {
         <div className="detail-links">
           <FavoriteButton id={product.id} name={product.name} />
           {showReviews && <a className="detail-review-link" href="#product-reviews">{product.rating_count ? `${product.rating_avg}/5 · ${product.rating_count} đánh giá` : 'Chưa có đánh giá được duyệt'} ↓</a>}
+          {showReviews && <button type="button" className="detail-review-link detail-review-write" onClick={() => window.dispatchEvent(new Event(WRITE_REVIEW_EVENT))}>Viết đánh giá</button>}
         </div>
         {product.short_desc && <p className="detail-short-description">{product.short_desc}</p>}
         <a className="detail-review-link" href="#product-description">Đọc thông tin sản phẩm ↓</a>

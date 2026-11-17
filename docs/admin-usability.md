@@ -44,7 +44,7 @@ Checklist phản ánh dữ liệu đã lưu. Thiếu ảnh là nhắc hoàn thi�
 ## Tư vấn, đánh giá, mã giảm giá và nội dung
 
 - Tư vấn: **Nhận tư vấn**, sau đó **Xem và xử lý** để đọc nội dung, ghi chú và cập nhật trạng thái. Nhân viên chỉ xử lý yêu cầu được giao theo quyền hiện có.
-- Đánh giá: **Duyệt / phản hồi**. Bật hiển thị để khách thấy đánh giá; phản hồi shop xuất hiện cùng đánh giá đã duyệt. Không sửa sao/nội dung thay khách.
+- Đánh giá: **Duyệt / phản hồi**. Bật hiển thị để khách thấy đánh giá; phản hồi shop xuất hiện cùng đánh giá đã duyệt. Cột **Ảnh** cho biết khách có đính ảnh không; xem ảnh trong form trước khi duyệt vì ảnh hiện công khai ngay khi đánh giá được duyệt. Không sửa sao/nội dung thay khách.
 - **Mã giảm giá**: chọn giảm theo phần trăm hoặc số tiền; đọc ví dụ giảm trên đơn 200.000 đ. Trần giảm, đơn tối thiểu, giới hạn tổng và mỗi khách là các điều kiện khác nhau. Khách chưa đăng nhập không dùng mã.
 - Banner: chọn **Mở một sản phẩm**, **Mở một danh mục**, **Nhập đường dẫn** hoặc **Chỉ xem ảnh**. Chọn bằng tên, hệ thống tự tạo đường dẫn. Banner cũ khi mở sửa vẫn giữ đường dẫn hiện có. Bật banner sẽ thay banner đang hoạt động tại cùng vị trí/danh mục.
 

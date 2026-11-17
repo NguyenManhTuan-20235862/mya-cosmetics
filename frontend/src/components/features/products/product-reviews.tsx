@@ -1,15 +1,11 @@
 'use client';
-import { useEffect, useState } from 'react';
+import '@/styles/reviews.css';
+import { useCallback, useEffect, useRef, useState, type UIEvent } from 'react';
 import { api } from '@/lib/api';
+import { firstReviewWithImages, type ReviewRow } from '@/lib/reviews';
+import { ReviewStars } from './review-stars';
 
-type Row = {
-  id: string;
-  rating: number;
-  content: string | null;
-  admin_reply: string | null;
-  created_at: string;
-  author: string;
-};
+type Page = { data: ReviewRow[]; meta: { last_page: number } };
 
 function alignFocusedReviews(list: HTMLDivElement | null) {
   const anchor = list?.closest('#product-reviews');
@@ -19,41 +15,86 @@ function alignFocusedReviews(list: HTMLDivElement | null) {
   }
 }
 
-export function ProductReviews({ slug }: { slug: string }) {
-  const [rows, setRows] = useState<Row[]>([]);
-  const [page, setPage] = useState(1);
+export function ProductReviews({ slug, onActive, onOpen }: {
+  slug: string;
+  onActive: (review: ReviewRow | null) => void;
+  onOpen: (review: ReviewRow, index: number) => void;
+}) {
+  const [rows, setRows] = useState<ReviewRow[]>([]);
+  const [loaded, setLoaded] = useState(0);
   const [last, setLast] = useState(1);
-  const [ready, setReady] = useState(false);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
-  const [reload, setReload] = useState(0);
+  const [fetching, setFetching] = useState(false);
+  const busy = useRef(false);
+  const generation = useRef(0);
+  const onActiveRef = useRef(onActive);
+  useEffect(() => { onActiveRef.current = onActive; }, [onActive]);
+
+  const load = useCallback(async (page: number) => {
+    if (busy.current) return;
+    busy.current = true; setFetching(true); setError('');
+    const version = generation.current;
+    try {
+      const reply = await api<Page>(`products/${encodeURIComponent(slug)}/reviews?page=${page}`);
+      if (version !== generation.current) return;
+      // A response cached before photos existed has no images field.
+      const incoming = reply.data.map(row => ({ ...row, images: row.images ?? [] }));
+      if (page === 1) onActiveRef.current(firstReviewWithImages(incoming));
+      setRows(previous => {
+        if (page === 1) return incoming;
+        const seen = new Set(previous.map(row => row.id));
+        return [...previous, ...incoming.filter(row => !seen.has(row.id))];
+      });
+      setLoaded(page); setLast(reply.meta.last_page); setStatus('ready');
+    } catch (failure) {
+      if (version !== generation.current) return;
+      setError(failure instanceof Error ? failure.message : 'Không thể tải đánh giá.');
+      setStatus(current => (current === 'loading' ? 'error' : current));
+    } finally {
+      if (version === generation.current) { busy.current = false; setFetching(false); }
+    }
+  }, [slug]);
 
   useEffect(() => {
-    let active = true;
-    setReady(false);
-    setError('');
-    api<{ data: Row[]; meta: { last_page: number } }>(`products/${encodeURIComponent(slug)}/reviews?page=${page}`)
-      .then(r => { if (active) { setRows(r.data); setLast(r.meta.last_page); } })
-      .catch(e => { if (active) setError(e.message); })
-      .finally(() => { if (active) setReady(true); });
-    return () => { active = false; };
-  }, [slug, page, reload]);
+    generation.current += 1; busy.current = false;
+    setRows([]); setLoaded(0); setLast(1); setStatus('loading');
+    void load(1);
+    return () => { generation.current += 1; };
+  }, [slug, load]);
 
-  return <div className="product-review-list" ref={alignFocusedReviews}>
-      {error ? <p role="alert">{error} <button onClick={() => setReload(n => n + 1)}>Thử lại</button></p>
-        : !ready ? <p role="status">Đang tải…</p>
-        : !rows.length ? <p>Chưa có đánh giá được duyệt.</p>
-        : rows.map(r => <article className="product-review-card" key={r.id}>
-          <h3>{r.rating}/5 · {r.author}</h3>
-          <p>{r.content}</p>
-          <time dateTime={r.created_at}>{new Date(r.created_at).toLocaleDateString('vi-VN')}</time>
-          {r.admin_reply?.trim() && <div className="product-review-reply">
-            <h4>Phản hồi từ shop</h4>
-            <p>{r.admin_reply}</p>
-          </div>}
-        </article>)}
-      <div className="product-review-pagination">
-        {page > 1 && <button onClick={() => setPage(n => n - 1)}>Trang trước</button>}
-        {page < last && <button onClick={() => setPage(n => n + 1)}>Trang sau</button>}
-      </div>
+  const hasMore = loaded < last;
+  function onScroll(event: UIEvent<HTMLDivElement>) {
+    const box = event.currentTarget;
+    if (hasMore && !busy.current && box.scrollHeight - box.scrollTop - box.clientHeight < 140) void load(loaded + 1);
+  }
+
+  // The wrapper exists in every state so the section can be realigned once the lazy chunk mounts.
+  let body;
+  if (status === 'loading') body = <p role="status">Đang tải đánh giá…</p>;
+  else if (status === 'error') body = <p role="alert">{error} <button type="button" className="text-link" onClick={() => void load(1)}>Thử lại</button></p>;
+  else if (!rows.length) body = <p>Chưa có đánh giá được duyệt. Hãy là người đầu tiên chia sẻ trải nghiệm.</p>;
+  else body = <div className="review-scroll" role="region" aria-label="Danh sách đánh giá, cuộn để xem thêm" tabIndex={0} onScroll={onScroll}>
+    <ul className="review-items">
+      {rows.map(row => <li key={row.id}>
+        <article className="product-review-card" aria-labelledby={`review-${row.id}`}
+          onMouseEnter={() => onActive(row)} onFocusCapture={() => onActive(row)}>
+          <h3 id={`review-${row.id}`}><ReviewStars rating={row.rating} /> <span>{row.author}</span></h3>
+          {row.content?.trim() && <p className="review-text">{row.content}</p>}
+          <div className="review-card-meta">
+            <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleDateString('vi-VN')}</time>
+            {row.images.length > 0 && <span>{row.images.length} ảnh</span>}
+            {row.admin_reply?.trim() && <span>Shop đã phản hồi</span>}
+            <button type="button" className="review-open text-link" onClick={() => onOpen(row, 0)}
+              aria-label={`Xem chi tiết đánh giá ${row.rating} sao${row.images.length ? `, có ${row.images.length} ảnh` : ''}`}>Xem chi tiết</button>
+          </div>
+        </article>
+      </li>)}
+    </ul>
+    {hasMore && <div className="review-more">
+      {error ? <p role="alert">{error}</p> : null}
+      <button type="button" className="text-link" disabled={fetching} onClick={() => void load(loaded + 1)}>{fetching ? 'Đang tải…' : 'Xem thêm đánh giá'}</button>
+    </div>}
   </div>;
+  return <div className="product-review-list" ref={alignFocusedReviews}>{body}</div>;
 }
