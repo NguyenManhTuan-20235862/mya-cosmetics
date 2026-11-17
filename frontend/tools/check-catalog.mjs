@@ -132,3 +132,16 @@ assert.throws(() => account.readAccountPreview(JSON.stringify({...accountState, 
 assert.throws(() => account.readAccountPreview(JSON.stringify({...accountState, addresses: [{...address1, isDefault: true}, address2]})));
 assert.throws(() => account.readAccountPreview('{'));
 console.log('Account preview checks passed: empty session, invalid persistence, address validation and unique default.');
+const rating = load('lib/rating.ts');
+assert.equal(rating.ratingDisplay(0, 0).kind, 'none');
+assert.equal(rating.ratingDisplay(undefined, undefined).kind, 'none');
+assert.equal(rating.ratingDisplay(5, -2).kind, 'none');
+assert.equal(rating.ratingDisplay(1, 1).kind, 'few');
+assert.equal(rating.ratingDisplay(1.5, 2).count, 2);
+assert.equal(rating.ratingDisplay(NaN, 9).kind, 'few', 'Unknown average never shows a score');
+assert.equal(rating.ratingDisplay(4.25, 3).label, '4,3');
+assert.equal(rating.ratingDisplay(4.2, 18).label, '4,2');
+assert.equal(rating.ratingDisplay(7, 10).average, 5, 'Average is clamped to five stars');
+assert.equal(rating.ratingDisplay(5, 3).kind, 'score');
+assert.equal(rating.MIN_RATINGS_FOR_SCORE, 3);
+console.log('Rating checks passed: no line without reviews, count only under three, comma score from three, clamped average.');

@@ -38,6 +38,8 @@ Endpoint ảnh theo review/index yêu cầu staff/admin hoạt động, đọc k
 
 **Danh sách đánh giá trên trang sản phẩm:** hiển thị khoảng 3–4 đánh giá, cuộn trong khung và tải thêm khi cuộn gần cuối. Rê chuột hoặc focus vào một đánh giá thì ảnh của nó hiện ở cột trái dưới tiêu đề (ẩn trên điện thoại); bấm vào đánh giá hoặc **Xem chi tiết** để đọc đầy đủ kèm ảnh lớn. CSP của website thêm origin API vào `img-src` để tải ảnh này.
 
+**Điểm sao (18/11/2026):** chỉ tính đánh giá đã duyệt (cùng nguồn với `product_review_stats`). Quy tắc hiển thị nằm ở `frontend/src/lib/rating.ts`: chưa có đánh giá thì không hiện dòng sao; có 1–2 đánh giá chỉ ghi **Mới có N đánh giá**, không hiện điểm; từ **3 đánh giá** trở lên hiện sao và điểm trung bình một chữ số thập phân, dấu phẩy (ví dụ `★★★★☆ 4,2 (18)`). Quy tắc này áp dụng ở thẻ sản phẩm (trang chủ, danh mục, tìm kiếm), dòng điểm ở trang chi tiết và khối tổng hợp. Khối tổng hợp ở cột trái mục Đánh giá gồm điểm lớn, hàng sao và 5 thanh phân bố 5★ → 1★ kèm số lượng; dữ liệu lấy từ `meta.summary` của `GET /api/v1/products/{slug}/reviews` (`count`, `average`, `distribution` theo sao). Duyệt hoặc ẩn đánh giá làm điểm đổi theo sau tối đa 30 giây do cache công khai.
+
 ## Tư vấn
 
 - Tab **Chưa phân công / Của tôi / Chưa xử lý / Đã xong**. Staff chỉ thấy yêu cầu Mới chưa phân công hoặc yêu cầu mình phụ trách; người khác không nằm trong query. Danh sách che SĐT/email, không trả message/internal_note hoặc số liên hệ đầy đủ trong projection staff.

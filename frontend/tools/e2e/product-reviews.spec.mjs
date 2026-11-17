@@ -15,10 +15,17 @@ const reviews = Array.from({ length: 12 }, (_, index) => {
   };
 });
 
-async function mockReviews(page) {
+const summarize = rows => {
+  const distribution = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+  rows.forEach(row => { distribution[row.rating] += 1; });
+  const average = rows.length ? Math.round(rows.reduce((sum, row) => sum + row.rating, 0) / rows.length * 100) / 100 : 0;
+  return { count: rows.length, average, distribution };
+};
+
+async function mockReviews(page, rows = reviews) {
   await page.route('**/api/v1/products/*/reviews?*', route => {
     const number = Number(new URL(route.request().url()).searchParams.get('page') || 1);
-    return route.fulfill({ json: { data: reviews.slice((number - 1) * 10, number * 10), meta: { page: number, last_page: 2, total: 12, per_page: 10 } } });
+    return route.fulfill({ json: { data: rows.slice((number - 1) * 10, number * 10), meta: { page: number, last_page: Math.max(1, Math.ceil(rows.length / 10)), total: rows.length, per_page: 10, summary: summarize(rows) } } });
   });
   await page.route('**/api/v1/products/*/reviews/*/images/*', route => route.fulfill({ body: png, contentType: 'image/png' }));
 }
@@ -117,4 +124,26 @@ test('customer without a delivered purchase is told why they cannot review', asy
   await page.getByRole('button', { name: 'Viết đánh giá', exact: true }).first().click();
   await expect(page.getByRole('dialog')).toContainText('Chỉ khách đã nhận hàng mới đánh giá được');
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Gửi đánh giá' })).toHaveCount(0);
+});
+
+test('review summary shows the average and one bar per star', async ({ page }) => {
+  await mockReviews(page);
+  await openReviews(page);
+  const region = page.getByRole('region', { name: 'Đánh giá sản phẩm' });
+  const expected = summarize(reviews);
+  await expect(region.locator('.review-summary-score strong')).toHaveText(expected.average.toFixed(1).replace('.', ','));
+  await expect(region.locator('.review-summary-score p')).toHaveText(`${expected.count} đánh giá`);
+  const bars = region.getByRole('list', { name: /Phân bố số sao/ }).getByRole('listitem');
+  await expect(bars).toHaveCount(5);
+  await expect(bars.first()).toContainText('5 sao');
+  await expect(bars.last()).toContainText('1 sao');
+  await expect(bars.first()).toContainText(String(expected.distribution[5]));
+});
+
+test('under three reviews only the count is shown, with no score or bars', async ({ page }) => {
+  await mockReviews(page, reviews.slice(0, 2));
+  await openReviews(page);
+  const region = page.getByRole('region', { name: 'Đánh giá sản phẩm' });
+  await expect(region.getByText('Mới có 2 đánh giá')).toBeVisible();
+  await expect(region.locator('.review-summary')).toHaveCount(0);
 });
