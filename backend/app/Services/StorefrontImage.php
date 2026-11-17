@@ -1,6 +1,7 @@
 <?php
 namespace App\Services;
 
+use App\Support\PrivateReviewStorage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -16,6 +17,22 @@ class StorefrontImage
         $path=$directory.'/'.Str::uuid().'.'.$result['extension'];
         Storage::disk('s3')->put($path,$result['bytes'],['visibility'=>'private','ContentType'=>$result['mime'],'CacheControl'=>$directory==='brands' ? 'private,no-store' : 'public,max-age=31536000,immutable']);
         return $path;
+    }
+
+    /** Review photos stay in the private review bucket; they are served through the approved-review endpoint only. */
+    public function storeReview(UploadedFile $file):string
+    {
+        $result=$this->optimize($file->get());
+        if(!in_array($result['extension'],['jpg','png','webp'],true))throw ValidationException::withMessages(['images'=>'Chỉ nhận ảnh JPG, PNG hoặc WebP.']);
+        $path='reviews/'.Str::uuid().'.'.$result['extension'];
+        PrivateReviewStorage::disk()->put($path,$result['bytes'],['visibility'=>'private','ContentType'=>$result['mime']]);
+        return $path;
+    }
+
+    /** @param list<string> $paths Only paths this request created. */
+    public function deleteReview(array $paths):void
+    {
+        foreach($paths as $path){try{PrivateReviewStorage::disk()->delete($path);}catch(\Throwable $error){report($error);}}
     }
 
     public function optimize(string $bytes):array

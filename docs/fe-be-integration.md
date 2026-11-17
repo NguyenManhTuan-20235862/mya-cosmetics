@@ -11,7 +11,7 @@ Ngày cập nhật: 13/10/2026. Website mặc định đọc và ghi dữ liệu
 | G2 | Quote server 10 phút, checkout guest/customer, snapshot đơn, phí giao pending, kết quả và quyền đọc đơn |
 | G3 | Đăng ký/login/logout, hồ sơ, đổi/quên/reset mật khẩu, địa chỉ mặc định, lịch sử/chi tiết đơn của chính khách |
 | G4 | Giỏ DB, hợp nhất guest một lần khi login, wishlist theo customer, coupon customer và consume khi confirmed |
-| G5 | Bài đã xuất bản, form tư vấn lưu Filament, review text/rating từ đơn đã giao và chờ duyệt |
+| G5 | Bài đã xuất bản, form tư vấn lưu Filament, review rating/text/ảnh (tối đa 3) từ đơn đã giao và chờ duyệt |
 | G6 | Build/TypeScript/lint, kiểm tra transaction/quyền/session/CSRF và hồi quy admin; scheduler dọn quyền guest/giỏ hết hạn |
 
 Chưa nghiệm thu tương tác toàn bộ website ở mobile/tablet/desktop trong lượt triển khai này: công cụ browser không kết nối localhost sau khi container khởi động lại. Kiểm tra HTTP/SSR và API chạy được. Chưa deploy hoặc xác nhận cấu hình domain/HTTPS/SMTP/R2 của VPS.
@@ -114,8 +114,10 @@ Tất cả path bên dưới nằm trong `/api/v1`.
 | GET | customer/orders; customer/wishlist | Chính customer |
 | PUT / DELETE | customer/wishlist/{product} | Chính customer |
 | GET | posts; posts/{slug}; products/{slug}/reviews | Chỉ bài đã xuất bản đúng thời điểm/review đã duyệt |
+| GET | products/{slug}/reviews/{id}/images/{index} | Công khai nhưng chỉ ảnh của review đã duyệt; cache công khai 1 giờ, không cookie |
+| GET | customer/products/{product}/reviewable-orders | Chính customer; đơn đã giao có sản phẩm, chưa đánh giá |
 | POST | contact | CSRF, rate limit, key chống gửi trùng |
-| POST | customer/orders/{id}/reviews | Chủ đơn đã giao, sản phẩm thuộc đơn, một review/product/order |
+| POST | customer/orders/{id}/reviews | Chủ đơn đã giao, sản phẩm thuộc đơn, một review/product/order; multipart tối đa 3 ảnh, 10 lần/phút |
 
 Response single `{data}`; danh sách paginated `{data,meta}`. Tiền VND nguyên; ID JSON là string. Không trả giá vốn/lô hàng, ghi chú nội bộ, identity staff, khóa request hoặc model dump. `401/403/404/409/419/422/429` có ý nghĩa riêng; lỗi 5xx không đưa stack trace ra FE.
 

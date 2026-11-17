@@ -14,7 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 function check(bool $ok,string $msg):void{if(!$ok)throw new RuntimeException($msg);}
 function reject(callable $f,int $status=422,string $label='Invalid request accepted'):void{try{$f();}catch(\Illuminate\Validation\ValidationException $e){check($status===422,'Wrong validation');return;}catch(\Symfony\Component\HttpKernel\Exception\HttpException $e){check($e->getStatusCode()===$status,'Wrong status '.$e->getStatusCode());return;}catch(\Illuminate\Database\Eloquent\ModelNotFoundException $e){check($status===404,'Wrong not found');return;}throw new RuntimeException($label);}
-function req(array $data=[],?M\User $u=null,string $secret=''):Request{$r=Request::create('/api/v1','POST',$data,['mya_guest'=>$secret ?: str_repeat('a',64)]);app()->instance('request',$r);$r->setUserResolver(fn()=>$u);return $r;}
+function req(array $data=[],?M\User $u=null,string $secret='',array $files=[]):Request{$r=Request::create('/api/v1','POST',$data,['mya_guest'=>$secret ?: str_repeat('a',64)],$files);app()->instance('request',$r);$r->setUserResolver(fn()=>$u);return $r;}
 function form(string $type, Request $request): Request
 {
     $form = $type::createFrom($request)->setContainer(app())->setRedirector(app('redirect'));
@@ -67,11 +67,38 @@ try{
     check($customerOrder->user_id===$u->id,'Customer order ownership missing');reject(fn()=>app(StorefrontReviewController::class)->review(form(SubmitStorefrontReviewRequest::class, req(['product_id'=>$p->id,'rating'=>5,'content'=>'Test'],$u)),$customerOrder->id));
     $adjust['expected_revision']=$os->revision($customerOrder);$adjust['preview_total']=$os->previewAdjustment($admin,$customerOrder->id,$adjust)['total'];$os->adjust($admin,$customerOrder->id,$adjust);
     foreach(['confirmed','packing','shipping','delivered'] as $next)app(OrderStatusService::class)->transition($admin,$customerOrder->id,$customerOrder->refresh()->status,$next);
-    app(StorefrontReviewController::class)->review(form(SubmitStorefrontReviewRequest::class, req(['product_id'=>$p->id,'rating'=>5,'content'=>'Bought and received'],$u)),$customerOrder->id);$review=M\Review::where('order_id',$customerOrder->id)->firstOrFail();check(!$review->is_approved,'Review self-approved');
+    // Review photos: private fake disk, so nothing is written to MinIO.
+    \Illuminate\Support\Facades\Storage::fake('private_reviews');$fakeReviewDisk=\Illuminate\Support\Facades\Storage::disk('private_reviews');
+    $photo=fn(string $name='a.jpg')=>\Illuminate\Http\UploadedFile::fake()->image($name,900,700);
+    $reviews=app(\App\Services\ReviewService::class);
+    $reviewable=$reviews->reviewableOrders($u,$p->id);
+    check($reviewable['purchased']===1 && count($reviewable['orders'])===1 && $reviewable['orders'][0]['id']===$customerOrder->id,'Delivered purchase not reviewable');
+    check($reviews->reviewableOrders($u,(string)Str::uuid())===['orders'=>[],'purchased'=>0],'Unpurchased product reviewable');
+    $submitWith=fn(array $files)=>app(StorefrontReviewController::class)->review(form(SubmitStorefrontReviewRequest::class, req(['product_id'=>$p->id,'rating'=>5,'content'=>'Bought and received'],$u,'',['images'=>$files])),$customerOrder->id);
+    reject(fn()=>$submitWith([$photo('1.jpg'),$photo('2.jpg'),$photo('3.jpg'),$photo('4.jpg')]));
+    reject(fn()=>$submitWith([\Illuminate\Http\UploadedFile::fake()->create('x.pdf',10,'application/pdf')]));
+    reject(fn()=>$submitWith([\Illuminate\Http\UploadedFile::fake()->create('big.jpg',6000,'image/jpeg')]));
+    // An undecodable second photo must remove the first stored object and leave no review behind.
+    try{$reviews->submitFromStorefront($u,$customerOrder->id,['product_id'=>$p->id,'rating'=>5],[$photo('ok.jpg'),\Illuminate\Http\UploadedFile::fake()->createWithContent('bad.jpg','not an image')]);throw new RuntimeException('Undecodable photo accepted');}catch(\Illuminate\Validation\ValidationException $e){}
+    check($fakeReviewDisk->allFiles()===[] && !M\Review::where('order_id',$customerOrder->id)->exists(),'Failed review left photos or a review behind');
+    $submitWith([$photo('a.jpg'),$photo('b.png')]);$review=M\Review::where('order_id',$customerOrder->id)->firstOrFail();check(!$review->is_approved,'Review self-approved');
+    check(count($review->image_paths)===2 && collect($review->image_paths)->every(fn($x)=>preg_match('#^reviews/[0-9a-f-]{36}\.(jpg|png)$#D',$x)===1 && $fakeReviewDisk->exists($x)),'Review photos not stored under reviews/');
+    check($reviews->reviewableOrders($u,$p->id)===['orders'=>[],'purchased'=>1],'Reviewed purchase still reviewable');
+    reject(fn()=>$submitWith([$photo('late.jpg')]),422,'Second review for the same purchase accepted');
+    check(count($fakeReviewDisk->allFiles())===2,'Rejected duplicate review left photos behind');
+    $imageCall=fn(string $slug,string $id,string $i,?Request $r=null)=>app(StorefrontReviewController::class)->image($r ?? req(),$slug,$id,$i);
+    reject(fn()=>$imageCall($p->slug,$review->id,'0'),404,'Pending review photo served');
     $moderator=app(\App\Services\ReviewService::class);
     $moderator->moderate($admin,$review->id,['is_approved'=>false,'admin_reply'=>'Not public while pending']);
     check(app(StorefrontReviewController::class)->reviews(req(),$p->slug)['data']===[],'Pending review or reply leaked');
     $moderator->moderate($admin,$review->id,['is_approved'=>true,'admin_reply'=>null]);
+    $photoRequest=req();$served=$imageCall($p->slug,$review->id,'0',$photoRequest);
+    ob_start();$served->sendContent();$bytes=ob_get_clean();
+    check($served->getStatusCode()===200 && str_starts_with((string)$served->headers->get('Content-Type'),'image/jpeg') && str_contains((string)$served->headers->get('Cache-Control'),'public') && $photoRequest->attributes->get('public_media')===true,'Approved review photo headers wrong');
+    check($bytes===$fakeReviewDisk->get($review->image_paths[0]) && str_starts_with($bytes,"\xFF\xD8"),'Approved review photo bytes wrong');
+    ob_start();$imageCall($p->slug,$review->id,'1')->sendContent();check(str_starts_with(ob_get_clean(),"\x89PNG"),'Second review photo is not the stored PNG');
+    reject(fn()=>$imageCall($p->slug,$review->id,'2'),404,'Photo index out of range served');
+    reject(fn()=>$imageCall('not-'.$p->slug,$review->id,'0'),404,'Photo served under another product');
     $published=app(StorefrontReviewController::class)->reviews(req(),$p->slug);
     check(count($published['data'])===1 && array_key_exists('admin_reply',$published['data'][0]) && $published['data'][0]['admin_reply']===null,'Approved review missing nullable reply');
     $reply="Cảm ơn bạn!\n<script>alert('synthetic')</script>";
@@ -79,14 +106,16 @@ try{
     $published=app(StorefrontReviewController::class)->reviews(req(),$p->slug);
     check($published['data'][0]['admin_reply']===$reply && $published['data'][0]['content']==='Bought and received','Shop reply missing or customer content changed');
     $publicKeys=array_keys($published['data'][0]);sort($publicKeys);
-    check($publicKeys===['admin_reply','author','content','created_at','id','rating'],'Review DTO exposes private fields');
+    check($publicKeys===['admin_reply','author','content','created_at','id','images','rating'],'Review DTO exposes private fields');
+    check($published['data'][0]['images']===["products/{$p->slug}/reviews/{$review->id}/images/0","products/{$p->slug}/reviews/{$review->id}/images/1"],'Review DTO photo paths wrong');
     $later=app(StorefrontReviewController::class)->reviews(req(['page'=>2]),$p->slug);
     check($later['data']===[] && $later['meta']['page']===2 && $later['meta']['total']===1 && $later['meta']['per_page']===10,'Review pagination changed');
     $moderator->moderate($admin,$review->id,['is_approved'=>true,'admin_reply'=>'Updated reply']);
     check(app(StorefrontReviewController::class)->reviews(req(),$p->slug)['data'][0]['admin_reply']==='Updated reply','Edited reply stayed stale');
     $moderator->moderate($admin,$review->id,['is_approved'=>false,'admin_reply'=>'Hidden reply']);
     check(app(StorefrontReviewController::class)->reviews(req(),$p->slug)['data']===[],'Hidden review or reply leaked');
-    echo "PASS: approved review reply nullable/update/hide, unchanged customer content, public field allowlist and pagination\n";
+    reject(fn()=>$imageCall($p->slug,$review->id,'0'),404,'Hidden review photo served');
+    echo "PASS: approved review reply nullable/update/hide, unchanged customer content, public field allowlist and pagination, review photos (limits, cleanup, pending/hidden 404, approved public cache)\n";
     reject(fn()=>app(StorefrontReviewController::class)->review(form(SubmitStorefrontReviewRequest::class, req(['product_id'=>$p->id,'rating'=>5],$u)),$customerOrder->id));
     $contact=['request_key'=>(string)Str::uuid(),'name'=>'Test','email'=>'support@example.test','message'=>'Please help with this product.'];app(StorefrontContactController::class)->contact(form(StorefrontContactRequest::class, req($contact)));app(StorefrontContactController::class)->contact(form(StorefrontContactRequest::class, req($contact)));check(M\ContactMessage::where('email','support@example.test')->where('message',$contact['message'])->count()===1,'Duplicate contact');
     $post=M\Post::create(['title'=>'Published','slug'=>'post-'.$suffix,'content'=>'Body','is_published'=>true,'published_at'=>now()->subMinute()]);check(app(StorefrontPostController::class)->postDetail($post->slug)['data']['content']==='Body','Published post missing');$post->update(['published_at'=>now()->addDay()]);reject(fn()=>app(StorefrontPostController::class)->postDetail($post->slug),404);
@@ -154,4 +183,4 @@ try{
     reject(fn()=>$service->quote(req($branchInput)),422,'Inactive product accepted after shared visibility change.');
     echo "PASS: parent/child/root visibility blocks quote, stale checkout, internal create and confirmation; unchanged cart/stock/history; reactivation, snapshots and durable replay preserved\n";
     echo "PASS: catalog, guest/customer cart+checkout, durable replay+ownership, pending shipping/FEFO, address/wishlist, reviews, contact idempotency, published posts; fixtures rolled back\n";
-}finally{DB::rollBack();Auth::logout();foreach($quoteKeys as $id)Cache::forget('checkout:quote:'.$id);}
+}finally{DB::rollBack();Auth::logout();(new \Illuminate\Filesystem\Filesystem)->deleteDirectory(storage_path('framework/testing/disks/private_reviews'));foreach($quoteKeys as $id)Cache::forget('checkout:quote:'.$id);}

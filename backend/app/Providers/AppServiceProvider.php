@@ -25,6 +25,9 @@ class AppServiceProvider extends ServiceProvider {
         // The shop-wide hourly guest ceiling is enforced in PublicCheckout and counts created orders only,
         // so rejected or junk requests cannot use it up and block real guests.
         \Illuminate\Support\Facades\RateLimiter::for('checkout-submit', fn ($request) => \Illuminate\Cache\RateLimiting\Limit::perMinute(5)->by($client($request)));
+        // Review submissions carry up to 15 MB of photos; photo reads are cacheable but still bounded per client.
+        \Illuminate\Support\Facades\RateLimiter::for('review-submit', fn ($request) => \Illuminate\Cache\RateLimiting\Limit::perMinute(10)->by('review-submit:'.($request->user()?->getAuthIdentifier() ?? $client($request))));
+        \Illuminate\Support\Facades\RateLimiter::for('review-image', fn ($request) => \Illuminate\Cache\RateLimiting\Limit::perMinute(300)->by('review-image:'.$client($request)));
         \Illuminate\Support\Facades\RateLimiter::for('catalog', function (\Illuminate\Http\Request $request) use ($client) {
             $secret = (string) config('app.storefront_internal_key');
             if ($request->isMethod('GET') && strlen($secret) >= 32 && hash_equals($secret, (string) $request->header('X-Mya-Storefront-Key'))) {

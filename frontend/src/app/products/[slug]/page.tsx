@@ -33,7 +33,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           <Link href={categoryHref}><span aria-hidden="true">←</span> {product.category.slug ? product.category.name : 'Tất cả sản phẩm'}</Link>
         </nav>
         <ProductDetailInfo key={`${product.id}:${requestedVariant ?? ''}`} product={product} requestedVariant={requestedVariant} showReviews={data.source === 'live'} />
-        {data.source === 'live' && <ProductReviews slug={slug} />}
+        {data.source === 'live' && <ProductReviews slug={slug} productId={product.id} productName={product.name} />}
         {product.category.slug && <Suspense fallback={<RelatedProductsSkeleton product={product} />}>
           <RelatedProducts product={product} previewProducts={data.source === 'preview' ? data.products : undefined} />
         </Suspense>}

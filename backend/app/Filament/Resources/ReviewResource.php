@@ -17,7 +17,8 @@ class ReviewResource extends AdminResource {
     ]); }
     public static function table(\Filament\Tables\Table $table): \Filament\Tables\Table { return $table->stackedOnMobile()->columns([
         T\TextColumn::make('product.name')->label('Sản phẩm')->wrap()->searchable(), T\TextColumn::make('orderItem.sku')->label('Mã hàng (SKU)')->toggleable(isToggledHiddenByDefault: true),
-        T\TextColumn::make('rating')->label('Sao'), T\TextColumn::make('content')->label('Nội dung')->wrap()->limit(140),
+        T\TextColumn::make('rating')->label('Sao'), T\TextColumn::make('image_count')->label('Ảnh')->state(fn (Review $record) => count($record->image_paths) ?: '—'),
+        T\TextColumn::make('content')->label('Nội dung')->wrap()->limit(140),
         T\TextColumn::make('order.order_code')->label('Đơn')->toggleable(isToggledHiddenByDefault: true)->url(fn ($record) => OrderResource::getUrl('view', ['record' => $record->order_id])),
         T\IconColumn::make('is_approved')->label('Đã duyệt')->boolean(), T\TextColumn::make('created_at')->label('Ngày')->dateTime('d/m/Y H:i')->toggleable(isToggledHiddenByDefault: true),
     ])->recordAction(null)->recordUrl(null)->filters([\Filament\Tables\Filters\TernaryFilter::make('is_approved')->label('Đã duyệt'),

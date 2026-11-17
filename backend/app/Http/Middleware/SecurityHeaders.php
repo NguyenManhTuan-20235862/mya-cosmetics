@@ -20,7 +20,8 @@ class SecurityHeaders
             ? $storage['scheme'].'://'.$storage['host'].(isset($storage['port']) ? ':'.$storage['port'] : '') : '';
         $response->headers->set('Content-Security-Policy',"default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: $origin; font-src 'self' data:; connect-src 'self' $origin; media-src 'self'; frame-src 'none'");
         if ($request->is('api/*','admin*','horizon*','livewire/*','sanctum/*')) {
-            $response->headers->set('Cache-Control','private, no-store');
+            // Approved review photos opt out; every other API/admin response stays private.
+            if (!$request->attributes->get('public_media')) $response->headers->set('Cache-Control','private, no-store');
         }
         return $response;
     }

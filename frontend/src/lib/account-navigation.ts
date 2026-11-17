@@ -13,6 +13,8 @@ export function accountSection(path: string) {
 
 export function accountReturnPath(from: string | null) {
   if (from === 'checkout') return '/dat-hang';
+  // Returning to the product the customer was reviewing. Slugs are lowercase words joined by hyphens.
+  if (from && /^\/products\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(from)) return from;
   if (from && accountSections.some(([href]) => href === from)) return from;
   if (from && /^\/tai-khoan\/don-hang\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(from)) return from;
   return '/tai-khoan';

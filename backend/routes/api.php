@@ -33,7 +33,8 @@ Route::prefix('v1')->group(function () {
         Route::delete('customer/addresses/{id}', [AddressController::class, 'deleteAddress'])->whereUuid('id');
         Route::put('customer/addresses/{id}/default', [AddressController::class, 'defaultAddress'])->whereUuid('id');
         Route::get('customer/orders', [CheckoutController::class, 'orders']);
-        Route::post('customer/orders/{id}/reviews', [StorefrontReviewController::class, 'review'])->whereUuid('id');
+        Route::post('customer/orders/{id}/reviews', [StorefrontReviewController::class, 'review'])->whereUuid('id')->middleware('throttle:review-submit');
+        Route::get('customer/products/{product}/reviewable-orders', [StorefrontReviewController::class, 'reviewableOrders'])->whereUuid('product');
         Route::get('customer/wishlist', [WishlistController::class, 'wishlist']);
         Route::put('customer/wishlist/{id}', [WishlistController::class, 'putWishlist'])->whereUuid('id');
         Route::delete('customer/wishlist/{id}', [WishlistController::class, 'deleteWishlist'])->whereUuid('id');
@@ -43,6 +44,10 @@ Route::prefix('v1')->group(function () {
             Route::post('customer/'.$action, [CustomerAuthController::class, $action]);
         }
     });
+    // Public photos of approved reviews: no session, so the response carries no cookie and can be cached.
+    Route::get('products/{slug}/reviews/{review}/images/{index}', [StorefrontReviewController::class, 'image'])
+        ->whereUuid('review')->whereNumber('index')->middleware('throttle:review-image')
+        ->withoutMiddleware(\Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class);
     Route::middleware('throttle:catalog')->group(function () {
         Route::get('posts', [StorefrontPostController::class, 'posts']);
         Route::get('posts/{slug}', [StorefrontPostController::class, 'postDetail']);
