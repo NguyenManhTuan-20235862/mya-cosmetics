@@ -1,12 +1,9 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
 import { useAccountPreview } from './account-context';
 import { useCart } from '../cart/cart-context';
-import { ProductCard } from '../products/product-card';
-import { AddToCart } from '../cart/add-to-cart';
 import { FavoriteButton } from './favorite-button';
-import type { Product } from '@/types/catalog';
+import { WishlistProduct } from './wishlist-product';
 import { LiveOverview,LiveOrders,LiveWishlist } from './live-account-pages';
 export function AccountOverview() {
   const {live}=useAccountPreview();return live ? <LiveOverview/> : <PreviewOverview/>;
@@ -18,12 +15,6 @@ function PreviewOverview() {
 export function AccountOrders({ detail = false }: { detail?: boolean }) {
   const {live}=useAccountPreview();if(live)return <LiveOrders detail={detail}/>;
   return <section><p className="eyebrow">YOUR ORDERS</p><h2>{detail ? 'Chưa tìm thấy đơn thuộc tài khoản' : 'Đơn hàng của tôi'}</h2><div className="account-empty"><h3>{detail ? 'Chi tiết đơn chưa được kết nối' : 'Chưa có đơn hàng để hiển thị'}</h3><p>API lịch sử đơn khách hàng chưa triển khai. Không hiển thị đơn guest DEMO, đơn quản trị hoặc lịch sử mua giả tại đây.</p><Link className="button" href={detail ? '/tai-khoan/don-hang' : '/products'}>{detail ? 'Quay lại đơn hàng' : 'Khám phá sản phẩm ↗'}</Link></div></section>;
-}
-function WishlistProduct({ product }: { product: Product }) {
-  const variants = product.variants.filter(variant => variant.is_active);
-  const [id, setId] = useState('');
-  const variant = variants.find(row => row.id === id);
-  return <div className="wishlist-product"><ProductCard product={product} /><label htmlFor={`wish-${product.id}`}>Chọn phiên bản để thêm vào giỏ</label><select id={`wish-${product.id}`} value={id} onChange={event => setId(event.target.value)}><option value="">Chọn màu / quy cách</option>{variants.map(row => <option key={row.id} value={row.id}>{row.name}{row.stock_status === 'out' ? ' · Hết hàng' : row.stock_status === null ? ' · Chưa xác định tồn' : ''}</option>)}</select>{variant && <AddToCart key={variant.id} variant={variant} />}</div>;
 }
 export function AccountWishlist() {
   const {live:liveMode}=useAccountPreview();if(liveMode)return <LiveWishlist/>;return <PreviewWishlist/>;

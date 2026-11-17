@@ -48,9 +48,20 @@
 .account-page--auth .auth-demo { display: grid; gap: 12px; }
 .auth-demo { border-top: 1px solid var(--line); padding-top: 20px; margin-top: 20px; }
 .auth-demo .button { width: 100%; }
-.wishlist-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 30px; margin-top: 30px; }
-.wishlist-product { min-width: 0; padding-bottom: 15px; border-bottom: 1px solid var(--line); }
-.wishlist-product > label { display: block; font-size: 11px; margin: 15px 0 8px; }
+.wishlist-grid { display: grid; grid-template-columns: repeat(3,minmax(0,250px)); gap: 20px; margin-top: 30px; }
+.wishlist-product { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface-card); overflow: hidden; }
+.wishlist-product-visual { position: relative; }
+.wishlist-product-visual .product-image { aspect-ratio: 1; }
+.wishlist-product-visual .favorite-button { width: 38px; height: 38px; }
+.wishlist-product-body { padding: 14px; }
+.wishlist-product-body h3 { font-size: 14px; line-height: 1.4; margin: 5px 0 0; }
+.wishlist-product-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-top: 8px; }
+.wishlist-product-price strong { color: var(--rose); font-size: 15px; }
+.wishlist-product-price del, .wishlist-product-stock { color: var(--muted); font-size: 11px; }
+.wishlist-product-body label { display: block; font-size: 11px; margin: 14px 0 7px; }
+.wishlist-product .add-cart { margin-top: 12px; }
+.wishlist-product .add-cart-controls { display: grid; gap: 8px; }
+.wishlist-product .add-cart-controls .button { width: 100%; }
 .wishlist-product select, .saved-address-picker select { width: 100%; min-height: 46px; padding: 10px; background: white; border: 1px solid var(--line); color: var(--ink); font: inherit; font-size: 12px; }
 .address-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 .address-heading h2 { margin-bottom: 8px; }
@@ -137,9 +148,16 @@ textarea:focus-visible, select:focus-visible { outline: 2px solid var(--rose); o
 @media (max-width:768px) { .account-nav nav a > svg { display: none; } .account-nav nav a { min-height: 44px; } .account-stat-cards a { padding: 18px; } .account-stat-cards .account-stat-action { margin-top: 10px; } .account-form-section .checkout-field input { font-size: 16px; } }
 @media (max-width:600px) { .account-profile-form { grid-template-columns: minmax(0,1fr); } .account-form-actions { align-items: stretch; flex-direction: column; } .account-form-actions .button { width: 100%; } .account-form-sections { gap: 32px; } .account-password-section { padding-top: 32px; } }
 @media (prefers-reduced-motion:reduce) { .account-stat-cards a { transition: none; } }
-@media (max-width:1100px) { .account-layout { gap: 25px; grid-template-columns: 180px minmax(0,1fr); } .auth-layout { gap: 35px; } .header-account span { display: none; } .header-main { gap: 20px; } }
+@media (max-width:1100px) { .account-layout { gap: 25px; grid-template-columns: 180px minmax(0,1fr); } .wishlist-grid { grid-template-columns: repeat(2,minmax(0,250px)); } .auth-layout { gap: 35px; } .header-account span { display: none; } .header-main { gap: 20px; } }
 @media (max-width:768px) { .header-main { gap: 0; } .header-account { position: absolute; right: 55px; top: 16px; } .account-layout { grid-template-columns: minmax(0,1fr); gap: 15px; } .account-nav nav { display: flex; flex-wrap: wrap; gap: 5px; } .account-nav nav a { padding: 10px 14px; } .account-nav nav a > span, .account-nav > p { display: none; } .account-nav { padding: 0 0 10px; } .auth-layout { grid-template-columns: minmax(0,1fr); gap: 25px; } .auth-intro { padding: 0; } .auth-intro h2 { font-size: 30px; } .account-shortcuts { grid-template-columns: minmax(0,1fr); gap: 10px; } .address-grid { grid-template-columns: minmax(0,1fr); } .address-heading { flex-wrap: wrap; } .address-form { padding: 20px; } }
-@media (max-width:480px) { .wishlist-grid { grid-template-columns: minmax(0,1fr); } }
+@media (max-width:768px) {
+  .wishlist-grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .wishlist-product { display: grid; grid-template-columns: 96px minmax(0,1fr); }
+  .wishlist-product-visual { align-self: start; }
+  .wishlist-product-visual .favorite-button { top: 4px; right: 4px; width: 34px; height: 34px; }
+  .wishlist-product-body { padding: 10px 12px; }
+  .wishlist-product-body label { margin-top: 9px; }
+}
 @media (max-width:768px) {
   .account-page .breadcrumb a { display: inline-flex; align-items: center; min-width: 24px; min-height: 24px; }
   .address-form .checkout-field input { font-size: 16px; }

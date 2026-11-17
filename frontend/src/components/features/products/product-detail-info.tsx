@@ -67,6 +67,6 @@ export function ProductDetailInfo({ product, requestedVariant, showReviews }: {
         <a className="detail-review-link" href="#product-description">Đọc thông tin sản phẩm ↓</a>
       </div>
     </section>
-    <ProductDescription product={product} variant={variant} />
+    <ProductDescription product={product} variant={variant} illustration={gallery[1]} />
   </>;
 }
