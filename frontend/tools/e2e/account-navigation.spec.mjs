@@ -48,8 +48,8 @@ test('account entry points return a guest to the requested section', async ({ pa
   const main = page.getByRole('main');
   const menu = main.getByRole('navigation', { name: 'Điều hướng tài khoản' });
   const entry = main.getByRole('region', { name: 'Truy cập tài khoản' });
-  await expect(main.getByRole('heading', { name: 'Tài khoản', level: 1 })).toBeVisible();
-  await expect(menu).toHaveCount(0);
+  await expect(main.getByRole('heading', { name: 'Góc riêng của bạn.', level: 1 })).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'Tổng quan' })).toHaveAttribute('aria-current', 'page');
   await expect(entry.getByRole('link', { name: 'Đăng nhập', exact: true })).toHaveAttribute('href', '/tai-khoan/dang-nhap');
   const createAccount = entry.getByRole('link', { name: 'Tạo tài khoản' });
   await expect(createAccount).toHaveCSS('font-size', '14px');
@@ -62,7 +62,7 @@ test('account entry points return a guest to the requested section', async ({ pa
   const email = `account-${randomUUID()}@example.test`;
   const password = randomUUID();
   const sections = [
-    ['don-hang', 'Đơn hàng', /theo dõi đơn hàng/, 'Chưa có đơn hàng'],
+    ['don-hang', 'Đơn hàng của tôi', /theo dõi đơn hàng/, 'Chưa có đơn hàng'],
     ['dia-chi', 'Sổ địa chỉ', /quản lý địa chỉ nhận hàng/, 'Chưa lưu địa chỉ nào'],
     ['yeu-thich', 'Yêu thích', /sản phẩm bạn đã lưu/, 'Chưa có sản phẩm yêu thích đang bán.'],
   ];
@@ -71,8 +71,12 @@ test('account entry points return a guest to the requested section', async ({ pa
     const path = `/tai-khoan/${segment}`;
     await page.goto(path);
     await expect(entry.getByText(prompt)).toBeVisible();
-    await expect(menu).toHaveCount(0);
-    await expect(main.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+    await expect(menu.getByRole('link', { name: title })).toHaveAttribute('aria-current', 'page');
+    await expect(main.getByRole('heading', { name: 'Góc riêng của bạn.', level: 1 })).toBeVisible();
+    await expect(entry.getByRole('heading', { name: 'Đăng nhập để quản lý tài khoản' })).toBeVisible();
+    for (const login of [entry.getByRole('link', { name: 'Đăng nhập', exact: true }), main.getByRole('link', { name: 'Đăng nhập / Đăng ký' })]) {
+      await expect(login).toHaveAttribute('href', `/tai-khoan/dang-nhap?from=${encodeURIComponent(path)}`);
+    }
     await entry.getByRole('link', { name: 'Đăng nhập', exact: true }).click();
     await expect(page).toHaveURL(url => url.pathname === '/tai-khoan/dang-nhap' && url.searchParams.get('from') === path);
 
@@ -110,32 +114,20 @@ test('account entry points return a guest to the requested section', async ({ pa
   }
 
   await menu.getByRole('link', { name: 'Tổng quan' }).click();
-  const summaryLinks = menu.getByRole('link');
+  const summary = main.locator('.account-stat-cards');
+  const summaryLinks = summary.getByRole('link');
+  await expect(menu.getByRole('link')).toHaveCount(4);
+  await expect(menu.getByRole('link', { name: 'Đơn hàng của tôi' })).toHaveAttribute('href', '/tai-khoan/don-hang');
   await expect(summaryLinks).toHaveCount(3);
-  await expect(menu.locator('.account-summary-count')).toHaveText(['0', '0', '0']);
-  const favorite = menu.getByRole('link', { name: /Yêu thích/ });
-  const resendVerification = main.getByRole('button', { name: 'Gửi lại email xác minh' });
-  await expect(resendVerification).toBeVisible();
-  const profileLink = main.getByRole('link', { name: 'Hồ sơ', exact: true });
-  const profileTitle = main.getByRole('heading', { name: 'Hồ sơ', exact: true });
-  const header = page.locator('.site-header');
-  const favoriteTop = await favorite.evaluate(link => link.getBoundingClientRect().top + window.scrollY);
-  expect(favoriteTop).toBeLessThan(844);
-  await profileLink.press('Enter');
-  await expect(profileTitle).toBeFocused();
-  await expect.poll(async () => (await profileTitle.boundingBox()).y - (await header.boundingBox()).height)
-    .toBeGreaterThan(0);
-  console.log('Account mobile geometry:', {
-    favoriteTop,
-    profileTop: await profileTitle.evaluate(title => title.getBoundingClientRect().top + window.scrollY),
-    stickyGap: (await profileTitle.boundingBox()).y - (await header.boundingBox()).height,
-  });
+  await expect(summary.locator('.account-stat-value')).toHaveText(['0', '0', '0']);
+  await expect(main.getByRole('button', { name: 'Gửi lại email xác minh' })).toBeVisible();
+  const favorite = summary.getByRole('link', { name: /Yêu thích/ });
+  const discover = main.getByRole('link', { name: 'Khám phá sản phẩm', exact: true });
+  await favorite.focus();
+  await page.keyboard.press('Tab');
+  await expect(discover).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(main.getByLabel('Họ và tên', { exact: true })).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
-  await expect(resendVerification).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
-  await expect(favorite).toBeFocused();
 
   const profile = main.getByRole('region', { name: 'Hồ sơ' });
   const name = profile.getByLabel('Họ và tên', { exact: true });
@@ -147,11 +139,14 @@ test('account entry points return a guest to the requested section', async ({ pa
   await name.fill('Khách kiểm thử đã cập nhật');
   await save.click();
   await expect(profile.getByRole('status')).toHaveText('Đã lưu hồ sơ.');
-  await expect(main.getByText('Chào Khách kiểm thử đã cập nhật!', { exact: true })).toBeVisible();
+  await expect(main.getByText('Chào Khách kiểm thử đã cập nhật, chúc bạn một ngày thật đẹp.', { exact: true })).toBeVisible();
 
   for (const viewport of [{ width: 320, height: 844 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(viewport);
     await expect(summaryLinks).toHaveCount(3);
+    const [first, second] = await Promise.all([summaryLinks.nth(0).boundingBox(), summaryLinks.nth(1).boundingBox()]);
+    if (viewport.width === 320) expect(second.y).toBeGreaterThan(first.y);
+    else expect(second.x).toBeGreaterThan(first.x);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
   }
 
@@ -304,18 +299,9 @@ test('populated account, ownership and expired sessions', async ({ page, browser
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/tai-khoan');
   const main = page.getByRole('main');
-  await expect(main.locator('.account-summary-count')).toHaveText(['2', '2', '2']);
-  const favorite = main.getByRole('link', { name: /Yêu thích/ });
-  const profile = main.getByRole('heading', { name: 'Hồ sơ', exact: true });
-  const favoriteTop = (await favorite.boundingBox()).y;
-  const profileTop = (await profile.boundingBox()).y;
-  await main.getByRole('link', { name: 'Hồ sơ' }).press('Enter');
-  await expect(profile).toBeFocused();
-  const header = page.locator('.site-header');
-  const stickyGap = await profile.evaluate(el => el.getBoundingClientRect().top - document.querySelector('.site-header').getBoundingClientRect().bottom);
-  expect(favoriteTop).toBeLessThan(844);
-  expect(stickyGap).toBeGreaterThan(0);
-  console.log('Populated account geometry:', { favoriteTop, profileTop, stickyGap });
+  await expect(main.locator('.account-stat-value')).toHaveText(['2', '2', '2']);
+  await expect(main.getByRole('navigation', { name: 'Điều hướng tài khoản' }).getByRole('link', { name: 'Tổng quan' }))
+    .toHaveAttribute('aria-current', 'page');
 
   expect((await api('PUT', `cart/items/${sku.id}`, { quantity: 1 })).ok()).toBeTruthy();
   await page.goto('/dat-hang');
