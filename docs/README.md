@@ -1,6 +1,6 @@
 # Tài liệu dự án
 
-Cập nhật 12/11/2026. Đây là mục lục hướng dẫn hiện hành. Kết quả kiểm thử có mốc và phạm vi trong từng tài liệu; không suy kết quả cũ thành nghiệm thu cho thay đổi mới.
+Cập nhật 17/11/2026. Đây là mục lục hướng dẫn hiện hành. Kết quả kiểm thử có mốc và phạm vi trong từng tài liệu; không suy kết quả cũ thành nghiệm thu cho thay đổi mới.
 
 ## Chủ shop và nhân viên
 
@@ -27,11 +27,15 @@ Cập nhật 12/11/2026. Đây là mục lục hướng dẫn hiện hành. Kế
 | Bảo mật và chuẩn bị production | [Bảo mật](security.md) |
 | Cấu hình SMTP, email thử và xác minh email khách | [Email](email.md) |
 | Kế hoạch thực hiện audit bảo mật, hiệu năng và network trước deploy | [Kế hoạch audit trước deploy](ke-hoach-audit-truoc-deploy.md) |
+| Kế hoạch sửa 6 phát hiện của lượt review nhánh main ngày 17/11/2026 | [Kế hoạch sửa lỗi review main](ke-hoach-sua-loi-review-main.md) |
+| Kế hoạch 8 tính năng mở rộng ngoài báo giá (Turnstile, email đơn cho khách, đăng nhập Google, tìm kiếm chịu lỗi gõ…) | [Kế hoạch tính năng mở rộng](ke-hoach-tinh-nang-mo-rong.md) |
 | Triển khai H0–H7, cache, ảnh, bundle và cách kiểm trên stack tạm | [Hiệu năng](performance.md) |
 | Nguồn bộ ảnh minh họa trong repository | [Ảnh trang chủ](homepage-assets.md) |
 
 ## Nghiệm thu còn mở
 
 [Hiệu năng](performance.md) đã có thay đổi backend/local, SSR, giỏ, gzip, ảnh và kiểm trên dữ liệu tổng hợp cô lập trong đợt 16–17/10. Đã có baseline LCP và CLS trên Docker local. Còn mở phép đo INP, kiểm thử trình duyệt với ảnh thật và benchmark trên staging/VPS. Bảng kết quả phân biệt HTTP server, browser và mục tiêu dự kiến.
+
+[Kế hoạch audit trước deploy](ke-hoach-audit-truoc-deploy.md) còn mở G2–G5: domain/HTTPS/proxy, MFA thật, đo trên staging và quyết định mở public; kết quả local không thay thế các bước này. [Kế hoạch sửa lỗi review main](ke-hoach-sua-loi-review-main.md) chưa triển khai.
 
 [Kế hoạch cải thiện trải nghiệm admin](admin-usability-plan.md) còn giữ ở đây vì U5 cần chủ shop dùng thử và kiểm tra trực quan trên mobile/keyboard. U0–U4 đã triển khai; kiểm tra tự động không thay thế nghiệm thu người dùng. Trước public vẫn cần xác nhận chính sách shop và cấu hình VPS/domain/HTTPS/SMTP/R2 thực tế.
