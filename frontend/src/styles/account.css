@@ -70,6 +70,7 @@
 .account-empty p, .account-copy { font-size: 14px; }
 .address-default { display: flex; align-items: center; gap: 10px; font-size: 12px; margin-top: 20px; }
 .address-default input { width: 18px; height: 18px; }
+.address-default-hint { margin: 6px 0 0 28px; font-size: .875rem; color: var(--muted); }
 .address-actions { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .address-form .address-actions { margin-top: 20px; }
 .address-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; margin-top: 25px; }

@@ -223,11 +223,19 @@ test('customer manages addresses and retains exactly one default', async ({ page
   }
   const home = main.getByRole('article').filter({ hasText: 'Nhà kiểm thử' });
   const office = main.getByRole('article').filter({ hasText: 'Văn phòng kiểm thử' });
+  const defaultCheckbox = main.getByRole('checkbox', { name: 'Địa chỉ mặc định' });
   await expect(home.getByText('Mặc định', { exact: true })).toBeVisible();
+  await office.getByRole('button', { name: 'Sửa Văn phòng kiểm thử' }).click();
+  await expect(defaultCheckbox).toBeEnabled();
+  await expect(defaultCheckbox).not.toBeChecked();
+  await main.getByRole('button', { name: 'Hủy chỉnh sửa' }).click();
   await office.getByRole('button', { name: 'Đặt mặc định' }).click();
   await expect(office.getByText('Mặc định', { exact: true })).toBeVisible();
   await expect(main.getByText('Mặc định', { exact: true })).toHaveCount(1);
   await office.getByRole('button', { name: 'Sửa Văn phòng kiểm thử' }).click();
+  await expect(defaultCheckbox).toBeChecked();
+  await expect(defaultCheckbox).toBeDisabled();
+  await expect(defaultCheckbox).toHaveAccessibleDescription('Để đổi địa chỉ mặc định, chọn “Đặt mặc định” trên một địa chỉ khác.');
   await main.getByLabel('Số nhà, tên đường').fill('2 Đường kiểm thử');
   await save.click();
   await expect(office.getByText(/2 Đường kiểm thử/)).toBeVisible();
