@@ -84,6 +84,8 @@ Kiểm tra hồi quy frontend dùng API/storage giả lập, không gửi reques
 
 CI chạy hai bài kiểm tra frontend bằng Node và bộ Playwright Chromium với backend thật trên PostgreSQL/Redis tạm. Các bài kiểm tra bao gồm lọc catalog trên build production, kiểm tra khoảng giá đảo ngược, và đăng nhập rồi gửi hai POST đồng thời cùng khóa checkout để xác nhận chỉ trả về một ID đơn. Bài catalog giả lập hai lượt đọc giỏ và phiên khách của header để không dùng chung quota với bài checkout. Truy vấn catalog và toàn bộ bài checkout vẫn gọi Laravel thật. Workflow tự tạo fixture trong DB `mya_ci`, dùng mật khẩu ngẫu nhiên cho mỗi lượt và hủy stack sau khi xong. Đừng chạy bộ Playwright trỏ vào môi trường có dữ liệu thật. Để thử trên stack cô lập, xem các bước của [workflow](../.github/workflows/security.yml).
 
+Trong CI, mỗi bài Playwright có IP trình duyệt riêng. Các request catalog do Next.js gửi từ server dùng khóa nội bộ ngẫu nhiên của lượt chạy CI. Trước khi chạy Playwright, workflow kiểm tra Laravel trả đúng hạn mức công khai 120 yêu cầu/phút và hạn mức nội bộ 1.200 yêu cầu/phút.
+
 Ngày 18/10/2026: bộ kiểm trên, `check-catalog.mjs`, ESLint, TypeScript và build production trong image tạm đều đạt. Browser kiểm trang checkout giỏ trống ở 1280×720 và 390×844 không thấy tràn ngang/lỗi Console; banner khôi phục và tình huống timeout được kiểm bằng component/API giả lập, chưa thử xuyên suốt browser + backend. Không tạo đơn thử trên DB local.
 
 Không sửa tiền/tồn/điểm bằng CRUD công khai. Tổng của đơn pending là dự kiến chưa gồm phí giao; trang admin, phiếu in và CSV ghi rõ trạng thái phí. Nội dung chính sách và thông tin cửa hàng vẫn cần chủ shop duyệt trước public.
