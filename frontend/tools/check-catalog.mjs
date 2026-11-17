@@ -25,6 +25,13 @@ assert.ok(contact.validateContact({ ...contactSample, email: 'invalid' }).errors
 console.log('Contact preview checks passed: reachable contact, phone normalization and invalid fields.');
 const list = load('lib/catalog-list.ts', { './catalog': catalog });
 const { homepagePreview: data } = load('data/homepage-preview.ts');
+const tree = load('lib/category-tree.ts');
+const homepage = load('lib/homepage-products.ts', { './category-tree': tree });
+const varied = homepage.selectHomepageProducts(data.products, data.categories, ['preview-son-velvet-touch', 'preview-ma-rose-cloud'], 4);
+assert.equal(varied.length, 4);
+assert.equal(new Set(varied.map(product => product.category.id)).size, 4, 'Homepage should represent different categories first');
+assert.ok(varied.every(product => !['preview-son-velvet-touch', 'preview-ma-rose-cloud'].includes(product.id)), 'Offers should not repeat when enough alternatives exist');
+assert.equal(homepage.selectHomepageProducts(data.products.slice(0, 3), data.categories, data.products.slice(0, 3).map(product => product.id)).length, 3, 'Small catalogs still show available products');
 const defaults = list.parseFilters({});
 assert.equal(list.filterCatalog(data.products, data.categories, defaults).length, 8);
 assert.equal(list.filterCatalog(data.products, data.categories, { ...defaults, q: '  PHAN   MA ' }).length, 2);

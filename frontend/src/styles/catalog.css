@@ -20,7 +20,7 @@
 .catalog-intro { display: flex; align-items: center; justify-content: space-between; gap: 35px; padding-block: 42px 36px; }
 .catalog-intro h1 { font-size: clamp(35px, 4vw, 54px); letter-spacing: -1px; margin-top: 15px; }
 .catalog-intro p:not(.eyebrow) { max-width: 620px; font-size: 13px; color: var(--muted); margin-top: 20px; overflow-wrap: anywhere; }
-.catalog-intro-mark { font: italic 76px var(--font-display), Georgia, serif; color: #dec7cd; letter-spacing: -4px; }
+.catalog-intro-mark { font: 76px var(--font-display), Georgia, serif; color: var(--ink); letter-spacing: -4px; }
 .catalog-category-links { display: flex; gap: 9px; overflow-x: auto; padding: 4px 2px 22px; border-bottom: 1px solid var(--line); }
 .catalog-category-links a { min-height: 44px; padding: 11px 15px; background: #f7f0ee; white-space: nowrap; font-size: 12px; }
 .catalog-category-links a[aria-current=page] { background: var(--rose); color: white; }
