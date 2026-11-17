@@ -327,7 +327,7 @@ test('populated account, ownership and expired sessions', async ({ page, browser
       if (path === '/yeu-thich') {
         const cards = main.locator('.wishlist-product');
         await expect(cards).toHaveCount(2);
-        const card = cards.filter({ has: main.getByRole('heading', { name: products[0].name, exact: true }) });
+        const card = cards.filter({ hasText: products[0].name });
         const cardBox = await card.boundingBox();
         const imageBox = await card.locator('.wishlist-product-visual').boundingBox();
         const bodyBox = await card.locator('.wishlist-product-body').boundingBox();
@@ -336,7 +336,7 @@ test('populated account, ownership and expired sessions', async ({ page, browser
           expect(bodyBox.x).toBeGreaterThan(imageBox.x);
         } else {
           expect(cardBox.width).toBeLessThanOrEqual(260);
-          const otherBox = await cards.filter({ has: main.getByRole('heading', { name: products[1].name, exact: true }) }).boundingBox();
+          const otherBox = await cards.filter({ hasText: products[1].name }).boundingBox();
           expect(otherBox.y).toBe(cardBox.y);
         }
         const variant = card.getByRole('combobox', { name: 'Chọn phiên bản' });
