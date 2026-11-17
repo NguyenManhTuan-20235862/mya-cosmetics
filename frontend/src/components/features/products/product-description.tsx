@@ -1,16 +1,20 @@
-import type { Product, ProductVariant } from '@/types/catalog';
+import type { CatalogImage, Product, ProductVariant } from '@/types/catalog';
+import { ProductImage } from './product-image';
 
 const attributeLabels = new Map([['finish', 'Hiệu ứng'], ['collection', 'Bộ sưu tập']]);
 
-export function ProductDescription({ product, variant }: { product: Product; variant: ProductVariant }) {
+export function ProductDescription({ product, variant, illustration }: { product: Product; variant: ProductVariant; illustration?: CatalogImage }) {
   const sections = [
     { title: 'Mô tả sản phẩm', content: product.description || product.short_desc },
     { title: 'Cách sử dụng', content: product.how_to_use },
     { title: 'Thành phần', content: product.ingredients_raw },
   ].filter(section => section.content);
 
-  return <section id="product-description" className="detail-content-section" aria-labelledby="description-title">
-    <div className="detail-section-heading"><h2 id="description-title">Thông tin <em>sản phẩm</em></h2></div>
+  return <section id="product-description" className={`detail-content-section${illustration ? ' detail-content-section--with-image' : ''}`} aria-labelledby="description-title">
+    <div className="detail-section-heading">
+      <h2 id="description-title">Thông tin <em>sản phẩm</em></h2>
+      {illustration && <ProductImage image={illustration} className="detail-story-image" fit="contain" sizes="(max-width: 768px) calc(100vw - 40px), (max-width: 1300px) 38vw, 440px" />}
+    </div>
     <div className="detail-description">
       <dl className="product-details detail-specification">
         <div><dt>Mã SKU</dt><dd>{variant.sku}</dd></div>

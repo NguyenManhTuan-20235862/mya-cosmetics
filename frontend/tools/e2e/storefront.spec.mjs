@@ -136,6 +136,9 @@ test('mobile product detail shows price before the gallery and restores zoom foc
   await expect(gallery).toBeInViewport({ ratio: 0.7 });
   expect((await price.boundingBox()).y).toBeLessThan((await gallery.boundingBox()).y);
   await expect(page.getByRole('navigation', { name: 'Đường dẫn sản phẩm' }).getByRole('link')).toHaveAttribute('href', '/categories/demo-son-li');
+  const description = page.getByRole('region', { name: 'Thông tin sản phẩm', exact: true });
+  await expect(description.locator('.detail-story-image')).toHaveCount(0);
+  await expect(description).toHaveCSS('display', 'block');
 
   await zoom.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Sản phẩm kiểm thử CI' });

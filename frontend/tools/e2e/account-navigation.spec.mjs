@@ -324,6 +324,27 @@ test('populated account, ownership and expired sessions', async ({ page, browser
       await expect(target).toBeVisible();
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex.*nofollow/);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+      if (path === '/yeu-thich') {
+        const cards = main.locator('.wishlist-product');
+        await expect(cards).toHaveCount(2);
+        const card = cards.filter({ has: main.getByRole('heading', { name: products[0].name, exact: true }) });
+        const cardBox = await card.boundingBox();
+        const imageBox = await card.locator('.wishlist-product-visual').boundingBox();
+        const bodyBox = await card.locator('.wishlist-product-body').boundingBox();
+        if (viewport.width === 390) {
+          expect(imageBox.width).toBe(96);
+          expect(bodyBox.x).toBeGreaterThan(imageBox.x);
+        } else {
+          expect(cardBox.width).toBeLessThanOrEqual(260);
+          const otherBox = await cards.filter({ has: main.getByRole('heading', { name: products[1].name, exact: true }) }).boundingBox();
+          expect(otherBox.y).toBe(cardBox.y);
+        }
+        const variant = card.getByRole('combobox', { name: 'Chọn phiên bản' });
+        await variant.focus();
+        await expect(variant).toBeFocused();
+        await variant.selectOption(sku.id);
+        await expect(card.getByRole('button', { name: 'Thêm vào giỏ', exact: true })).toBeVisible();
+      }
       await auditAccount(page, path || '/');
     }
   }
