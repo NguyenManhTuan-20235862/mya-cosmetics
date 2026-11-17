@@ -20,6 +20,8 @@ Cập nhật hướng dẫn 14/10/2026. Coupon bật, điểm/thưởng review t
 
 Nếu tạm tắt cờ coupon để ngừng áp mới, đơn cũ có coupon vẫn đi qua kiểm/consume khi xác nhận; không tự bỏ coupon hoặc giảm đã báo. Khi điều chỉnh, thiếu field coupon không tự xóa lựa chọn cũ; bỏ mã cần thao tác rõ ràng. Điểm vẫn bị từ chối ở server.
 
+Khi khách đặt trên website, mã giảm giá chỉ dùng được với tài khoản đã xác minh email (`SHOP_COUPONS_REQUIRE_VERIFIED_EMAIL`, mặc định bật); đơn nhân viên tạo trong admin không bị ảnh hưởng. Xem [Email](email.md).
+
 ## Đánh giá
 
 Staff/admin xem nội dung, ảnh raster private, số sao và chứng cứ đơn/SKU. Chỉ sửa hiển thị/ẩn và phản hồi shop; không đổi rating/content/owner/đơn thay khách, không tạo/xóa đánh giá giả. Có bulk duyệt, mỗi review qua transaction riêng. Danh sách không có email/SĐT khách.
