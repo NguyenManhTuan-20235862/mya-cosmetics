@@ -19,4 +19,18 @@ class SaveCustomerAddressRequest extends StorefrontCustomerRequest
             'isDefault' => 'required|boolean',
         ];
     }
+
+    public function attributes(): array
+    {
+        return [
+            'label' => 'tên gợi nhớ',
+            'receiver_name' => 'họ tên người nhận',
+            'receiver_phone' => 'số điện thoại người nhận',
+            'province' => 'tỉnh / thành phố',
+            'district' => 'quận / huyện',
+            'ward' => 'phường / xã',
+            'street' => 'số nhà, tên đường',
+            'isDefault' => 'địa chỉ mặc định',
+        ];
+    }
 }

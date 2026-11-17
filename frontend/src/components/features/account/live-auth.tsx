@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
+import { accountAuthHref, accountReturnPath } from '@/lib/account-navigation';
 
 // Hand off the email once during client navigation, without putting it in the URL or storage.
 let resetEmailForLogin: string | null = null;
@@ -31,8 +32,7 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
   }, [busy, errors]);
   const router = useRouter();
   const params = useSearchParams();
-  const fromCheckout = params.get('from') === 'checkout';
-  const checkoutQuery = fromCheckout ? '?from=checkout' : '';
+  const from = params.get('from');
   const labels = { login: 'Đăng nhập', register: 'Đăng ký', forgot: 'Quên mật khẩu', reset: 'Đặt lại mật khẩu' };
   const submitLabel = mode === 'forgot' ? 'Gửi hướng dẫn đặt lại mật khẩu' : labels[mode];
   const fields = [
@@ -80,7 +80,7 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
       setVisiblePasswords({});
       if (mode === 'login' || mode === 'register') {
         window.dispatchEvent(new Event('mya:session'));
-        router.replace(fromCheckout ? '/dat-hang' : '/tai-khoan');
+        router.replace(accountReturnPath(from));
       } else if (mode === 'reset') {
         resetEmailForLogin = String(body.email).trim();
         router.replace('/tai-khoan/dang-nhap');
@@ -139,7 +139,7 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
       {notice && !(mode === 'login' && notice.success) && <p className={notice.success ? 'auth-notice auth-notice--success' : 'auth-notice'} role={notice.success ? 'status' : 'alert'}>{notice.message}</p>}
       <div className="auth-actions">
         <div className="auth-secondary-links">
-          <Link className="text-link" href={mode === 'login' ? `/tai-khoan/dang-ky${checkoutQuery}` : `/tai-khoan/dang-nhap${mode === 'register' ? checkoutQuery : ''}`}>{mode === 'login' ? 'Đăng ký' : 'Đã có tài khoản? Đăng nhập'}</Link>
+          <Link className="text-link" href={mode === 'login' ? accountAuthHref('register', from) : accountAuthHref('login', mode === 'register' ? from : null)}>{mode === 'login' ? 'Đăng ký' : 'Đã có tài khoản? Đăng nhập'}</Link>
           {mode === 'login' && <Link className="text-link" href="/tai-khoan/quen-mat-khau">Quên mật khẩu</Link>}
         </div>
         <Link className="text-link auth-guest-link" href="/dat-hang">Đặt hàng không cần tài khoản</Link>

@@ -11,7 +11,15 @@ export type OrderPreview = {
   subtotal: number; discount: 0; shippingFee: null; total: number;
 };
 export function validateReceiver(input: Receiver): { value: Receiver; errors: ReceiverErrors } {
-  const value = Object.fromEntries(Object.entries(input).map(([key, text]) => [key, typeof text === 'string' ? text.trim() : ''])) as Receiver;
+  const trim = (text: string) => typeof text === 'string' ? text.trim() : '';
+  const value: Receiver = {
+    receiver_name: trim(input.receiver_name),
+    receiver_phone: trim(input.receiver_phone),
+    province: trim(input.province),
+    ward: trim(input.ward),
+    street: trim(input.street),
+    customer_note: trim(input.customer_note),
+  };
   const phone = value.receiver_phone.replace(/[\s().-]/g, '').replace(/^\+84/, '0').replace(/^84(?=\d{9}$)/, '0');
   value.receiver_phone = phone;
   const errors: ReceiverErrors = {};

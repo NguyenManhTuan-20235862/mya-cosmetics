@@ -35,11 +35,15 @@ jobs:
           import pathlib, secrets
           values = {key: secrets.token_hex(24) for key in ['DB_PASSWORD', 'REDIS_PASSWORD', 'MINIO_ROOT_PASSWORD', 'ADMIN_PASSWORD']}
           values['MINIO_ROOT_USER'] = 'ci_storage'
+          internal_key = secrets.token_hex(32)
+          print(f'::add-mask::{internal_key}')
           for folder in ['', 'backend/']:
               source = pathlib.Path(folder + '.env.example').read_text()
               for key, value in values.items():
                   source = source.replace(key + '=\n', key + '=' + value + '\n')
               source = source.replace('DB_DATABASE=mya\n', 'DB_DATABASE=mya_ci\n')
+              if folder == 'backend/':
+                  source = source.rstrip('\n') + f'\nSTOREFRONT_INTERNAL_KEY={internal_key}\n'
               pathlib.Path(folder + '.env').write_text(source)
           PY
       - name: Run security integration checks with disposable data
@@ -53,6 +57,7 @@ jobs:
           docker compose exec -T php php artisan db:seed --force
           docker compose exec -T php php artisan storage:initialize
           docker compose exec -T php php tools/storefront-http-smoke.php
+          docker compose exec -T php php tools/customer-address-smoke.php
           docker compose exec -T php php tools/storefront-abuse-smoke.php
           docker compose exec -T php php tools/security-smoke.php
           docker compose exec -T php php tools/email-verification-smoke.php
@@ -67,11 +72,29 @@ jobs:
       - name: Run live storefront browser check
         env:
           MYA_E2E_ISOLATED: '1'
+          MYA_E2E_ISOLATED_IP: '1'
         run: |
           set -euo pipefail
           export MYA_E2E_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
           echo "::add-mask::$MYA_E2E_PASSWORD"
+          printf '\ninclude /etc/nginx/e2e-client-ip.conf;\n' >> docker/nginx/default.conf
+          docker compose cp docker/nginx/e2e-client-ip.conf nginx:/etc/nginx/e2e-client-ip.conf
+          docker compose exec -T nginx nginx -t
+          docker compose exec -T nginx nginx -s reload
           curl --fail --retry 8 --retry-all-errors --silent --output /dev/null http://localhost:8080/api/v1/health
+          # Browser IP isolation does not apply to Next's server-side API calls.
+          export STOREFRONT_INTERNAL_KEY="$(sed -n 's/^STOREFRONT_INTERNAL_KEY=//p' backend/.env)"
+          catalog_limit() {
+            curl --fail --silent --show-error --dump-header - --output /dev/null "$@" http://localhost:8080/api/v1/health \
+              | awk 'tolower($1) == "x-ratelimit-limit:" { sub(/\r$/, "", $2); print $2 }'
+          }
+          public_limit="$(catalog_limit)"
+          internal_limit="$(catalog_limit --header "X-Mya-Storefront-Key: $STOREFRONT_INTERNAL_KEY")"
+          if [[ "$public_limit" != 120 || "$internal_limit" != 1200 ]]; then
+            echo "Unexpected catalog limits: public=${public_limit:-missing}, internal=${internal_limit:-missing}" >&2
+            exit 1
+          fi
+          echo "Catalog limits verified: public=120, internal=1200 requests/minute."
           docker compose exec -T -e MYA_E2E_ISOLATED -e MYA_E2E_PASSWORD php php tools/seed-storefront-ci.php
           cd frontend
           npx playwright test

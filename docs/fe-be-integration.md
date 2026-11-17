@@ -57,6 +57,12 @@ URL: shop `http://localhost:3000`, API health `http://localhost:8080/api/v1/heal
 
 Admin và customer dùng cookie phiên và CSRF riêng. Có thể kiểm tra hai luồng trong cùng trình duyệt. Endpoint customer không biến admin thành customer hoặc tự logout admin. Không lưu password/token/địa chỉ/order snapshot vào localStorage trong live mode. SessionStorage chỉ giữ request UUID của checkout chưa rõ kết quả; vẫn đọc được bản pending cũ có thêm hash.
 
+Trang tài khoản giữ đích quay lại khi đăng nhập hoặc đăng ký từ Đơn hàng, Sổ địa chỉ và Yêu thích. Chi tiết đơn chỉ nhận ID dạng UUID, checkout tiếp tục dùng `from=checkout`. Các giá trị khác đưa khách về Tổng quan tài khoản. Laravel vẫn kiểm quyền sở hữu khi đọc từng đơn và ghi địa chỉ. Route tài khoản đặt `noindex, nofollow` riêng trong layout.
+
+Trong Sổ địa chỉ, khách chọn địa chỉ mặc định khi tạo hoặc dùng nút **Đặt mặc định**. Nếu xóa địa chỉ mặc định, Laravel chọn một địa chỉ còn lại. Checkout đọc nhãn **Mặc định** trong **Điền từ địa chỉ đã lưu** và dùng địa chỉ khách chọn để báo giá.
+
+Khi API trả lỗi, tra `X-Request-ID` trong access log Nginx và sự kiện Laravel `api.response_failed`. Sự kiện chứa mã HTTP, tên hoặc mẫu route đã đăng ký và loại lỗi. Không ghi URL thực, nội dung yêu cầu hoặc dữ liệu người nhận. Khi nghiệm thu staging, gửi yêu cầu lưu địa chỉ giả thiếu trường để đối chiếu lỗi `422` ở hai lớp.
+
 ## Luồng đơn website
 
 1. Thêm SKU → giỏ lưu DB. Giỏ guest theo cookie opaque HttpOnly; customer theo user đã xác thực.
@@ -77,6 +83,8 @@ Sửa khôi phục checkout ngày 18/10/2026: frontend tra cứu pending trướ
 Kiểm tra hồi quy frontend dùng API/storage giả lập, không gửi request hoặc ghi DB: `docker compose exec -T frontend node tools/check-api-client.mjs`. Bao gồm timeout → sửa địa chỉ → quote mới → 404/409 do commit muộn, retry cùng khóa khi chưa có đơn, pending định dạng cũ, tải lại/giỏ trống, lỗi storage/network và lỗi refresh giỏ sau thành công. Kiểm tra này không thay thế nghiệm thu xuyên suốt với backend hoặc thao tác timeout trên browser thật.
 
 CI chạy hai bài kiểm tra frontend bằng Node và bộ Playwright Chromium với backend thật trên PostgreSQL/Redis tạm. Các bài kiểm tra bao gồm lọc catalog trên build production, kiểm tra khoảng giá đảo ngược, và đăng nhập rồi gửi hai POST đồng thời cùng khóa checkout để xác nhận chỉ trả về một ID đơn. Bài catalog giả lập hai lượt đọc giỏ và phiên khách của header để không dùng chung quota với bài checkout. Truy vấn catalog và toàn bộ bài checkout vẫn gọi Laravel thật. Workflow tự tạo fixture trong DB `mya_ci`, dùng mật khẩu ngẫu nhiên cho mỗi lượt và hủy stack sau khi xong. Đừng chạy bộ Playwright trỏ vào môi trường có dữ liệu thật. Để thử trên stack cô lập, xem các bước của [workflow](../.github/workflows/security.yml).
+
+Trong CI, mỗi bài Playwright có IP trình duyệt riêng. Các request catalog do Next.js gửi từ server dùng khóa nội bộ ngẫu nhiên của lượt chạy CI. Trước khi chạy Playwright, workflow kiểm tra Laravel trả đúng hạn mức công khai 120 yêu cầu/phút và hạn mức nội bộ 1.200 yêu cầu/phút.
 
 Ngày 18/10/2026: bộ kiểm trên, `check-catalog.mjs`, ESLint, TypeScript và build production trong image tạm đều đạt. Browser kiểm trang checkout giỏ trống ở 1280×720 và 390×844 không thấy tràn ngang/lỗi Console; banner khôi phục và tình huống timeout được kiểm bằng component/API giả lập, chưa thử xuyên suốt browser + backend. Không tạo đơn thử trên DB local.
 
