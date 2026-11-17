@@ -1,4 +1,4 @@
-import { getHomepageData } from '@/services/homepage';
+import { getCatalog, getHomepageData } from '@/services/homepage';
 import { StorefrontProvider } from '@/components/features/storefront/storefront-context';
 import { Header } from '@/components/features/storefront/header';
 import { Footer } from '@/components/features/storefront/footer';
@@ -9,7 +9,11 @@ import { ProductExplorer, Offers } from '@/components/features/products/product-
 import { LazyQuickView as QuickView } from '@/components/features/products/lazy-quick-view';
 
 export default async function Home() {
-  const data = await getHomepageData();
+  const [data, sale] = await Promise.all([
+    getHomepageData(),
+    process.env.STOREFRONT_MODE === 'preview' ? Promise.resolve(null) : getCatalog({ sale: '1' }, undefined, 8),
+  ]);
+  const offers = sale?.data ?? data.products;
   return (
     <StorefrontProvider data={data}>
       <div id="top" />
@@ -19,8 +23,8 @@ export default async function Home() {
         {data.source === 'preview' && <div className="preview-notice"><span aria-hidden="true" />Bản xem trước <span className="notice-divider">/</span> Sản phẩm, ảnh & giá minh họa</div>}
         <Hero hero={data.hero} />
         <Categories />
-        <ProductExplorer />
-        <Offers />
+        <ProductExplorer offerIds={offers.map(product => product.id)} />
+        <Offers products={offers} />
         <Editorial />
       </main>
       <Footer />
