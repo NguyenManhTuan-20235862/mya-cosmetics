@@ -251,7 +251,7 @@ test('mobile home exposes featured products and restores focus after closing cat
     .toBeGreaterThan(0);
 
   await page.getByRole('link', { name: 'Khám phá sản phẩm', exact: true }).first().press('Enter');
-  const featured = page.getByRole('region', { name: 'Sản phẩm nổi bật' });
+  const featured = page.getByRole('region', { name: 'Gợi ý dành cho bạn' });
   await expect(featured.getByRole('heading', { level: 2 })).toBeInViewport();
   const firstCard = featured.getByRole('article').first();
   await expect(firstCard.getByRole('heading', { level: 3 })).toBeInViewport();
