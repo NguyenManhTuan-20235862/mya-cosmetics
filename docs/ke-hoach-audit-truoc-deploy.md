@@ -24,7 +24,7 @@ Mốc ngày là thứ tự tham khảo, không tính thời gian chờ domain ho
 - [x] **Dev:** dùng worktree sạch dựa trên `origin/main` cho công việc mới. Giữ các thay đổi đang làm dở ở checkout chính, đặc biệt phần admin kho và checkout. Không gộp chúng vào PR audit.
 - [x] **Dev:** khởi động lại Docker Desktop, xác nhận `docker compose ps` hoạt động và kiểm tra storefront/API/admin trên stack đã cài. Nếu cần dựng từ đầu, dùng stack thử riêng theo [README](../README.md), không chạy seed/demo trên database đang sử dụng.
 - [x] **Dev/Ops (local):** chạy bản thử cô lập từ [Compose production](../docker-compose.prod.yml) với DB, Redis, MinIO và credentials riêng; DB/Redis không publish cổng host. Staging có domain và TLS thực tế để sang G2.
-- [ ] **Chủ shop/Ops:** chốt domain storefront/API/admin, chọn R2 hay S3, vị trí terminate TLS và có dùng CDN hay không. Ghi sơ đồ đơn giản: trình duyệt → edge/Nginx → Next.js/Laravel → storage. Nếu chưa có các thông tin này, tiếp tục G1 local và đánh dấu G2 chưa nghiệm thu.
+- [ ] **Chủ shop/Ops:** chốt domain storefront/API/admin, chọn R2 hay S3, vị trí terminate TLS và có dùng CDN hay không. Ghi sơ đồ đơn giản: trình duyệt → edge/Nginx → Next.js/Laravel → storage. Nếu chưa có các thông tin này, tiếp tục G1 local và đánh dấu G2 chưa nghiệm thu. Định hướng đã chốt ngày 17/11/2026: dùng Cloudflare R2 (nhiều bucket riêng, xem G1.1) và Cloudflare làm DNS, proxy, TLS phía khách; còn chốt tên miền từng host và loại chứng chỉ origin (Cloudflare Origin hoặc Let's Encrypt). VPS mục tiêu 4 vCPU, 5 GB RAM, 75 GB NVMe.
 - [x] **Dev/Ops (G0):** ghi commit, phạm vi build, route và kết quả HTTP bên dưới. Điều kiện thiết bị/mạng, cache và số đo hiệu năng được ghi khi thực hiện G4.
 
 **Nghiệm thu:** bản build và môi trường thử xác định được; storefront, API và admin mở được; test ghi chỉ chạm dữ liệu giả lập. Nếu môi trường thử lỗi, xử lý trước khi chạy tiếp; không dùng DB thật để thay thế.
@@ -82,6 +82,9 @@ Mốc ngày là thứ tự tham khảo, không tính thời gian chờ domain ho
 - [ ] Đặt `APP_URL`, `FRONTEND_URL`, `NEXT_PUBLIC_API_URL`, URL ảnh, `SANCTUM_STATEFUL_DOMAINS`, cookie domain và CORS allowlist theo domain staging. Build lại Next.js nếu đổi biến public. Kiểm cookie phiên có Secure/HttpOnly/SameSite phù hợp; kiểm `MYA-XSRF-TOKEN` riêng vì JavaScript cần đọc token này.
 - [ ] Trong cùng browser staging, thử login admin và khách, thêm giỏ, đặt đơn giả lập và đăng xuất. Kiểm phiên admin/khách độc lập; origin hợp lệ hoạt động, origin ngoài allowlist không nhận quyền CORS với credentials. Giữ header CORS chính xác, không chuyển allowlist thành wildcard.
 - [ ] Ghi record DNS (A/AAAA/CNAME nếu dùng), TTL, thời gian resolve, TCP, TLS và protocol tại điểm khách kết nối. Nếu edge là Nginx và chưa có HTTP/2, bật theo phiên bản/module hỗ trợ. Nếu có CDN, kiểm cả phía khách → CDN và CDN → origin; HTTP/3 là việc cân nhắc theo số liệu, không phải điều kiện bắt buộc.
+
+- [ ] **Cloudflare proxy:** đặt chế độ SSL Full (strict) và cài chứng chỉ origin hợp lệ trên Nginx VPS. Đặt `TRUSTED_PROXIES` theo dải IP Cloudflare công bố, không dùng wildcard. Xác minh IP khách thật trong log Laravel và rate limit. Chặn truy cập trực tiếp vào IP origin (chỉ nhận từ dải Cloudflare). Kiểm cookie phiên và `MYA-XSRF-TOKEN` đi qua proxy.
+- [ ] **Sao lưu tự động:** hiện repo chỉ có hướng dẫn thủ công trong [Bảo mật](security.md), chưa có script hoặc lịch chạy. Thiết lập sao lưu hằng ngày cơ sở dữ liệu và object lên bucket R2 riêng (mã hóa, giữ 14 ngày), rồi thử khôi phục vào DB tạm. Ghi kết quả có mốc ngày.
 
 **Nghiệm thu:** mọi host đi đúng HTTPS, cookie/CORS và IP khách đã xác minh bằng luồng thật trên staging; không có mixed content.
 

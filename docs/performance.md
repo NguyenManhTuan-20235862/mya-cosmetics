@@ -283,6 +283,7 @@ Ngưỡng Core Web Vitals tham khảo [Google Web Vitals](https://web.dev/articl
 ### Sau khi có VPS và khi lượng truy cập tăng
 
 - Đo lại stack production với domain/HTTPS, vị trí VPS, R2/S3 và tài nguyên thật; kiểm DNS/TLS, nén, cache asset và đường đi ảnh. Chưa triển khai VPS/CDN trong kế hoạch sửa local.
+- VPS mục tiêu (báo giá 11/2026) là 4 vCPU, 5 GB RAM, 75 GB NVMe, nhỏ hơn máy đo baseline (12 vCPU, khoảng 7,60 GiB RAM), nên các số đo local không áp dụng trực tiếp. Bảy dịch vụ cùng chạy trên một máy: PHP, Horizon, scheduler, Nginx, Next.js, PostgreSQL và Redis. Compose production hiện chỉ giới hạn bộ nhớ Redis (`REDIS_MAXMEMORY`, mặc định 512 MB); Horizon cấu hình tối đa 2 tiến trình, mỗi tiến trình 128 MB. Chưa đặt giới hạn bộ nhớ cho các container còn lại. Khi có VPS, đo RAM từng dịch vụ lúc tải thường và lúc build/CSV, rồi mới quyết định giới hạn container, số tiến trình PHP-FPM và cấu hình PostgreSQL.
 - Cân nhắc CDN, giám sát độ trễ thực tế và cảnh báo chậm khi có baseline production; không gửi PII hoặc token trong telemetry, không tự thêm dịch vụ/package.
 - Chỉ mở rộng tài nguyên, cache phức tạp, Meilisearch hoặc tách dịch vụ khi số đo chứng minh nhu cầu. Các việc này là backlog có điều kiện, không phải yêu cầu bắt buộc trước khi shop dùng được.
 

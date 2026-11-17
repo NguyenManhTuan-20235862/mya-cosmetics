@@ -1,6 +1,6 @@
 # Toàn bộ database Mya Cosmetics
 
-Cập nhật tài liệu **16/10/2026**, đối chiếu **20 file migration** trong mã nguồn. Sau khi áp dụng đủ migrations, thiết kế có **32 bảng public (kể cả migrations/auth/queue) và 1 view**: 29 bảng ở mốc 12/10 cộng checkout_requests, guest_order_access, contact_requests. Đây là số lượng suy ra từ migrations; lần dọn docs này không kết nối DB hoặc xác nhận migration nào đã chạy trên máy/VPS.
+Cập nhật tài liệu **17/11/2026**, đối chiếu **21 file migration** trong mã nguồn (migration 16/11 chỉ thêm index, không thêm bảng). Sau khi áp dụng đủ migrations, thiết kế có **32 bảng public (kể cả migrations/auth/queue) và 1 view**: 29 bảng ở mốc 12/10 cộng checkout_requests, guest_order_access, contact_requests. Đây là số lượng suy ra từ migrations; lần dọn docs này không kết nối DB hoặc xác nhận migration nào đã chạy trên máy/VPS.
 
 Nguồn chính là [Laravel migrations](../backend/database/migrations). Bản [schema SQL đã xuất](../backend/database/schema/schema_catalog.sql) vẫn là snapshot cũ: chưa chứa ba bảng checkout và các thay đổi mới nhất. Không dùng dump này làm bản schema hiện hành; tạo DB bằng `artisan migrate`, không import SQL gốc từ Downloads đè DB đang chạy. Không sửa migration lịch sử để cập nhật nghiệp vụ.
 
@@ -1195,7 +1195,7 @@ Không phải bản sao 1:1 của `C:/Users/ADMIN/Downloads/schema_full_no_payme
 |---|---|
 | users UUID, full_name, password_hash, avatar_url | Bigint ID; name/password/avatar_path theo Laravel; tất cả FK user dùng bigint đồng nhất. Password hiện NOT NULL. |
 | user_sessions | Không tạo bảng riêng; session đăng nhập dùng Redis, API token dùng Sanctum. session_id trong carts chỉ là hash token giỏ guest. |
-| user_tokens | Password reset dùng password_reset_tokens; có email_verified_at. Luồng email verification khách hàng sẽ triển khai bằng cơ chế Laravel, chưa có API ở bước này. |
+| user_tokens | Password reset dùng password_reset_tokens; có email_verified_at. Xác minh email khách dùng cột `users.email_verified_at` và link ký HMAC (`POST customer/verify`), không cần bảng token riêng; xem [email.md](email.md). |
 | user_oauth_accounts có thể chứa zalo | Chỉ cho google/facebook, chưa tích hợp OAuth. |
 | payment_method / is_paid / paid_at trong orders | Đã bỏ toàn bộ; không có payments/payment_transactions. |
 | Các bảng giỏ/đơn/coupon/wishlist/review/điểm | Đã có; không bỏ vì website không thanh toán. |
