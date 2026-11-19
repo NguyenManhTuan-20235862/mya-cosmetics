@@ -33,6 +33,15 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
   const router = useRouter();
   const params = useSearchParams();
   const from = params.get('from');
+  const oauth = mode === 'login' ? params.get('oauth') : null;
+  const linking = oauth === 'confirm' || oauth === 'link-error';
+  const returnPath = oauth
+    ? accountReturnPath(params.get('return') === '/dat-hang' ? 'checkout' : params.get('return'))
+    : accountReturnPath(from);
+  const googleApi = process.env.NEXT_PUBLIC_API_URL;
+  const googleHref = process.env.NEXT_PUBLIC_GOOGLE_LOGIN === '1' && googleApi && ['login', 'register'].includes(mode)
+    ? `${googleApi.replace(/\/$/, '')}/customer/oauth/google/redirect?${new URLSearchParams({ return: returnPath, ...(linking ? { link: '1' } : {}) })}`
+    : null;
   const labels = { login: 'Đăng nhập', register: 'Đăng ký', forgot: 'Quên mật khẩu', reset: 'Đặt lại mật khẩu' };
   const submitLabel = mode === 'forgot' ? 'Gửi hướng dẫn đặt lại mật khẩu' : labels[mode];
   const fields = [
@@ -80,7 +89,9 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
       setVisiblePasswords({});
       if (mode === 'login' || mode === 'register') {
         window.dispatchEvent(new Event('mya:session'));
-        router.replace(accountReturnPath(from));
+        router.replace(oauth === 'link' && googleHref
+          ? `/tai-khoan/dang-nhap?${new URLSearchParams({ oauth: 'confirm', return: returnPath })}`
+          : returnPath);
       } else if (mode === 'reset') {
         resetEmailForLogin = String(body.email).trim();
         router.replace('/tai-khoan/dang-nhap');
@@ -108,6 +119,16 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
     </section>
     <section className="auth-form" aria-labelledby="auth-form-title">
       <h2 id="auth-form-title">{labels[mode]}</h2>
+      {oauth === 'link' && <p role="status">Đăng nhập bằng mật khẩu Mya để tiếp tục liên kết Google.</p>}
+      {oauth === 'blocked' && <p role="alert">Tài khoản này không thể đăng nhập bằng Google.</p>}
+      {oauth === 'error' && <p role="alert">Không thể hoàn tất đăng nhập Google. Vui lòng thử lại.</p>}
+      {oauth === 'link-error' && <p role="alert">Không thể liên kết Google. Hãy thử lại với tài khoản Google có cùng email.</p>}
+      {googleHref && linking && <div className="auth-demo">
+        <p>Chọn tài khoản Google có cùng email để xác nhận liên kết.</p>
+        <a className="button secondary" href={googleHref}>Xác nhận liên kết Google</a>
+        <Link className="text-link" href={returnPath}>Bỏ qua</Link>
+      </div>}
+      {(!linking || !googleHref) && <>
       {mode === 'login' && notice?.success && <p className="auth-notice auth-notice--success" role="status">{notice.message}</p>}
       <form ref={formElement} noValidate onSubmit={submit} aria-busy={busy}>
         {fields.map(field => {
@@ -136,6 +157,10 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
         {mode === 'login' && errors.credentials && <p className="field-error" role="alert">{errors.credentials}</p>}
         <button className="button" type="submit" disabled={busy}>{busy ? 'Đang xử lý…' : submitLabel}</button>
       </form>
+      {googleHref && oauth !== 'link' && <div className="auth-demo">
+        <a className="button secondary" href={googleHref}>Tiếp tục với Google</a>
+      </div>}
+      </>}
       {notice && !(mode === 'login' && notice.success) && <p className={notice.success ? 'auth-notice auth-notice--success' : 'auth-notice'} role={notice.success ? 'status' : 'alert'}>{notice.message}</p>}
       <div className="auth-actions">
         <div className="auth-secondary-links">

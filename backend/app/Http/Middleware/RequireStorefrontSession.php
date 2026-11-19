@@ -5,9 +5,9 @@ use Illuminate\Http\Request;
 class RequireStorefrontSession {
     public function handle(Request $request,Closure $next){
         abort_unless($request->hasSession(),400,'Yêu cầu phải đến từ frontend được cấu hình trong Sanctum (Origin/Referer).');
-        // Legacy sessions without Sanctum's password binding must sign in again.
+        // Versioned storefront cookies also support customers without a local password.
         if ($user=$request->user()) {
-            if (!$user->is_active || !$request->session()->has('password_hash_web')) {
+            if (!$user->is_active || $user->role !== 'customer' || $request->session()->get('customer_auth_version') !== (int) $user->auth_version) {
                 \Illuminate\Support\Facades\Auth::guard('web')->logoutCurrentDevice();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();

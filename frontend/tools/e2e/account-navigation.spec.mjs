@@ -350,7 +350,7 @@ test('populated account, ownership and expired sessions', async ({ page, browser
   }
 
   await page.goto('/tai-khoan');
-  const passwordForm = main.getByRole('region', { name: 'Đổi mật khẩu' });
+  const passwordForm = main.getByRole('region', { name: 'Bảo mật' });
   const current = passwordForm.getByLabel('Mật khẩu hiện tại', { exact: true });
   const newPassword = randomUUID();
   await current.fill(randomUUID());
@@ -384,7 +384,44 @@ test('account authentication forms pass axe on mobile and desktop', async ({ pag
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
     await page.goto('/tai-khoan');
-    await expect(page.getByRole('region', { name: 'Đổi mật khẩu', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Bảo mật', exact: true })).toBeVisible();
     await auditAccount(page, 'doi-mat-khau');
+  }
+});
+
+test('password change keeps this browser and revokes a second customer session', async ({ page, browser, baseURL }) => {
+  const first = accountApi(page, baseURL);
+  const secondContext = await browser.newContext();
+  try {
+    const second = accountApi(await secondContext.newPage(), baseURL);
+    const credentials = await register(first);
+    expect((await second('POST', 'customer/login', credentials)).status()).toBe(200);
+    const password = randomUUID();
+    expect((await first('PUT', 'customer/password', {
+      current_password: credentials.password, password, password_confirmation: password,
+    })).status()).toBe(204);
+    expect((await (await first('GET', 'customer/me')).json()).data.password_status).toBe('set');
+    expect((await second('GET', 'customer/me')).status()).toBe(401);
+  } finally {
+    await secondContext.close();
+  }
+});
+
+test('passwordless and legacy customers can find the correct security action', async ({ page }) => {
+  let state = 'unset';
+  await page.route('**/api/v1/customer/me', route => route.fulfill({ json: { data: {
+    id: 'security-fixture', name: 'Khách kiểm thử', email: 'security@example.test', phone: null,
+    password_status: state, login_methods: ['google'], google_setup_enabled: true,
+  } } }));
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (state of ['unknown', 'unset']) {
+      await page.goto('/tai-khoan');
+      const security = page.getByRole('region', { name: 'Bảo mật' });
+      const action = security.getByRole('link', { name: state === 'unset' ? 'Thiết lập mật khẩu' : 'Gửi liên kết qua email', exact: true });
+      await action.focus();
+      await expect(action).toBeFocused();
+      await expect(security.getByLabel('Mật khẩu hiện tại', { exact: true })).toHaveCount(0);
+    }
   }
 });

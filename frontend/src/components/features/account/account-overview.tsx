@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { Icon } from '@/components/ui/icon';
 import { useAccountPreview, type Customer } from './account-context';
@@ -35,7 +35,7 @@ export function LiveOverview() {
     {(user.wishlist_count ?? wishlist.length) === 0 && <p className="account-discovery">Chưa có lựa chọn yêu thích? <Link href="/products">Khám phá sản phẩm</Link></p>}
     <div className="account-form-sections">
       <ProfileForm key={user.id} user={user} refresh={refresh} />
-      <PasswordForm />
+      <PasswordForm key={user.id} user={user} refresh={refresh} />
     </div>
   </section>;
 }
@@ -97,14 +97,23 @@ function ProfileForm({ user, refresh }: { user: Customer; refresh?: () => Promis
   </section>;
 }
 
-function PasswordForm() {
+function PasswordForm({ user, refresh }: { user: Customer; refresh?: () => Promise<void> }) {
+  const setup = user.password_status === 'unset';
+  const verified = setup && user.google_setup_enabled && user.google_setup_verified;
+  const label = setup ? 'Thiết lập mật khẩu' : 'Đổi mật khẩu';
+  const setupHref = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '') + '/customer/oauth/google/redirect?purpose=password_setup';
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [visible, setVisible] = useState<Record<string, boolean>>({});
   const submitting = useRef(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('security') === 'retry') {
+      setNotice('Chưa xác nhận được tài khoản Google. Hãy thử lại hoặc nhận liên kết qua email.');
+    }
+  }, []);
   const fields = [
-    { name: 'current_password', label: 'Mật khẩu hiện tại', placeholder: 'Nhập mật khẩu hiện tại' },
+    ...(setup ? [] : [{ name: 'current_password', label: 'Mật khẩu hiện tại', placeholder: 'Nhập mật khẩu hiện tại' }]),
     { name: 'password', label: 'Mật khẩu mới', placeholder: 'Tạo mật khẩu mới' },
     { name: 'password_confirmation', label: 'Xác nhận mật khẩu mới', placeholder: 'Nhập lại mật khẩu mới' },
   ];
@@ -124,14 +133,22 @@ function PasswordForm() {
     if (Object.keys(next).length) { focusError(form, next); return; }
     submitting.current = true; setBusy(true);
     try {
-      await api('customer/password', { method: 'PUT', body: JSON.stringify(body) });
-      form.reset(); setVisible({}); setNotice('Đã đổi mật khẩu.');
+      await api(setup ? 'customer/password/setup' : 'customer/password', { method: setup ? 'POST' : 'PUT', body: JSON.stringify(body) });
+      form.reset(); setVisible({}); setNotice(setup ? 'Đã thiết lập mật khẩu.' : 'Đã đổi mật khẩu.');
+      await refresh?.();
     } catch (error) {
-      setErrors(fieldErrors(error)); setNotice(error instanceof Error ? error.message : 'Không thể đổi mật khẩu.');
+      setErrors(fieldErrors(error)); setNotice(error instanceof Error ? error.message : 'Không thể cập nhật mật khẩu.');
+      if (setup) await refresh?.();
     } finally { submitting.current = false; setBusy(false); }
   }
   return <section className="account-form-section account-password-section" aria-labelledby="password-title">
-    <h2 id="password-title">Đổi mật khẩu</h2>
+    <h2 id="password-title">Bảo mật</h2>
+    {!!user.login_methods?.length && <p>Phương thức đăng nhập: {user.login_methods.map(method => method === 'password' ? 'Email và mật khẩu' : method === 'google' ? 'Google' : method).join(', ')}</p>}
+    {setup && <p>Bạn đang đăng nhập bằng Google. Bạn có thể tạo mật khẩu để đăng nhập bằng email.</p>}
+    {setup && !verified && user.google_setup_enabled && process.env.NEXT_PUBLIC_API_URL && <a className="button" href={setupHref}>Thiết lập mật khẩu</a>}
+    {user.password_status === 'unknown' && <p>Xác minh qua email để đặt mật khẩu cho tài khoản này.</p>}
+    <Link href="/tai-khoan/quen-mat-khau">{user.password_status === 'set' ? 'Quên mật khẩu' : 'Gửi liên kết qua email'}</Link>
+    {(verified || user.password_status === 'set') && <>
     <p className="account-section-description">Giữ tài khoản an toàn với mật khẩu mới chỉ bạn biết.</p>
     <form noValidate onSubmit={submit} aria-busy={busy} className="account-password-form">
       {fields.map(field => <div className="checkout-field" key={field.name}>
@@ -144,9 +161,9 @@ function PasswordForm() {
         {errors[field.name] && <p id={`account-${field.name}-error`} className="field-error">{errors[field.name]}</p>}
       </div>)}
       <div className="account-form-actions">
-        <button type="submit" className="button account-secondary-button" disabled={busy}>{busy ? 'Đang cập nhật…' : 'Đổi mật khẩu'}</button>
-        <p role={Object.keys(errors).length ? 'alert' : 'status'} className="account-form-notice">{notice}</p>
+        <button type="submit" className="button account-secondary-button" disabled={busy}>{busy ? 'Đang cập nhật…' : label}</button>
       </div>
-    </form>
+    </form></>}
+    <p role={Object.keys(errors).length ? 'alert' : 'status'} className="account-form-notice">{notice}</p>
   </section>;
 }
