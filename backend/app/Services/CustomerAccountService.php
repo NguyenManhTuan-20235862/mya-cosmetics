@@ -98,7 +98,7 @@ class CustomerAccountService
         }
         $r->session()->regenerate();
         $r->session()->forget('customer_password_login_at');
-        $r->session()->forget(['google_setup_grant', 'google_login']);
+        $r->session()->forget('google_login');
         $r->session()->put('customer_auth_version', (int) $u->auth_version);
     }
 
@@ -109,22 +109,16 @@ class CustomerAccountService
         return $u;
     }
 
-    public function password(Request $r, User $u, array $v, bool $setup = false): void
+    public function password(Request $r, User $u, array $v): void
     {
-        $fresh = DB::transaction(function () use ($r, $u, $v, $setup) {
+        $fresh = DB::transaction(function () use ($r, $u, $v) {
             $fresh = User::lockForUpdate()->findOrFail($u->id);
             abort_unless($fresh->role === 'customer' && $fresh->is_active
                 && $r->session()->get('customer_auth_version') === (int) $fresh->auth_version, 401);
-            if ($setup) {
-                $grant = $r->session()->pull('google_setup_grant');
-                abort_unless(config('services.google.password_setup') && $fresh->password_status === 'unset'
-                    && ($grant['user'] ?? null) === (string) $fresh->id
-                    && $grant['version'] === (int) $fresh->auth_version && $grant['expires'] > time()
-                    && $fresh->oauthAccounts()->where('provider', 'google')->where('provider_id', $grant['subject'])->exists(), 403);
-            } elseif ($fresh->password_status !== 'set' || ! Hash::check($v['current_password'], $fresh->password)) {
+            if ($fresh->password_status !== 'set' || ! Hash::check($v['current_password'], $fresh->password)) {
                 throw ValidationException::withMessages(['current_password' => 'Mật khẩu hiện tại chưa đúng.']);
             }
-            $this->writePassword($fresh, $v['password'], $setup ? 'account.password_setup' : 'account.password_changed');
+            $this->writePassword($fresh, $v['password'], 'account.password_changed');
             return $fresh;
         });
         Auth::guard('web')->setUser($fresh);

@@ -25,7 +25,6 @@ Route::prefix('v1')->group(function () {
         Route::get('customer/me', [CustomerAuthController::class, 'me']);
         Route::patch('customer/me', [CustomerAuthController::class, 'updateProfile']);
         Route::post('customer/logout', [CustomerAuthController::class, 'logout']);
-        Route::post('customer/password/setup', [CustomerAuthController::class, 'setup'])->middleware('throttle:customer-auth')->block();
         Route::put('customer/password', [CustomerAuthController::class, 'password']);
         Route::post('customer/email/verification-notification', [CustomerAuthController::class, 'resendVerification'])->middleware('throttle:customer-verification');
         Route::get('customer/addresses', [AddressController::class, 'addresses']);

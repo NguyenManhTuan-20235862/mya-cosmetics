@@ -45,9 +45,6 @@ class GoogleCustomerAccount
                 return 'link';
             }
             if (! $customer) {
-                if (! config('services.google.password_setup')) {
-                    return 'error';
-                }
                 $customer = (new User)->forceFill([
                     'name' => Str::substr(trim($name) ?: 'Khách hàng', 0, 150),
                     'email' => $email,

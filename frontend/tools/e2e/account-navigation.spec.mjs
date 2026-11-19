@@ -436,14 +436,14 @@ test('passwordless and legacy customers can find the correct security action', a
   let state = 'unset';
   await page.route('**/api/v1/customer/me', route => route.fulfill({ json: { data: {
     id: 'security-fixture', name: 'Khách kiểm thử', email: 'security@example.test', phone: null,
-    password_status: state, login_methods: ['google'], google_setup_enabled: true,
+    password_status: state, login_methods: ['google'],
   } } }));
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (state of ['unknown', 'unset']) {
       await page.goto('/tai-khoan');
       const security = page.getByRole('region', { name: 'Bảo mật' });
-      const action = security.getByRole('link', { name: state === 'unset' ? 'Thiết lập mật khẩu' : 'Gửi liên kết qua email', exact: true });
+      const action = security.getByRole('link', { name: state === 'unset' ? 'Tạo mật khẩu qua email' : 'Gửi liên kết qua email', exact: true });
       await action.focus();
       await expect(action).toBeFocused();
       await expect(security.getByLabel('Mật khẩu hiện tại', { exact: true })).toHaveCount(0);

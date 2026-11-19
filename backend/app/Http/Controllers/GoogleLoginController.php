@@ -6,8 +6,6 @@ use App\Services\GoogleCustomerAccount;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use App\Services\GoogleSetupProvider;
-use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\GoogleProvider;
 
@@ -15,25 +13,14 @@ class GoogleLoginController extends Controller
 {
     public function start(Request $request): RedirectResponse
     {
-        $setup = $request->query('purpose') === 'password_setup';
-        $driver = $this->driver($setup);
+        if (! $this->configured()) {
+            return $this->back('/tai-khoan/dang-nhap', ['oauth' => 'error']);
+        }
+        $driver = $this->driver();
         $link = $request->boolean('link');
         $user = $request->user();
         $session = $request->session();
-        $session->forget(['google_login', 'google_setup_grant']);
-        if ($setup) {
-            $subject = $user?->oauthAccounts()->where('provider', 'google')->value('provider_id');
-            if (! config('services.google.password_setup') || ! $this->currentCustomer($request)
-                || $user->password_status !== 'unset' || ! $subject) {
-                return $this->back('/tai-khoan', ['security' => 'retry']);
-            }
-            $nonce = Str::random(48);
-            $session->put('google_login', ['setup' => true, 'expires' => time() + 600,
-                'user' => (string) $user->id, 'version' => (int) $user->auth_version,
-                'subject' => $subject, 'nonce' => $nonce]);
-            return $driver->with(['nonce' => $nonce, 'prompt' => 'select_account',
-                'claims' => '{"id_token":{"auth_time":{"essential":true}}}'])->redirect()->header('Cache-Control', 'no-store');
-        }
+        $session->forget('google_login');
         if ($link && ! $this->canLink($request)) {
             return $this->back('/tai-khoan/dang-nhap', ['oauth' => 'error']);
         }
@@ -53,8 +40,8 @@ class GoogleLoginController extends Controller
     public function callback(Request $request, GoogleCustomerAccount $accounts): RedirectResponse
     {
         $attempt = $request->session()->pull('google_login');
-        if ($attempt['setup'] ?? false) {
-            return $this->confirmSetup($request, $attempt);
+        if (! $this->configured()) {
+            return $this->back('/tai-khoan/dang-nhap', ['oauth' => 'error']);
         }
         $driver = $this->driver();
         $destination = $attempt['return'] ?? '/tai-khoan';
@@ -92,29 +79,6 @@ class GoogleLoginController extends Controller
             ]);
     }
 
-    private function confirmSetup(Request $request, array $attempt): RedirectResponse
-    {
-        $user = $request->user();
-        if (config('services.google.password_setup') && $this->currentCustomer($request) && $user->password_status === 'unset'
-            && $attempt['user'] === (string) $user->id && $attempt['version'] === (int) $user->auth_version
-            && $attempt['expires'] > time() && is_string($request->query('code'))) {
-            try {
-                $claims = $this->driver(true)->verifiedSetupClaims();
-                if (GoogleSetupProvider::confirms($claims, $attempt, time())
-                    && $user->oauthAccounts()->where('provider', 'google')->where('provider_id', $attempt['subject'])->exists()) {
-                    $request->session()->put('google_setup_grant', [
-                        'user' => $attempt['user'], 'subject' => $attempt['subject'],
-                        'version' => $attempt['version'], 'expires' => time() + 300,
-                    ]);
-                    return $this->back('/tai-khoan', ['security' => 'verified']);
-                }
-            } catch (\Exception $e) {
-                Log::warning('customer.google_setup_failed', ['error_type' => $e::class]);
-            }
-        }
-        return $this->back('/tai-khoan', ['security' => 'retry']);
-    }
-
     private function currentCustomer(Request $request): bool
     {
         $user = $request->user();
@@ -130,14 +94,20 @@ class GoogleLoginController extends Controller
             && $request->session()->get('customer_password_login_at', 0) >= time() - 600;
     }
 
-    private function driver(bool $setup = false): GoogleProvider
+    private function configured(): bool
     {
         foreach (['client_id', 'client_secret', 'redirect'] as $key) {
-            abort_unless(filled(config('services.google.'.$key)), 404);
+            if (! filled(config('services.google.'.$key))) {
+                return false;
+            }
         }
 
-        return $setup ? Socialite::buildProvider(GoogleSetupProvider::class, config('services.google'))->enablePKCE()
-            : Socialite::driver('google')->enablePKCE();
+        return true;
+    }
+
+    private function driver(): GoogleProvider
+    {
+        return Socialite::driver('google')->enablePKCE();
     }
 
     private function returnPath(mixed $value): string

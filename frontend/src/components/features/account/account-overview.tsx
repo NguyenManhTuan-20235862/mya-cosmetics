@@ -129,13 +129,10 @@ function ProfileForm({ user, refresh }: { user: Customer; refresh?: () => Promis
 }
 
 function PasswordForm({ user, refresh }: { user: Customer; refresh?: () => Promise<void> }) {
-  const setup = user.password_status === 'unset';
-  const verified = !!(setup && user.google_setup_enabled && user.google_setup_verified);
-  const canEdit = user.password_status === 'set' || verified;
-  const label = setup ? 'Thiết lập mật khẩu' : 'Đổi mật khẩu';
-  const setupHref = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '') + '/customer/oauth/google/redirect?purpose=password_setup';
-  // Coming back from the Google confirmation opens the editor straight away.
-  const [editing, setEditing] = useState(verified);
+  // Only customers with a known password can change it here. Google-only and legacy accounts
+  // choose a password through the emailed link, which proves control of the mailbox.
+  const canEdit = user.password_status === 'set';
+  const [editing, setEditing] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const wasEditing = useRef(false);
@@ -145,12 +142,7 @@ function PasswordForm({ user, refresh }: { user: Customer; refresh?: () => Promi
   const [visible, setVisible] = useState<Record<string, boolean>>({});
   const submitting = useRef(false);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('security') === 'retry') {
-      setNotice('Chưa xác nhận được tài khoản Google. Hãy thử lại hoặc nhận liên kết qua email.');
-    }
-  }, []);
-  useEffect(() => {
-    if (editing) formRef.current?.querySelector<HTMLInputElement>('input')?.focus();
+    if (editing) formRef.current?.querySelector<HTMLInputElement>('[name="current_password"]')?.focus();
     else if (wasEditing.current) editButton.current?.focus();
     wasEditing.current = editing;
   }, [editing]);
@@ -158,7 +150,7 @@ function PasswordForm({ user, refresh }: { user: Customer; refresh?: () => Promi
     if (formRef.current) focusError(formRef.current, errors);
   }, [errors]);
   const fields = [
-    ...(setup ? [] : [{ name: 'current_password', label: 'Mật khẩu hiện tại', placeholder: 'Nhập mật khẩu hiện tại' }]),
+    { name: 'current_password', label: 'Mật khẩu hiện tại', placeholder: 'Nhập mật khẩu hiện tại' },
     { name: 'password', label: 'Mật khẩu mới', placeholder: 'Tạo mật khẩu mới' },
     { name: 'password_confirmation', label: 'Xác nhận mật khẩu mới', placeholder: 'Nhập lại mật khẩu mới' },
   ];
@@ -178,13 +170,12 @@ function PasswordForm({ user, refresh }: { user: Customer; refresh?: () => Promi
     if (Object.keys(next).length) { focusError(form, next); return; }
     submitting.current = true; setBusy(true);
     try {
-      await api(setup ? 'customer/password/setup' : 'customer/password', { method: setup ? 'POST' : 'PUT', body: JSON.stringify(body) });
-      form.reset(); setVisible({}); setNotice(setup ? 'Đã thiết lập mật khẩu.' : 'Đã đổi mật khẩu.');
+      await api('customer/password', { method: 'PUT', body: JSON.stringify(body) });
+      form.reset(); setVisible({}); setNotice('Đã đổi mật khẩu.');
       setEditing(false);
       await refresh?.();
     } catch (error) {
-      setErrors(fieldErrors(error)); setNotice(error instanceof Error ? error.message : 'Không thể cập nhật mật khẩu.');
-      if (setup) await refresh?.();
+      setErrors(fieldErrors(error)); setNotice(error instanceof Error ? error.message : 'Không thể đổi mật khẩu.');
     } finally { submitting.current = false; setBusy(false); }
   }
   return <section className="account-form-section account-password-section" aria-labelledby="password-title">
@@ -192,14 +183,13 @@ function PasswordForm({ user, refresh }: { user: Customer; refresh?: () => Promi
       <h2 id="password-title">Bảo mật</h2>
       {canEdit && <button ref={editButton} type="button" className="text-link account-edit-button" aria-expanded={editing} aria-controls="password-editor" disabled={busy} onClick={() => {
         setErrors({}); setNotice(''); setVisible({}); setEditing(true);
-      }}>{setup ? 'Thiết lập' : 'Thay đổi'}</button>}
+      }}>Thay đổi</button>}
     </div>
     {!!user.login_methods?.length && <p className="account-section-description">Phương thức đăng nhập: {user.login_methods.map(method => method === 'password' ? 'Email và mật khẩu' : method === 'google' ? 'Google' : method).join(', ')}</p>}
-    {user.password_status === 'set' && <p className="account-section-description">Dùng mật khẩu riêng cho tài khoản này.</p>}
-    {setup && <p className="account-section-description">Bạn đang đăng nhập bằng Google. Bạn có thể tạo mật khẩu để đăng nhập bằng email.</p>}
-    {setup && !verified && user.google_setup_enabled && process.env.NEXT_PUBLIC_API_URL && <a className="button" href={setupHref}>Thiết lập mật khẩu</a>}
+    {canEdit && <p className="account-section-description">Dùng mật khẩu riêng cho tài khoản này.</p>}
+    {user.password_status === 'unset' && <p className="account-section-description">Bạn đang đăng nhập bằng Google. Bạn có thể tạo mật khẩu để đăng nhập bằng email.</p>}
     {user.password_status === 'unknown' && <p className="account-section-description">Xác minh qua email để đặt mật khẩu cho tài khoản này.</p>}
-    <Link className="text-link" href="/tai-khoan/quen-mat-khau">{user.password_status === 'set' ? 'Quên mật khẩu' : 'Gửi liên kết qua email'}</Link>
+    <Link className="text-link" href="/tai-khoan/quen-mat-khau">{user.password_status === 'set' ? 'Quên mật khẩu' : user.password_status === 'unset' ? 'Tạo mật khẩu qua email' : 'Gửi liên kết qua email'}</Link>
     {canEdit && <div id="password-editor" hidden={!editing}>
       {editing && <form ref={formRef} noValidate onSubmit={submit} aria-busy={busy} className="account-password-form">
         {fields.map(field => <div className="checkout-field" key={field.name}>
@@ -212,7 +202,7 @@ function PasswordForm({ user, refresh }: { user: Customer; refresh?: () => Promi
           {errors[field.name] && <p id={`account-${field.name}-error`} className="field-error">{errors[field.name]}</p>}
         </div>)}
         <div className="account-form-actions">
-          <button type="submit" className="button account-secondary-button" disabled={busy}>{busy ? 'Đang cập nhật…' : label}</button>
+          <button type="submit" className="button account-secondary-button" disabled={busy}>{busy ? 'Đang cập nhật…' : 'Đổi mật khẩu'}</button>
           <button type="button" className="text-link account-edit-button" disabled={busy} onClick={() => {
             formRef.current?.reset(); setVisible({}); setErrors({}); setNotice(''); setEditing(false);
           }}>Hủy</button>

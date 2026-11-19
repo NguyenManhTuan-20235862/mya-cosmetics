@@ -39,11 +39,7 @@ class CustomerAuthController extends Controller
         if ($u->password_status === 'set') {
             $methods[] = 'password';
         }
-        $grant = $r->session()->get('google_setup_grant');
         return ['data' => $this->profile($u) + ['password_status' => $u->password_status, 'login_methods' => $methods,
-            'google_setup_enabled' => (bool) config('services.google.password_setup'),
-            'google_setup_verified' => ($grant['user'] ?? null) === (string) $u->id
-                && $grant['version'] === (int) $u->auth_version && $grant['expires'] > time(),
             'orders_count' => (int) $u->orders_count, 'addresses_count' => (int) $u->addresses_count, 'wishlist_count' => (int) $u->wishlist_products_count]];
     }
 
@@ -84,12 +80,6 @@ class CustomerAuthController extends Controller
     {
         $this->accounts->password($r, $this->session->customer($r, true), $r->validated());
 
-        return response()->noContent();
-    }
-
-    public function setup(\App\Http\Requests\SetupCustomerPasswordRequest $r)
-    {
-        $this->accounts->password($r, $this->session->customer($r, true), $r->validated(), true);
         return response()->noContent();
     }
 

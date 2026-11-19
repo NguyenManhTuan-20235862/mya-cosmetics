@@ -45,36 +45,19 @@ if ($result->getTargetUrl() !== 'https://shop.example.test/tai-khoan/dang-nhap?o
 }
 echo "PASS: Google redirect, PKCE, invalid state and safe return URL.\n";
 
-// Simulate Google's token and JWKS endpoints. All keys and session data are ephemeral.
-$key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
-$rsa = openssl_pkey_get_details($key)['rsa'];
-$base64url = fn ($bytes) => rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
-$jwk = ['keys' => [['kid' => 'fixture', 'kty' => 'RSA', 'alg' => 'RS256',
-    'n' => $base64url($rsa['n']), 'e' => $base64url($rsa['e'])]]];
-$now = time();
-$attempt = ['subject' => 'fixture', 'nonce' => bin2hex(random_bytes(16))];
-$claims = ['iss' => 'https://accounts.google.com', 'aud' => 'local-test-client', 'sub' => 'fixture',
-    'nonce' => $attempt['nonce'], 'exp' => $now + 180, 'iat' => $now, 'auth_time' => $now];
-foreach ([[], ['aud' => 'different-client'], ['iss' => 'other-issuer'], ['exp' => $now - 1]] as $override) {
-    $driver = \Laravel\Socialite\Facades\Socialite::buildProvider(\App\Services\GoogleSetupProvider::class, config('services.google'))->enablePKCE();
-    $location = $driver->redirect()->getTargetUrl();
-    parse_str(parse_url($location, PHP_URL_QUERY), $params);
-    $req = Request::create('/callback', 'GET', ['state' => $params['state'], 'code' => 'fixture']);
-    $req->setLaravelSession($session);
-    $driver->setRequest($req);
-    $jwt = \Firebase\JWT\JWT::encode($override + $claims, $key, 'RS256', 'fixture');
-    $mock = new \GuzzleHttp\Handler\MockHandler([
-        new \GuzzleHttp\Psr7\Response(200, [], json_encode(['id_token' => $jwt])),
-        new \GuzzleHttp\Psr7\Response(200, [], json_encode($jwk)),
-    ]);
-    $driver->setHttpClient(new \GuzzleHttp\Client(['handler' => $mock]));
-    try {
-        $valid = \App\Services\GoogleSetupProvider::confirms($driver->verifiedSetupClaims(), $attempt, $now);
-    } catch (\Exception) {
-        $valid = false;
-    }
-    if ($valid !== ($override === [])) {
-        throw new RuntimeException('Google signed token verification failed.');
-    }
+// Without credentials both entry points return to the sign-in page, not a bare 404.
+config(['services.google.client_secret' => null]);
+$bare = Request::create('/api/v1/customer/oauth/google/redirect', 'GET');
+$bare->setLaravelSession(new Store('google-unconfigured', new ArraySessionHandler(10)));
+$app->instance('request', $bare);
+$expected = 'https://shop.example.test/tai-khoan/dang-nhap?oauth=error';
+if ($controller->start($bare)->getTargetUrl() !== $expected) {
+    throw new RuntimeException('An unconfigured redirect must return to the sign-in page.');
 }
-echo "PASS: signed OIDC token, issuer, audience and expiry.\n";
+$unconfigured = Request::create('/api/v1/customer/oauth/google/callback', 'GET', ['state' => 'unused', 'code' => 'unused']);
+$unconfigured->setLaravelSession(new Store('google-unconfigured-callback', new ArraySessionHandler(10)));
+$app->instance('request', $unconfigured);
+if ($controller->callback($unconfigured, $app->make(GoogleCustomerAccount::class))->getTargetUrl() !== $expected) {
+    throw new RuntimeException('An unconfigured callback must return to the sign-in page.');
+}
+echo "PASS: missing Google configuration returns to the sign-in page with an error.\n";
