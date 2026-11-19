@@ -58,6 +58,7 @@ jobs:
           docker compose exec -T php php artisan storage:initialize
           docker compose exec -T php php tools/storefront-http-smoke.php
           docker compose exec -T php php tools/customer-address-smoke.php
+          docker compose exec -T -e MYA_PRODUCT_CREATION_TEST=1 php php tools/product-creation-smoke.php
           docker compose exec -T php php tools/storefront-abuse-smoke.php
           docker compose exec -T php php tools/security-smoke.php
           docker compose exec -T php php tools/google-login-check.php

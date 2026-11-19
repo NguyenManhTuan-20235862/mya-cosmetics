@@ -1,6 +1,6 @@
 # Hướng dẫn các thao tác quản trị đã đơn giản hóa
 
-Cập nhật 17/10/2026. Mở http://localhost:8080/admin và đăng nhập bằng tài khoản đã được cấp. “Tổng quan” là trang đầu sau đăng nhập. Quyền của nhân viên tiếp tục được giới hạn.
+Cập nhật 20/11/2026. Mở http://localhost:8080/admin và đăng nhập bằng tài khoản đã được cấp. “Tổng quan” là trang đầu sau đăng nhập. Quyền của nhân viên tiếp tục được giới hạn.
 
 Các bảng đơn hàng, đánh giá, mã giảm giá và lịch sử sử dụng mã hiển thị từng bản ghi có nhãn trên điện thoại. Bấm **Chi tiết**, **Duyệt / phản hồi** hoặc **Sửa** để mở bản ghi; dùng **Quản lý cột** để bật lại các cột phụ. Cột **Được bật** của mã giảm giá chỉ là cờ bật/tắt; mã còn phải thỏa thời hạn, hạn mức và điều kiện đơn hàng.
 
@@ -33,13 +33,15 @@ Bấm **Kho** ở thanh bên, sau đó chọn **Tổng quan tồn kho**, **Hạn
 
 ## Thêm sản phẩm và màu/phiên bản
 
-1. Tạo sản phẩm với tên, thương hiệu, danh mục, mô tả và phiên bản đầu tiên có giá bán, mã hàng riêng. Sản phẩm chỉ một loại có thể đặt tên phiên bản “Mặc định”.
-2. Lưu, đọc **Hoàn tất sản phẩm**. Các thông tin bổ sung như xuất xứ, thành phần, barcode và khối lượng nằm trong phần thu gọn.
-3. Bấm **Quản lý phiên bản** hoặc **Thêm ảnh** để chọn bảng tương ứng ở cuối trang sửa sản phẩm. Lưu từng phần trước khi chuyển sang trang khác.
-4. Bấm **Nhập hàng** để mở form tạo lô đã giới hạn sản phẩm, chọn đúng màu/mã hàng, điền số lượng và hạn dùng.
+1. Vào **Sản phẩm → Tạo**. Form tạo mới ưu tiên desktop: nội dung, ảnh và bảng phiên bản ở cột chính; trạng thái và phân loại ở cột bên.
+2. Nhập tên, kéo thả nhiều ảnh và đổi thứ tự nếu cần; ảnh đầu tiên là ảnh chính. Tối đa 20 ảnh, mỗi ảnh 5 MB và 16 triệu pixel. Trong bảng phiên bản, nhập màu/quy cách, giá và chọn ảnh; để trống SKU để tự sinh theo đường dẫn. Sản phẩm chỉ một loại dùng dòng “Mặc định”.
+3. **Thêm phiên bản**, **Nhân bản phiên bản** và **Áp dụng giá cho tất cả** giúp nhập nhiều màu cùng lượt. Nhân bản không sao chép SKU hoặc yêu cầu nhập kho. Nút **Nhập kho / thông tin thêm** ở mỗi dòng mở mã lô, số lượng, hạn dùng, giá nhập, barcode, giá vốn, khối lượng và thuộc tính. **Áp dụng vào phiên bản** chỉ giữ dữ liệu trên form, chưa ghi kho.
+4. Mô tả, cách dùng và thành phần tách thành tab; đường dẫn và số công bố ở **Thông tin bổ sung**. **Lưu nháp** chỉ cần tên nếu chưa điền phiên bản. **Lưu và xuất bản** yêu cầu thương hiệu/danh mục đang bật, ít nhất một ảnh và một phiên bản hoạt động có giá. Chưa nhập tồn vẫn được xuất bản, website hiển thị hết hàng. Sản phẩm, ảnh, SKU, lô và lịch sử nhập được lưu cùng một lượt; nếu lỗi thì không để lại sản phẩm hoặc lô dở dang. Gửi lại lượt đã lưu sẽ báo đã lưu, không tạo thêm sản phẩm.
 5. Bấm **Xem trên website** để kiểm tra. Nếu thương hiệu/danh mục đang tắt hoặc chưa có phiên bản hoạt động, sửa nguyên nhân tương ứng; bật riêng sản phẩm chưa đủ.
 
-Checklist phản ánh dữ liệu đã lưu. Thiếu ảnh là nhắc hoàn thiện nội dung, không tự chặn bán; hết hàng là trạng thái riêng. Ô chọn hàng trong đơn/kho/ảnh tìm bằng tên, màu hoặc mã, có ảnh nhỏ, giá và tồn còn hạn.
+Trang sửa vẫn giữ **Hoàn tất sản phẩm**, **Quản lý phiên bản**, **Thêm ảnh** và **Nhập hàng** cho các lần cập nhật sau. Checklist ở trang sửa phản ánh dữ liệu đã lưu; thiếu ảnh ở sản phẩm cũ là nhắc hoàn thiện, không thay đổi điều kiện bán của dữ liệu cũ. Hết hàng là trạng thái riêng. Ô chọn hàng trong đơn/kho/ảnh tìm bằng tên, màu hoặc mã, có ảnh nhỏ, giá và tồn còn hạn.
+
+Form tạo mới không thêm migration hoặc biến môi trường. Rollback mã bằng bản triển khai trước, giữ nguyên sản phẩm/lô đã tạo vì dùng schema hiện có. Kiểm tra tạo nhiều SKU/ảnh, nhập lô, quyền, validation, gửi lặp và rollback bằng `MYA_PRODUCT_CREATION_TEST=1 php tools/product-creation-smoke.php` **trên DB cô lập**; bài dùng storage tạm riêng và tự dọn. CI đã khai báo bài này trong stack dữ liệu dùng một lần; không dùng cờ kiểm thử trên môi trường thật.
 
 ## Tư vấn, đánh giá, mã giảm giá và nội dung
 
@@ -55,6 +57,12 @@ Tổng quan/báo cáo có nút **Hôm nay**, **7 ngày**, **Tháng này**, tính
 Ở **Báo cáo và xuất CSV**, chọn loại và khoảng ngày rồi **Tạo báo cáo CSV**. Chờ mục file gần đây chuyển sang sẵn sàng và tải file để mở bằng Excel. Nếu tạo file thất bại, kiểm tra lựa chọn rồi tạo yêu cầu mới. Xuất thông tin liên hệ vẫn cần lý do và xác nhận mật khẩu; quyền và thời hạn tải không thay đổi.
 
 Ở **Nhập sản phẩm CSV**, làm theo hướng dẫn: tải mẫu → điền dữ liệu → tải lên → kiểm tra → nhập. Các quy định định dạng/giới hạn nằm trong phần hướng dẫn chi tiết. Đây là luồng tạo mới, không phải cập nhật sản phẩm cũ.
+
+## Kiểm chứng form tạo sản phẩm ngày 20/11/2026
+
+`product-creation-smoke.php` và `admin-smoke.php` đạt trên DB PostgreSQL cô lập; ảnh dùng disk local tạm thay S3. Đã kiểm Livewire upload, nhiều SKU, nhập kho, nhân bản, áp giá, validation, quyền, gửi lặp, rollback và hồi quy trang sửa. PHP syntax, biên dịch Blade và quét secret cho file đã được Git theo dõi đạt.
+
+Đã kiểm Chrome ở 1920, 1440 và 390 px: không tràn ngang trang; bảng phiên bản cuộn riêng trên màn hình hẹp. Thao tác nhân bản, áp giá, mở/đóng modal bằng Escape, Tab, lỗi thiếu tên và lưu nháp qua trình duyệt đạt. Chưa chạy CI đầy đủ/build image production, axe/Safari hoặc upload tới MinIO thật trong lượt này. Các kết quả bên dưới là lịch sử, không phải các bài vừa chạy lại.
 
 ## Ghi chú kỹ thuật và kiểm chứng ngày 16/10/2026
 

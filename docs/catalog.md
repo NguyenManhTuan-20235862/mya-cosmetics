@@ -36,7 +36,7 @@ Khóa phiên chống hai lần xác nhận đồng thời và SKU/slug unique ch
 
 ## Quy tắc catalog
 
-Form tạo/sửa sản phẩm và SKU cùng CSV dùng CatalogService. Sản phẩm hoạt động cần SKU hoạt động. Tắt SKU cuối tự tắt sản phẩm; bật lại SKU không tự bật sản phẩm, admin kiểm tra rồi bật riêng. SKU đã có lô/đơn không đổi mã/product owner qua service. Không tự bật/tắt sản phẩm khi tắt thương hiệu/danh mục. Staff không tạo brand/category từ picker.
+Form tạo mới dùng ProductCreationService điều phối validation qua CatalogService, upload qua StorefrontImage và nhập lô qua InventoryService trong cùng transaction. Form sửa sản phẩm, SKU và CSV tiếp tục dùng CatalogService. Form tạo mới cần thương hiệu/danh mục hoạt động, ảnh và SKU có giá để xuất bản; không siết lại dữ liệu cũ hoặc luồng CSV. Sản phẩm hoạt động cần SKU hoạt động. Tắt SKU cuối tự tắt sản phẩm; bật lại SKU không tự bật sản phẩm, admin kiểm tra rồi bật riêng. SKU đã có lô/đơn không đổi mã/product owner qua service. Không tự bật/tắt sản phẩm khi tắt thương hiệu/danh mục. Staff không tạo brand/category từ picker.
 
 Logo/thương hiệu, cây danh mục/số sản phẩm và nút xem đã bổ sung. Bài viết/banner có nút xem nội dung/ảnh; bài viết lọc tác giả, tác giả mới phải admin/staff hoạt động; tác giả cũ vẫn giữ lịch sử. Nội dung bài viết vẫn văn bản; website storefront đã dùng API; hướng dẫn hoàn thiện sản phẩm ở [admin-usability.md](admin-usability.md). Không bật gallery public hoặc cleanup object cũ tùy ý.
 
