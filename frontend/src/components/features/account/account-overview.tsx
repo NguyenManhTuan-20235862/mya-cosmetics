@@ -35,7 +35,7 @@ export function LiveOverview() {
     {(user.wishlist_count ?? wishlist.length) === 0 && <p className="account-discovery">Chưa có lựa chọn yêu thích? <Link href="/products">Khám phá sản phẩm</Link></p>}
     <div className="account-form-sections">
       <ProfileForm key={user.id} user={user} refresh={refresh} />
-      <PasswordForm key={user.id} user={user} refresh={refresh} />
+      <PasswordForm key={user.id} user={user} />
     </div>
   </section>;
 }
@@ -128,7 +128,7 @@ function ProfileForm({ user, refresh }: { user: Customer; refresh?: () => Promis
   </section>;
 }
 
-function PasswordForm({ user, refresh }: { user: Customer; refresh?: () => Promise<void> }) {
+function PasswordForm({ user }: { user: Customer }) {
   // Only customers with a known password can change it here. Google-only and legacy accounts
   // choose a password through the emailed link, which proves control of the mailbox.
   const canEdit = user.password_status === 'set';
@@ -173,7 +173,6 @@ function PasswordForm({ user, refresh }: { user: Customer; refresh?: () => Promi
       await api('customer/password', { method: 'PUT', body: JSON.stringify(body) });
       form.reset(); setVisible({}); setNotice('Đã đổi mật khẩu.');
       setEditing(false);
-      await refresh?.();
     } catch (error) {
       setErrors(fieldErrors(error)); setNotice(error instanceof Error ? error.message : 'Không thể đổi mật khẩu.');
     } finally { submitting.current = false; setBusy(false); }
