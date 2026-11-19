@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { Icon } from '@/components/ui/icon';
 import { useAccountPreview, type Customer } from './account-context';
@@ -41,6 +41,10 @@ export function LiveOverview() {
 }
 
 function ProfileForm({ user, refresh }: { user: Customer; refresh?: () => Promise<void> }) {
+  const [editing, setEditing] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const wasEditing = useRef(false);
   const [name, setName] = useState(user.name);
   const [phone, setPhone] = useState(user.phone ?? '');
   const [baseline, setBaseline] = useState({ name: user.name, phone: user.phone ?? '' });
@@ -49,6 +53,15 @@ function ProfileForm({ user, refresh }: { user: Customer; refresh?: () => Promis
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const changed = name.trim() !== baseline.name || phone.trim() !== baseline.phone;
+  useEffect(() => {
+    if (editing) formRef.current?.querySelector<HTMLInputElement>('[name="name"]')?.focus();
+    else if (wasEditing.current) editButton.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
+  useEffect(() => {
+    if (formRef.current) focusError(formRef.current, errors);
+  }, [errors]);
+  const [emailName, emailDomain] = user.email.split('@');
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current || !changed) return;
@@ -65,44 +78,74 @@ function ProfileForm({ user, refresh }: { user: Customer; refresh?: () => Promis
       setName(data.name); setPhone(data.phone ?? ''); setBaseline({ name: data.name, phone: data.phone ?? '' });
       setNotice('Đã lưu hồ sơ.');
       await refresh?.();
+      setEditing(false);
     } catch (error) {
       const next = fieldErrors(error); setErrors(next);
       setNotice(error instanceof Error ? error.message : 'Không thể lưu hồ sơ.');
     } finally { submitting.current = false; setBusy(false); }
   }
   return <section className="account-form-section" aria-labelledby="profile-title">
-    <h2 id="profile-title">Hồ sơ</h2>
-    <p className="account-section-description">Thông tin hồ sơ và số điện thoại để liên hệ với bạn. Địa chỉ nhận hàng được quản lý trong Sổ địa chỉ.</p>
-    <form noValidate onSubmit={submit} aria-busy={busy} className="account-profile-form">
-      <div className="checkout-field">
-        <label htmlFor="profile-name">Họ và tên</label>
-        <input id="profile-name" name="name" value={name} onChange={event => { setName(event.target.value); setErrors(previous => { const next = { ...previous }; delete next.name; return next; }); setNotice(''); }} placeholder="Nhập họ và tên của bạn" autoComplete="name" required maxLength={150} disabled={busy} aria-invalid={!!errors.name} aria-describedby={errors.name ? 'profile-name-error' : undefined} />
-        {errors.name && <p id="profile-name-error" className="field-error">{errors.name}</p>}
-      </div>
-      <div className="checkout-field">
-        <label htmlFor="profile-phone">Số điện thoại <span>(không bắt buộc)</span></label>
-        <input id="profile-phone" name="phone" type="tel" inputMode="tel" value={phone} onChange={event => { setPhone(event.target.value); setErrors(previous => { const next = { ...previous }; delete next.phone; return next; }); setNotice(''); }} placeholder="Ví dụ: 0901234567" autoComplete="tel" maxLength={20} disabled={busy} aria-invalid={!!errors.phone} aria-describedby={errors.phone ? 'profile-phone-error' : undefined} />
-        {errors.phone && <p id="profile-phone-error" className="field-error">{errors.phone}</p>}
-      </div>
-      <div className="checkout-field account-profile-email">
-        <label htmlFor="profile-email">Email</label>
-        <input id="profile-email" type="email" value={user.email} readOnly autoComplete="email" aria-describedby="profile-email-hint" />
-        <p id="profile-email-hint" className="account-field-hint">Email dùng để đăng nhập và không thể thay đổi tại đây.</p>
-      </div>
-      <div className="account-form-actions">
-        <button type="submit" className="button" disabled={busy || !changed}>{busy ? 'Đang lưu…' : 'Lưu hồ sơ'}</button>
-        <p role={Object.keys(errors).length ? 'alert' : 'status'} className="account-form-notice">{notice}</p>
-      </div>
-    </form>
+    <div className="account-section-heading">
+      <h2 id="profile-title">Hồ sơ</h2>
+      <button ref={editButton} type="button" className="text-link account-edit-button" aria-expanded={editing} aria-controls="profile-editor" disabled={busy} onClick={() => {
+        setName(user.name); setPhone(user.phone ?? '');
+        setBaseline({ name: user.name, phone: user.phone ?? '' });
+        setErrors({}); setNotice(''); setEditing(true);
+      }}>Chỉnh sửa</button>
+    </div>
+    <p className="account-section-description">Thông tin liên hệ của bạn.</p>
+    {!editing && <dl className="account-profile-summary">
+      <div><dt>Họ và tên</dt><dd>{baseline.name}</dd></div>
+      <div><dt>Số điện thoại</dt><dd>{baseline.phone || 'Chưa bổ sung'}</dd></div>
+      <div><dt>Email</dt><dd>{emailName.slice(0, 1)}•••@{emailDomain}</dd></div>
+    </dl>}
+    <div id="profile-editor" hidden={!editing}>
+      {editing && <form ref={formRef} noValidate onSubmit={submit} aria-busy={busy} className="account-profile-form">
+        <div className="checkout-field">
+          <label htmlFor="profile-name">Họ và tên</label>
+          <input id="profile-name" name="name" value={name} onChange={event => { setName(event.target.value); setErrors(previous => { const next = { ...previous }; delete next.name; return next; }); setNotice(''); }} placeholder="Nhập họ và tên của bạn" autoComplete="name" required maxLength={150} disabled={busy} aria-invalid={!!errors.name} aria-describedby={errors.name ? 'profile-name-error' : undefined} />
+          {errors.name && <p id="profile-name-error" className="field-error">{errors.name}</p>}
+        </div>
+        <div className="checkout-field">
+          <label htmlFor="profile-phone">Số điện thoại <span>(không bắt buộc)</span></label>
+          <input id="profile-phone" name="phone" type="tel" inputMode="tel" value={phone} onChange={event => { setPhone(event.target.value); setErrors(previous => { const next = { ...previous }; delete next.phone; return next; }); setNotice(''); }} placeholder="Ví dụ: 0901234567" autoComplete="tel" maxLength={20} disabled={busy} aria-invalid={!!errors.phone} aria-describedby={errors.phone ? 'profile-phone-error' : undefined} />
+          {errors.phone && <p id="profile-phone-error" className="field-error">{errors.phone}</p>}
+        </div>
+        <div className="checkout-field account-profile-email">
+          <span className="account-email-label">Email</span>
+          <p className="account-email-value">{user.email}</p>
+          <p id="profile-email-hint" className="account-field-hint">Email dùng để đăng nhập và không thể thay đổi tại đây.</p>
+        </div>
+        <div className="account-form-actions">
+          <button type="submit" className="button" disabled={busy || !changed}>{busy ? 'Đang lưu…' : 'Lưu thay đổi'}</button>
+          <button type="button" className="text-link account-edit-button" disabled={busy} onClick={() => {
+            setName(baseline.name); setPhone(baseline.phone); setErrors({}); setNotice(''); setEditing(false);
+          }}>Hủy</button>
+        </div>
+      </form>}
+    </div>
+    <p role={Object.keys(errors).length ? 'alert' : 'status'} className="account-form-notice">{notice}</p>
   </section>;
 }
 
 function PasswordForm() {
+  const [editing, setEditing] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const wasEditing = useRef(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [visible, setVisible] = useState<Record<string, boolean>>({});
   const submitting = useRef(false);
+  useEffect(() => {
+    if (editing) formRef.current?.querySelector<HTMLInputElement>('[name="current_password"]')?.focus();
+    else if (wasEditing.current) editButton.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
+  useEffect(() => {
+    if (formRef.current) focusError(formRef.current, errors);
+  }, [errors]);
   const fields = [
     { name: 'current_password', label: 'Mật khẩu hiện tại', placeholder: 'Nhập mật khẩu hiện tại' },
     { name: 'password', label: 'Mật khẩu mới', placeholder: 'Tạo mật khẩu mới' },
@@ -126,27 +169,38 @@ function PasswordForm() {
     try {
       await api('customer/password', { method: 'PUT', body: JSON.stringify(body) });
       form.reset(); setVisible({}); setNotice('Đã đổi mật khẩu.');
+      setEditing(false);
     } catch (error) {
       setErrors(fieldErrors(error)); setNotice(error instanceof Error ? error.message : 'Không thể đổi mật khẩu.');
     } finally { submitting.current = false; setBusy(false); }
   }
   return <section className="account-form-section account-password-section" aria-labelledby="password-title">
-    <h2 id="password-title">Đổi mật khẩu</h2>
-    <p className="account-section-description">Giữ tài khoản an toàn với mật khẩu mới chỉ bạn biết.</p>
-    <form noValidate onSubmit={submit} aria-busy={busy} className="account-password-form">
-      {fields.map(field => <div className="checkout-field" key={field.name}>
-        <label htmlFor={`account-${field.name}`}>{field.label}</label>
-        <div className="account-password-input">
-          <input id={`account-${field.name}`} name={field.name} type={visible[field.name] ? 'text' : 'password'} placeholder={field.placeholder} required maxLength={72} minLength={field.name === 'current_password' ? undefined : 12} autoComplete={field.name === 'current_password' ? 'current-password' : 'new-password'} disabled={busy} aria-invalid={!!errors[field.name]} aria-describedby={[field.name === 'password' ? 'account-password-hint' : '', errors[field.name] ? `account-${field.name}-error` : ''].filter(Boolean).join(' ') || undefined} />
-          <button type="button" disabled={busy} aria-label={`${visible[field.name] ? 'Ẩn' : 'Hiện'} ${field.label.toLocaleLowerCase('vi')}`} aria-pressed={!!visible[field.name]} aria-controls={`account-${field.name}`} onClick={() => setVisible(previous => ({ ...previous, [field.name]: !previous[field.name] }))}>{visible[field.name] ? 'Ẩn' : 'Hiện'}</button>
+    <div className="account-section-heading">
+      <h2 id="password-title">Mật khẩu</h2>
+      <button ref={editButton} type="button" className="text-link account-edit-button" aria-expanded={editing} aria-controls="password-editor" disabled={busy} onClick={() => {
+        setErrors({}); setNotice(''); setVisible({}); setEditing(true);
+      }}>Thay đổi</button>
+    </div>
+    <p className="account-section-description">Dùng mật khẩu riêng cho tài khoản này.</p>
+    <div id="password-editor" hidden={!editing}>
+      {editing && <form ref={formRef} noValidate onSubmit={submit} aria-busy={busy} className="account-password-form">
+        {fields.map(field => <div className="checkout-field" key={field.name}>
+          <label htmlFor={`account-${field.name}`}>{field.label}</label>
+          <div className="account-password-input">
+            <input id={`account-${field.name}`} name={field.name} type={visible[field.name] ? 'text' : 'password'} placeholder={field.placeholder} required maxLength={72} minLength={field.name === 'current_password' ? undefined : 12} autoComplete={field.name === 'current_password' ? 'current-password' : 'new-password'} disabled={busy} aria-invalid={!!errors[field.name]} aria-describedby={[field.name === 'password' ? 'account-password-hint' : '', errors[field.name] ? `account-${field.name}-error` : ''].filter(Boolean).join(' ') || undefined} />
+            <button type="button" disabled={busy} aria-label={`${visible[field.name] ? 'Ẩn' : 'Hiện'} ${field.label.toLocaleLowerCase('vi')}`} aria-pressed={!!visible[field.name]} aria-controls={`account-${field.name}`} onClick={() => setVisible(previous => ({ ...previous, [field.name]: !previous[field.name] }))}>{visible[field.name] ? 'Ẩn' : 'Hiện'}</button>
+          </div>
+          {field.name === 'password' && <p id="account-password-hint" className="account-field-hint">Sử dụng từ 12 đến 72 ký tự. Không dùng lại mật khẩu của tài khoản khác.</p>}
+          {errors[field.name] && <p id={`account-${field.name}-error`} className="field-error">{errors[field.name]}</p>}
+        </div>)}
+        <div className="account-form-actions">
+          <button type="submit" className="button account-secondary-button" disabled={busy}>{busy ? 'Đang cập nhật…' : 'Đổi mật khẩu'}</button>
+          <button type="button" className="text-link account-edit-button" disabled={busy} onClick={() => {
+            formRef.current?.reset(); setVisible({}); setErrors({}); setNotice(''); setEditing(false);
+          }}>Hủy</button>
         </div>
-        {field.name === 'password' && <p id="account-password-hint" className="account-field-hint">Sử dụng từ 12 đến 72 ký tự. Không dùng lại mật khẩu của tài khoản khác.</p>}
-        {errors[field.name] && <p id={`account-${field.name}-error`} className="field-error">{errors[field.name]}</p>}
-      </div>)}
-      <div className="account-form-actions">
-        <button type="submit" className="button account-secondary-button" disabled={busy}>{busy ? 'Đang cập nhật…' : 'Đổi mật khẩu'}</button>
-        <p role={Object.keys(errors).length ? 'alert' : 'status'} className="account-form-notice">{notice}</p>
-      </div>
-    </form>
+      </form>}
+    </div>
+    <p role={Object.keys(errors).length ? 'alert' : 'status'} className="account-form-notice">{notice}</p>
   </section>;
 }
