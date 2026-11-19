@@ -147,7 +147,7 @@ Tài khoản, hồ sơ khách hàng và quyền quản trị.
 | `name` | `character varying(255) NOT NULL` | Tên tài khoản, dùng thay full_name của SQL gốc. |
 | `email` | `public.citext NOT NULL` | Địa chỉ email. |
 | `email_verified_at` | `timestamp(0) without time zone` | Thời điểm xác thực email, nullable. |
-| `password` | `character varying(255) NOT NULL` | Hash mật khẩu Laravel; hiện bắt buộc. |
+| `password` | `character varying(255) NOT NULL` | Hash Laravel. Sau migration 2026_11_19, khách Google có thể để NULL. |
 | `remember_token` | `character varying(100)` | Token phục vụ nhớ đăng nhập Laravel, nullable. |
 | `created_at` | `timestamp(0) without time zone` | Thời điểm tạo. |
 | `updated_at` | `timestamp(0) without time zone` | Thời điểm cập nhật gần nhất. |
@@ -192,7 +192,7 @@ Liên kết tài khoản với danh tính Google/Facebook.
 | `created_at` | `timestamp(0) with time zone` | Thời điểm tạo. |
 | `updated_at` | `timestamp(0) with time zone` | Thời điểm cập nhật gần nhất. |
 
-**Quan hệ và quy tắc:** Unique (provider,provider_id) và (user_id,provider). Provider_id không rỗng; chỉ google/facebook. Xóa user xóa các liên kết. Bảng mới là chỗ lưu danh tính, chưa có tính năng đăng nhập OAuth.
+**Quan hệ và quy tắc:** Unique (provider,provider_id) và (user_id,provider). Provider_id không rỗng; chỉ google/facebook. Xóa user xóa các liên kết. Luồng Google dùng bảng này khi được cấu hình. Facebook chưa có luồng đăng nhập. Xem [cấu hình Google](fe-be-integration.md#đăng-nhập-google-cho-khách-hàng).
 
 <details>
 <summary>Chi tiết SQL: CHECK, khóa và index của user_oauth_accounts</summary>
@@ -1193,10 +1193,10 @@ Không phải bản sao 1:1 của `C:/Users/ADMIN/Downloads/schema_full_no_payme
 
 | SQL gốc | Dự án hiện tại |
 |---|---|
-| users UUID, full_name, password_hash, avatar_url | Bigint ID; name/password/avatar_path theo Laravel; tất cả FK user dùng bigint đồng nhất. Password hiện NOT NULL. |
+| users UUID, full_name, password_hash, avatar_url | Bigint ID; name/password/avatar_path theo Laravel; tất cả FK user dùng bigint đồng nhất. Mật khẩu nullable cho khách OAuth. |
 | user_sessions | Không tạo bảng riêng; session đăng nhập dùng Redis, API token dùng Sanctum. session_id trong carts chỉ là hash token giỏ guest. |
 | user_tokens | Password reset dùng password_reset_tokens; có email_verified_at. Xác minh email khách dùng cột `users.email_verified_at` và link ký HMAC (`POST customer/verify`), không cần bảng token riêng; xem [email.md](email.md). |
-| user_oauth_accounts có thể chứa zalo | Chỉ cho google/facebook, chưa tích hợp OAuth. |
+| user_oauth_accounts có thể chứa zalo | Schema cho Google/Facebook. Storefront tích hợp Google. |
 | payment_method / is_paid / paid_at trong orders | Đã bỏ toàn bộ; không có payments/payment_transactions. |
 | Các bảng giỏ/đơn/coupon/wishlist/review/điểm | Đã có; không bỏ vì website không thanh toán. |
 | Rating cache trong products | Thay bằng view product_review_stats. |
@@ -1281,3 +1281,5 @@ pwsh -NoProfile -File scripts/verify-database.ps1
 Script tạo tên DB ngẫu nhiên và tự dọn DB thử. Xem [phạm vi và kết quả kiểm thử theo từng mốc](database-integrity.md); lần dọn tài liệu này không chạy lại các bài kiểm thử DB.
 
 Quy ước cấu trúc giữ từ thiết kế ban đầu: users.id bigint tương thích Laravel/Sanctum, UUID cho sản phẩm/SKU/đơn và các bảng nghiệp vụ tương ứng, CITEXT cho email/mã giảm giá; varchar + CHECK cho trạng thái. Redis giữ session/cache/queue, không tạo hệ session/refresh token song song. Một danh mục chính/sản phẩm, ít nhất một SKU trong luồng CatalogService. Giá VND nguyên; ảnh chỉ lưu object key. OAuth có bảng google/facebook nhưng chưa có luồng đăng nhập; schema điểm không đồng nghĩa tính năng đã bật. Không có payments hoặc cột phương thức thanh toán.
+
+Migration 2026_11_19 bổ sung password_status (set, unset, unknown), local_password_set_at nullable và auth_version bắt đầu từ 1. Phiên khách lưu phiên bản để kiểm tra thu hồi.

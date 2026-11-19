@@ -20,6 +20,9 @@ class User extends Authenticatable implements FilamentUser, \Illuminate\Contract
     public function saveAppAuthenticationRecoveryCodes(#[\SensitiveParameter] ?array $codes): void {$this->forceFill(['app_authentication_recovery_codes'=>$codes])->save();}
     // Only storefront customers get the storefront verification link; backoffice accounts are protected by MFA instead.
     public function sendEmailVerificationNotification(): void { if ($this->role === 'customer' && ! $this->hasVerifiedEmail()) { $this->notify(new \App\Notifications\VerifyCustomerEmail); } }
+    public function sendPasswordResetNotification($token): void {
+        $this->notify(new \App\Notifications\CustomerPasswordReset($token));
+    }
     public function isAdmin(): bool { return $this->role === 'admin' && $this->is_active; }
     public function isStaff(): bool { return $this->role === 'staff' && $this->is_active; }
     public function isBackoffice(): bool { return $this->isAdmin() || $this->isStaff(); }

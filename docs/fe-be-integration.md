@@ -94,6 +94,15 @@ Không sửa tiền/tồn/điểm bằng CRUD công khai. Tổng của đơn pen
 
 Khi đăng nhập với thông tin không đúng, API trả HTTP 422 với `errors.credentials`. Lỗi kiểm tra định dạng vẫn gắn với từng trường.
 
+### Đăng nhập Google cho khách hàng
+
+1. Tạo OAuth client kiểu **Web application** trong Google Cloud. Thêm callback local `http://localhost:8080/api/v1/customer/oauth/google/callback` hoặc callback HTTPS trên host API của môi trường tương ứng.
+2. Cấu hình `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` và `GOOGLE_REDIRECT_URI` trong môi trường backend. Callback phải trùng chính xác với URI trong Google Cloud. Giữ secret trong cấu hình riêng của môi trường và dùng cùng host API khi bắt đầu đăng nhập và nhận callback để giữ cookie phiên.
+3. Đặt `NEXT_PUBLIC_GOOGLE_LOGIN=1` trong môi trường frontend (chỉ để hiện nút), nạp lại cấu hình backend và khởi động lại frontend local hoặc build lại image production. Đăng nhập Google chạy khi backend có đủ ba biến ở bước 2; thiếu một biến thì khách bấm nút sẽ quay về trang đăng nhập kèm thông báo lỗi. Không còn cờ thứ hai cho việc tạo khách mới. Bắt đầu với tài khoản thử trên staging.
+4. Thử tạo khách mới, đăng nhập lại, email trùng, hủy tại Google và trở về checkout. Email trùng cần đăng nhập bằng mật khẩu Mya rồi bấm xác nhận liên kết trong vòng 10 phút. Gmail của khách mới được đánh dấu đã xác minh, các email khác dùng quy trình xác minh Mya.
+
+Hai route GET `customer/oauth/google/redirect` và `customer/oauth/google/callback` dùng phiên storefront, kiểm tra state và PKCE. Liên kết lưu trong bảng `user_oauth_accounts` hiện có. Để tắt, bỏ cấu hình Google ở backend và đặt lại cờ frontend về `0` khi build. Các liên kết đã lưu được giữ lại.
+
 Tất cả path bên dưới nằm trong `/api/v1`.
 
 | Method | Path | Quyền |
@@ -174,3 +183,13 @@ Không công bố cam kết giao nhanh/hoàn tiền/chất lượng khi chưa đ
 - R2/public ảnh và bucket riêng private cho CSV/ảnh review; không gắn public domain cho bucket có ảnh review riêng tư; endpoint/public URL/browser remotePatterns đúng domain. Backup PostgreSQL, thử migration trên bản sao, kiểm tra Horizon/scheduler.
 - Chủ shop nhập catalog thật, duyệt chính sách/địa chỉ/kênh liên hệ. Nghiệm thu browser với tài khoản customer và admin riêng, kiểm tra layout mobile và tình huống mất mạng.
 - Giữ robots noindex đến khi duyệt phát hành. Chưa nâng cấp SEO/cache/notifications/payment ngoài phạm vi.
+
+### Thiết lập mật khẩu khách hàng
+
+Sao lưu PostgreSQL và thử khôi phục trước migration 2026_11_19. Kiểm kê số lượng khách có bằng chứng đặt lại/đổi mật khẩu trong audit và số còn thiếu lịch sử. Migration giữ hash cũ, chỉ đánh dấu set khi có bằng chứng. Đăng nhập bằng mật khẩu thành công xác nhận bản ghi unknown.
+
+Triển khai schema rồi cập nhật đồng bộ API, worker và frontend. **Mọi khách đang đăng nhập bị đăng xuất đúng một lần** khi bản này chạy, vì phiên cũ chưa lưu phiên bản tài khoản (khách chỉ cần đăng nhập lại; giỏ hàng lưu trên server được giữ). Nên triển khai ngoài giờ cao điểm. Refresh config và worker sau khi thay đổi. Khi tắt Google (bỏ cấu hình backend và đặt lại cờ frontend), tài khoản đã liên kết vẫn đăng nhập bằng mật khẩu nếu đã có, còn khách Google chưa có mật khẩu đặt mật khẩu qua email. Giữ schema khi rollback. Theo dõi callback lỗi, 401 sau đăng nhập và job email lỗi.
+
+GET /api/v1/customer/me trả password_status (set, unset, unknown) và login_methods. Khách có mật khẩu đổi bằng PUT customer/password (cần mật khẩu hiện tại). Khách đăng nhập bằng Google chưa có mật khẩu (unset) và tài khoản cũ chưa rõ lịch sử (unknown) đặt mật khẩu qua liên kết email ở trang Bảo mật, vì liên kết chứng minh họ kiểm soát hộp thư; Google không cung cấp thời điểm đăng nhập (auth_time) nên không dùng bước xác nhận lại qua Google. Reset qua email kết thúc mọi phiên khách. Thư thông báo thay đổi gửi qua queue.
+
+Nghiệm thu bằng hai trình duyệt, OAuth client thật và hộp thư thử. Kiểm thử tự động chạy tools/google-login-check.php và tools/customer-password-check.php trên database CI riêng.

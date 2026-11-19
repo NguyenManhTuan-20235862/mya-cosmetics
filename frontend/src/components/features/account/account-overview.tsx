@@ -35,7 +35,7 @@ export function LiveOverview() {
     {(user.wishlist_count ?? wishlist.length) === 0 && <p className="account-discovery">Chưa có lựa chọn yêu thích? <Link href="/products">Khám phá sản phẩm</Link></p>}
     <div className="account-form-sections">
       <ProfileForm key={user.id} user={user} refresh={refresh} />
-      <PasswordForm />
+      <PasswordForm key={user.id} user={user} />
     </div>
   </section>;
 }
@@ -128,7 +128,10 @@ function ProfileForm({ user, refresh }: { user: Customer; refresh?: () => Promis
   </section>;
 }
 
-function PasswordForm() {
+function PasswordForm({ user }: { user: Customer }) {
+  // Only customers with a known password can change it here. Google-only and legacy accounts
+  // choose a password through the emailed link, which proves control of the mailbox.
+  const canEdit = user.password_status === 'set';
   const [editing, setEditing] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -176,13 +179,17 @@ function PasswordForm() {
   }
   return <section className="account-form-section account-password-section" aria-labelledby="password-title">
     <div className="account-section-heading">
-      <h2 id="password-title">Mật khẩu</h2>
-      <button ref={editButton} type="button" className="text-link account-edit-button" aria-expanded={editing} aria-controls="password-editor" disabled={busy} onClick={() => {
+      <h2 id="password-title">Bảo mật</h2>
+      {canEdit && <button ref={editButton} type="button" className="text-link account-edit-button" aria-expanded={editing} aria-controls="password-editor" disabled={busy} onClick={() => {
         setErrors({}); setNotice(''); setVisible({}); setEditing(true);
-      }}>Thay đổi</button>
+      }}>Thay đổi</button>}
     </div>
-    <p className="account-section-description">Dùng mật khẩu riêng cho tài khoản này.</p>
-    <div id="password-editor" hidden={!editing}>
+    {!!user.login_methods?.length && <p className="account-section-description">Phương thức đăng nhập: {user.login_methods.map(method => method === 'password' ? 'Email và mật khẩu' : method === 'google' ? 'Google' : method).join(', ')}</p>}
+    {canEdit && <p className="account-section-description">Dùng mật khẩu riêng cho tài khoản này.</p>}
+    {user.password_status === 'unset' && <p className="account-section-description">Bạn đang đăng nhập bằng Google. Bạn có thể tạo mật khẩu để đăng nhập bằng email.</p>}
+    {user.password_status === 'unknown' && <p className="account-section-description">Xác minh qua email để đặt mật khẩu cho tài khoản này.</p>}
+    <Link className="text-link" href="/tai-khoan/quen-mat-khau">{user.password_status === 'set' ? 'Quên mật khẩu' : user.password_status === 'unset' ? 'Tạo mật khẩu qua email' : 'Gửi liên kết qua email'}</Link>
+    {canEdit && <div id="password-editor" hidden={!editing}>
       {editing && <form ref={formRef} noValidate onSubmit={submit} aria-busy={busy} className="account-password-form">
         {fields.map(field => <div className="checkout-field" key={field.name}>
           <label htmlFor={`account-${field.name}`}>{field.label}</label>
@@ -200,7 +207,7 @@ function PasswordForm() {
           }}>Hủy</button>
         </div>
       </form>}
-    </div>
+    </div>}
     <p role={Object.keys(errors).length ? 'alert' : 'status'} className="account-form-notice">{notice}</p>
   </section>;
 }

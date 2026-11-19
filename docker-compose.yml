@@ -48,6 +48,7 @@ services:
     build: {context: ., dockerfile: docker/frontend/Dockerfile, target: dev}
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+      NEXT_PUBLIC_GOOGLE_LOGIN: ${NEXT_PUBLIC_GOOGLE_LOGIN:-0}
       API_URL: ${API_URL}
       NEXT_PUBLIC_STORAGE_URL: ${NEXT_PUBLIC_STORAGE_URL}
       STOREFRONT_MODE: ${STOREFRONT_MODE:-live}

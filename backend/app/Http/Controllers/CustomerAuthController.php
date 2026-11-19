@@ -35,7 +35,12 @@ class CustomerAuthController extends Controller
         }
         $u->loadCount(['orders', 'addresses', 'wishlistProducts']);
 
-        return ['data' => $this->profile($u) + ['orders_count' => (int) $u->orders_count, 'addresses_count' => (int) $u->addresses_count, 'wishlist_count' => (int) $u->wishlist_products_count]];
+        $methods = $u->oauthAccounts()->pluck('provider')->all();
+        if ($u->password_status === 'set') {
+            $methods[] = 'password';
+        }
+        return ['data' => $this->profile($u) + ['password_status' => $u->password_status, 'login_methods' => $methods,
+            'orders_count' => (int) $u->orders_count, 'addresses_count' => (int) $u->addresses_count, 'wishlist_count' => (int) $u->wishlist_products_count]];
     }
 
     public function register(RegisterCustomerRequest $r)
