@@ -26,9 +26,10 @@ if (strlen($password) < 12) {
 DB::transaction(function () use ($password): void {
     $admin = User::where('role', 'admin')->where('is_active', true)->firstOrFail();
     User::create(['name' => 'Khách kiểm thử CI', 'email' => 'storefront-ci@example.test', 'password' => $password]);
-    $parent = Category::create(['name' => 'Son môi', 'slug' => 'demo-son-moi', 'is_active' => true]);
-    $category = Category::create([
-        'name' => 'Son lì', 'slug' => 'demo-son-li', 'parent_id' => $parent->id, 'is_active' => true,
+    // db:seed already creates the category tree; reuse those rows instead of colliding on the slug.
+    $parent = Category::firstOrCreate(['slug' => 'demo-son-moi'], ['name' => 'Son môi', 'is_active' => true]);
+    $category = Category::firstOrCreate(['slug' => 'demo-son-li'], [
+        'name' => 'Son lì', 'parent_id' => $parent->id, 'is_active' => true,
     ]);
     $product = Product::create([
         'name' => 'Sản phẩm kiểm thử CI', 'slug' => 'ci-e2e-product', 'category_id' => $category->id, 'is_active' => true,

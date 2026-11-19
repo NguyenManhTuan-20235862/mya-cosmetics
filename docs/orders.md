@@ -63,10 +63,4 @@ Smoke dùng transaction/rollback, không để lại đơn mẫu. Đã kiểm tr
 
 `scripts/verify-database.ps1` tạo DB tạm tên ngẫu nhiên, migrate/rollback/reapply, kiểm constraints và hai process xác nhận tranh 5 hàng; hai command phải cùng bị chặn ở lock rồi mới được thả. Script từ chối DB thật và tự dọn DB tạm. Không chạy migrate:fresh/rollback trên DB ứng dụng.
 
-Nếu muốn một đơn mẫu **lưu lại** ở local, sau khi có SKU hoạt động:
-
-```powershell
-docker compose exec php php artisan db:seed --class=OrderDemoSeeder
-```
-
-Seeder gọi cùng OrderService, tạo một đơn new có ghi chú không giao hàng, không trừ kho; chạy lại trả đơn cũ. Seeder này không tự chạy khi install và chưa được chạy trên DB của bạn trong lần triển khai.
+Seeder đơn mẫu đã được gỡ. Tạo đơn mới qua website hoặc giao diện quản trị sau khi có sản phẩm và tồn kho.

@@ -1,5 +1,5 @@
 DC = docker compose
-.PHONY: up down install install-php migrate seed seed-demo logs shell-php shell-fe
+.PHONY: up down install install-php migrate seed logs shell-php shell-fe
 up:
 	$(DC) up -d --build
 down:
@@ -21,8 +21,6 @@ migrate:
 	$(DC) exec php php artisan migrate
 seed:
 	$(DC) exec php php artisan db:seed
-seed-demo:
-	$(DC) exec -T php php artisan db:seed --class='Database\Seeders\Demo\DemoDatabaseSeeder' --force
 logs:
 	$(DC) logs -f --tail=100
 shell-php:
