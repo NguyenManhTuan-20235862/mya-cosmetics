@@ -21,7 +21,7 @@ Cập nhật 17/11/2026. Đây là mục lục hướng dẫn hiện hành. Kế
 |---|---|
 | Cài lần đầu, Docker, URL và cấu hình production | [README dự án](../README.md) |
 | API, xác thực khách, giỏ/checkout và dữ liệu thật | [Tích hợp frontend–backend](fe-be-integration.md) |
-| Tạo dữ liệu minh họa trong DB và MinIO local | [Dữ liệu demo](demo-seeds.md) |
+| Nạp admin và danh mục local | [Dữ liệu khởi tạo](demo-seeds.md) |
 | Cấu trúc DB, thay đổi mới, đối chiếu SQL và migrate/audit | [Database hợp nhất](database-complete.md) |
 | Phạm vi và kết quả kiểm tra DB theo từng mốc | [Tính toàn vẹn DB](database-integrity.md) |
 | Bảo mật và chuẩn bị production | [Bảo mật](security.md) |

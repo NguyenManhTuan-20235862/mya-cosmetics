@@ -1,4 +1,5 @@
 <?php
+if (!is_file(__DIR__.'/../database/seeders/Demo/DemoContext.php')) { fwrite(STDERR, "Legacy demo fixtures were removed. Use php artisan db:seed for admin and categories.\n"); exit(1); }
 // Public HTTP/media integration only. Does not create carts or modify customer/business records.
 require __DIR__.'/../vendor/autoload.php';$app=require __DIR__.'/../bootstrap/app.php';$app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 use Database\Seeders\Demo\DemoContext;

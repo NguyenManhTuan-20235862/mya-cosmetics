@@ -11,5 +11,6 @@ class DatabaseSeeder extends Seeder {
         if (!$admin->exists) {
             $admin->forceFill(['name' => config('admin.name'), 'password' => $password, 'role' => 'admin', 'is_active' => true])->save();
         }
+        $this->call(CategorySeeder::class);
     }
 }

@@ -1,0 +1,86 @@
+[
+    {
+        "slug": "demo-son-moi",
+        "name": "Son môi",
+        "parent": null,
+        "sort_order": 0,
+        "is_active": true
+    },
+    {
+        "slug": "demo-nen-mat",
+        "name": "Nền & che khuyết điểm",
+        "parent": null,
+        "sort_order": 1,
+        "is_active": true
+    },
+    {
+        "slug": "demo-ma-phan",
+        "name": "Má & phấn",
+        "parent": null,
+        "sort_order": 2,
+        "is_active": true
+    },
+    {
+        "slug": "demo-mat",
+        "name": "Trang điểm mắt",
+        "parent": null,
+        "sort_order": 3,
+        "is_active": true
+    },
+    {
+        "slug": "demo-dung-cu",
+        "name": "Dụng cụ",
+        "parent": null,
+        "sort_order": 4,
+        "is_active": true
+    },
+    {
+        "slug": "demo-son-li",
+        "name": "Son lì",
+        "parent": "demo-son-moi",
+        "sort_order": 0,
+        "is_active": true
+    },
+    {
+        "slug": "demo-son-tint",
+        "name": "Son tint",
+        "parent": "demo-son-moi",
+        "sort_order": 1,
+        "is_active": true
+    },
+    {
+        "slug": "demo-kem-nen",
+        "name": "Kem nền",
+        "parent": "demo-nen-mat",
+        "sort_order": 2,
+        "is_active": true
+    },
+    {
+        "slug": "demo-cushion",
+        "name": "Cushion",
+        "parent": "demo-nen-mat",
+        "sort_order": 3,
+        "is_active": true
+    },
+    {
+        "slug": "demo-phan-ma",
+        "name": "Phấn má",
+        "parent": "demo-ma-phan",
+        "sort_order": 4,
+        "is_active": true
+    },
+    {
+        "slug": "demo-phan-phu",
+        "name": "Phấn phủ",
+        "parent": "demo-ma-phan",
+        "sort_order": 5,
+        "is_active": true
+    },
+    {
+        "slug": "demo-eyeliner",
+        "name": "Eyeliner ngừng bán",
+        "parent": "demo-mat",
+        "sort_order": 6,
+        "is_active": false
+    }
+]
