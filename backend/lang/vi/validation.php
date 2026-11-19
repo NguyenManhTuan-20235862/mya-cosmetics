@@ -63,5 +63,6 @@ return [
         'email' => 'email', 'password' => 'mật khẩu', 'current_password' => 'mật khẩu hiện tại',
         'name' => 'tên', 'phone' => 'số điện thoại', 'role' => 'vai trò',
         'change_qty' => 'số lượng thay đổi', 'parent_id' => 'danh mục cha',
+        'sku' => 'mã SKU', 'slug' => 'đường dẫn', 'price' => 'giá bán', 'compare_price' => 'giá trước giảm',
     ],
 ];

@@ -2,7 +2,6 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Support\Fields;
-use App\Filament\Support\VariantFields;
 use App\Models\Product;
 use Filament\Forms\Components as F;
 use Filament\Schemas\Schema;
@@ -54,8 +53,6 @@ class ProductResource extends AdminResource
                 F\TextInput::make('origin_country')->label('Xuất xứ')->maxLength(80),
                 F\TextInput::make('cosmetic_reg_no')->label('Số công bố')->maxLength(100),
             ])->columns(2),
-            \Filament\Schemas\Components\Section::make('Phiên bản đầu tiên')->description('Mỗi sản phẩm có ít nhất một SKU. Có thể thêm phiên bản và ảnh sau khi lưu.')
-                ->statePath('initial_variant')->schema(VariantFields::schema())->columns(2)->visibleOn('create'),
         ]);
     }
 

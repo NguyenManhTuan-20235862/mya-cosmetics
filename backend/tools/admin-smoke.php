@@ -33,6 +33,12 @@ Filament::bootCurrentPanel();
 $admin = User::where('role', 'admin')->where('is_active', true)->firstOrFail();
 Livewire::actingAs($admin);
 $suffix = bin2hex(random_bytes(6));
+$localStorageRoot = null;
+if (app()->environment('local') && getenv('MYA_PRODUCT_CREATION_TEST') === '1') {
+    $localStorageRoot = storage_path('framework/testing/admin-create-'.$suffix);
+    config(['filesystems.disks.s3' => ['driver' => 'local', 'root' => $localStorageRoot, 'throw' => true]]);
+    Storage::forgetDisk('s3');
+}
 $imagePaths = [];
 \App\Models\ProductImage::creating(function ($image) use (&$imagePaths) { $imagePaths[] = $image->storage_path; });
 \App\Models\Banner::creating(function ($banner) use (&$imagePaths) { $imagePaths[] = $banner->image_path; });
@@ -57,9 +63,9 @@ try {
     $create = Livewire::test(\App\Filament\Resources\ProductResource\Pages\CreateProduct::class);
     $data = ['name' => 'Test product', 'slug' => "product-$suffix", 'brand_id' => $brand->id,
         'attributes' => [], 'skin_types' => ['Da dầu', 'comma,quote"slash\\', 'NULL'],
-        'is_active' => true, 'is_featured' => false,
-        'initial_variant' => ['sku' => "SKU-$suffix", 'name' => '100ml', 'price' => 100000, 'compare_price' => 150000,
-            'option_values' => [], 'is_active' => true]];
+        'is_active' => 0, 'is_featured' => false,
+        'variants' => [['sku' => "SKU-$suffix", 'name' => '100ml', 'price' => 100000, 'compare_price' => 150000,
+            'details' => ['option_values' => [], 'receive_stock' => false], 'is_active' => true]]];
     $create->set('data', $data)->call('create', false);
     valid($create, 'product create');
     $product = Product::where('slug', "product-$suffix")->firstOrFail();
@@ -220,6 +226,7 @@ try {
 } finally {
     DB::rollBack();
     if ($imagePaths !== []) { Storage::disk('s3')->delete($imagePaths); }
+    if ($localStorageRoot !== null) { \Illuminate\Support\Facades\File::deleteDirectory($localStorageRoot); }
     auth()->forgetGuards();
 }
 if (isset($failure)) { exit(1); }
