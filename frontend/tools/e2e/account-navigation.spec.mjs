@@ -127,11 +127,19 @@ test('account entry points return a guest to the requested section', async ({ pa
   await page.keyboard.press('Tab');
   await expect(discover).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(main.getByLabel('Họ và tên', { exact: true })).toBeFocused();
-
   const profile = main.getByRole('region', { name: 'Hồ sơ' });
+  const editProfile = profile.getByRole('button', { name: 'Chỉnh sửa' });
+  await expect(editProfile).toBeFocused();
+  await expect(profile.getByRole('textbox')).toHaveCount(0);
+  await editProfile.press('Enter');
   const name = profile.getByLabel('Họ và tên', { exact: true });
-  const save = profile.getByRole('button', { name: 'Lưu hồ sơ' });
+  await expect(name).toBeFocused();
+  await name.fill('Thay đổi sẽ hủy');
+  await profile.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await expect(editProfile).toBeFocused();
+  await editProfile.click();
+  await expect(name).toHaveValue('Khách kiểm thử');
+  const save = profile.getByRole('button', { name: 'Lưu thay đổi' });
   await name.fill('');
   await save.click();
   await expect(name).toBeFocused();
@@ -139,6 +147,8 @@ test('account entry points return a guest to the requested section', async ({ pa
   await name.fill('Khách kiểm thử đã cập nhật');
   await save.click();
   await expect(profile.getByRole('status')).toHaveText('Đã lưu hồ sơ.');
+  await expect(editProfile).toBeFocused();
+  await expect(profile.getByRole('textbox')).toHaveCount(0);
   await expect(main.getByText('Chào Khách kiểm thử đã cập nhật, chúc bạn một ngày thật đẹp.', { exact: true })).toBeVisible();
 
   for (const viewport of [{ width: 320, height: 844 }, { width: 1440, height: 900 }]) {
@@ -350,8 +360,18 @@ test('populated account, ownership and expired sessions', async ({ page, browser
   }
 
   await page.goto('/tai-khoan');
-  const passwordForm = main.getByRole('region', { name: 'Bảo mật' });
+  const passwordForm = main.getByRole('region', { name: 'Bảo mật', exact: true });
+  const changePassword = passwordForm.getByRole('button', { name: 'Thay đổi', exact: true });
+  await changePassword.click();
   const current = passwordForm.getByLabel('Mật khẩu hiện tại', { exact: true });
+  await expect(current).toBeFocused();
+  await current.fill('Nội dung tạm cần xóa');
+  await passwordForm.getByRole('button', { name: 'Hiện mật khẩu hiện tại', exact: true }).click();
+  await passwordForm.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await expect(changePassword).toBeFocused();
+  await changePassword.click();
+  await expect(current).toHaveValue('');
+  await expect(current).toHaveAttribute('type', 'password');
   const newPassword = randomUUID();
   await current.fill(randomUUID());
   await passwordForm.getByLabel('Mật khẩu mới', { exact: true }).fill(newPassword);
@@ -361,6 +381,8 @@ test('populated account, ownership and expired sessions', async ({ page, browser
   await current.fill(password);
   await passwordForm.getByRole('button', { name: 'Đổi mật khẩu', exact: true }).click();
   await expect(passwordForm.getByRole('status')).toHaveText('Đã đổi mật khẩu.');
+  await expect(changePassword).toBeFocused();
+  await expect(passwordForm.locator('input')).toHaveCount(0);
 
   await page.context().clearCookies({ name: /_storefront$/ });
   await page.goto('/tai-khoan/don-hang');
@@ -384,7 +406,10 @@ test('account authentication forms pass axe on mobile and desktop', async ({ pag
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
     await page.goto('/tai-khoan');
-    await expect(page.getByRole('region', { name: 'Bảo mật', exact: true })).toBeVisible();
+    const profile = page.getByRole('region', { name: 'Hồ sơ', exact: true });
+    await profile.getByRole('button', { name: 'Chỉnh sửa' }).click();
+    const password = page.getByRole('region', { name: 'Bảo mật', exact: true });
+    await password.getByRole('button', { name: 'Thay đổi', exact: true }).click();
     await auditAccount(page, 'doi-mat-khau');
   }
 });
