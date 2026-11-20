@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import { accountAuthHref, accountReturnPath } from '@/lib/account-navigation';
@@ -130,6 +131,24 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
       </div>}
       {(!linking || !googleHref) && <>
       {mode === 'login' && notice?.success && <p className="auth-notice auth-notice--success" role="status">{notice.message}</p>}
+      {['login', 'register'].includes(mode) && oauth !== 'link' && <>
+        <div className="auth-social" aria-label="Đăng nhập bằng mạng xã hội">
+          {googleHref ? <a className="auth-social-button" href={googleHref}>
+            <Image src="/images/auth/google.png" alt="" width={20} height={20} />
+            <span>Tiếp tục với Google</span>
+          </a> : <button className="auth-social-button" type="button" disabled aria-describedby="google-unavailable">
+            <Image src="/images/auth/google.png" alt="" width={20} height={20} />
+            <span>Tiếp tục với Google</span>
+          </button>}
+          {!googleHref && <p id="google-unavailable" className="auth-provider-note">Đăng nhập Google hiện chưa khả dụng.</p>}
+          <button className="auth-social-button" type="button" disabled aria-describedby="facebook-unavailable">
+            <Image src="/images/auth/facebook.png" alt="" width={20} height={20} />
+            <span>Tiếp tục với Facebook</span>
+          </button>
+          <p id="facebook-unavailable" className="auth-provider-note">Đăng nhập Facebook hiện chưa khả dụng.</p>
+        </div>
+        <div className="auth-divider"><span>HOẶC</span></div>
+      </>}
       <form ref={formElement} noValidate onSubmit={submit} aria-busy={busy}>
         {fields.map(field => {
           const hint = field.name === 'password' && mode !== 'login';
@@ -157,9 +176,6 @@ export function LiveAuth({ mode = 'login' }: { mode?: 'login' | 'register' | 'fo
         {mode === 'login' && errors.credentials && <p className="field-error" role="alert">{errors.credentials}</p>}
         <button className="button" type="submit" disabled={busy}>{busy ? 'Đang xử lý…' : submitLabel}</button>
       </form>
-      {googleHref && oauth !== 'link' && <div className="auth-demo">
-        <a className="button secondary" href={googleHref}>Tiếp tục với Google</a>
-      </div>}
       </>}
       {notice && !(mode === 'login' && notice.success) && <p className={notice.success ? 'auth-notice auth-notice--success' : 'auth-notice'} role={notice.success ? 'status' : 'alert'}>{notice.message}</p>}
       <div className="auth-actions">
