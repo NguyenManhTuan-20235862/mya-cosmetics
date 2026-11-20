@@ -44,7 +44,7 @@ Vì shop và API chung một tên miền nên cookie phiên của khách và adm
    make demo-up
    ```
 
-   Không có Make: `docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build`.
+   Không có Make: `docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build`, rồi `docker compose -f docker-compose.yml -f docker-compose.demo.yml restart nginx edge` (PHP được tạo lại với cấu hình demo, nginx cần khởi động lại để nhận địa chỉ container mới, nếu không sẽ trả 502).
 
 6. Mở `https://<DEMO_DOMAIN>` để kiểm tra: trang chủ có ảnh sản phẩm, thêm giỏ, đăng nhập khách. Admin ở `https://<DEMO_DOMAIN>/admin` (vẫn bắt buộc 2FA).
 7. Gửi link `https://<DEMO_DOMAIN>` cho khách.

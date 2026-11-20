@@ -30,6 +30,8 @@ shell-fe:
 	$(DC) exec frontend sh
 demo-up:
 	$(DEMO) up -d --build
+	# PHP is recreated with demo env; nginx caches the old container address until restarted.
+	$(DEMO) restart nginx edge
 demo-down:
 	$(DEMO) down
 demo-logs:
