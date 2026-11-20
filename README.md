@@ -73,7 +73,7 @@ Khu vực tài khoản tại http://localhost:3000/tai-khoan: xác thực cookie
 
 Trang khám phá: `/products`, `/categories/{slug}`, `/search?q=son`. Chi tiết: `/products/{slug}` theo sản phẩm thật. Giỏ DB tại `/gio-hang`; quote/đặt hàng tại `/dat-hang`; kết quả tại `/dat-hang-thanh-cong?order={uuid}` được bảo vệ theo chủ/cookie guest. Admin chốt phí giao trước khi confirmed. Xem [API, luồng và kiểm tra](docs/fe-be-integration.md).
 
-`make down`, `make install`, `make migrate`, `make seed`, `make logs`, `make shell-php`, `make shell-fe`. Seeder local hiện chỉ tạo admin và danh mục, xem [Dữ liệu khởi tạo](docs/demo-seeds.md).
+`make down`, `make install`, `make migrate`, `make seed`, `make logs`, `make shell-php`, `make shell-fe`. Seeder local hiện chỉ tạo admin và danh mục, xem [Dữ liệu khởi tạo](docs/demo-seeds.md). Cho khách xem thử qua link công khai từ máy local: `make demo-up`, xem [Demo công khai](docs/demo-public.md).
 
 | Service | URL | Tài khoản dev |
 |---|---|---|
