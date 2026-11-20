@@ -1,6 +1,6 @@
 # Demo công khai từ máy local
 
-Dùng khi cần cho khách xem thử shop mà chưa có máy chủ. Stack Docker local đang chạy trên máy bạn được mở ra Internet qua một tên miền HTTPS cố định miễn phí của ngrok, ví dụ `https://ten-cua-ban.ngrok-free.app`. Khách mở link đó bằng điện thoại hay máy tính ở bất kỳ đâu. Dữ liệu là dữ liệu local hiện có (sản phẩm, ảnh, danh mục, tài khoản), không cần chuyển đi đâu.
+Dùng khi cần cho khách xem thử shop mà chưa có máy chủ. Stack Docker local đang chạy trên máy bạn được mở ra Internet qua một tên miền HTTPS cố định miễn phí của ngrok, ví dụ `https://ten-cua-ban.ngrok-free.dev`. Khách mở link đó bằng điện thoại hay máy tính ở bất kỳ đâu. Dữ liệu là dữ liệu local hiện có (sản phẩm, ảnh, danh mục, tài khoản), không cần chuyển đi đâu.
 
 Không cần thẻ thanh toán. Không thay đổi `backend/.env` và không đụng tới volume dữ liệu.
 
@@ -27,11 +27,11 @@ Vì shop và API chung một tên miền nên cookie phiên của khách và adm
 
 1. Đăng ký ngrok tại https://dashboard.ngrok.com/signup (đăng nhập bằng Google hoặc GitHub được, không cần thẻ).
 2. Trên dashboard ngrok, mở **Your Authtoken** và sao chép token.
-3. Mở mục **Domains**. Tài khoản free có sẵn một tên miền tĩnh dạng `xxx.ngrok-free.app`; sao chép tên miền đó (không có `https://`).
+3. Mở mục **Domains**. Tài khoản free có sẵn một tên miền tĩnh dạng `xxx.ngrok-free.dev` (tài khoản cũ có thể là `.ngrok-free.app`); sao chép tên miền đó (không có `https://`).
 4. Thêm vào file `.env` ở thư mục gốc dự án (không phải `backend/.env`):
 
    ```dotenv
-   DEMO_DOMAIN=xxx.ngrok-free.app
+   DEMO_DOMAIN=xxx.ngrok-free.dev
    NGROK_AUTHTOKEN=<token vừa sao chép>
    STOREFRONT_INTERNAL_KEY=<chuỗi ngẫu nhiên, ít nhất 32 ký tự>
    ```
