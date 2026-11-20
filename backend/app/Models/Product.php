@@ -25,7 +25,8 @@ class Product extends Model
     public function brand(): BelongsTo { return $this->belongsTo(Brand::class); }
     public function category(): BelongsTo { return $this->belongsTo(Category::class); }
     public function variants(): HasMany { return $this->hasMany(ProductVariant::class)->orderBy('sku'); }
-    public function images(): HasMany { return $this->hasMany(ProductImage::class)->orderBy('sort_order')->orderBy('id'); }
+    public function images(): HasMany { return $this->hasMany(ProductImage::class)->withAttributes(['purpose' => 'gallery'])->orderBy('sort_order')->orderBy('id'); }
+    public function usageImages(): HasMany { return $this->hasMany(ProductImage::class)->withAttributes(['purpose' => 'usage'])->orderBy('id'); }
     public function contactMessages(): HasMany { return $this->hasMany(ContactMessage::class); }
     public function orderItems(): HasMany { return $this->hasMany(OrderItem::class); }
     public function reviews(): HasMany { return $this->hasMany(Review::class); }

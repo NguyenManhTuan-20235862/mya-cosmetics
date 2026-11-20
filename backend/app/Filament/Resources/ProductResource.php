@@ -101,7 +101,7 @@ class ProductResource extends AdminResource
 
     public static function getRelations(): array
     {
-        return [ProductResource\RelationManagers\VariantsRelationManager::class, ProductResource\RelationManagers\ImagesRelationManager::class];
+        return [ProductResource\RelationManagers\VariantsRelationManager::class, ProductResource\RelationManagers\ImagesRelationManager::class, ProductResource\RelationManagers\UsageImagesRelationManager::class];
     }
 
     public static function getPages(): array

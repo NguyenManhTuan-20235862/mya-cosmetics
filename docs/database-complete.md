@@ -54,6 +54,8 @@ Trigger danh mục hiện chặn cây nhiều cấp ở DB, không chỉ model. 
 
 ## 1. Phạm vi và kết luận rà soát
 
+Bổ sung 20/11/2026: migration `2026_11_20_000100_add_product_image_purpose` thêm `product_images.purpose VARCHAR(16) NOT NULL DEFAULT 'gallery'`. CHECK chỉ nhận `gallery`/`usage` và bắt buộc ảnh `usage` không gắn `variant_id`. Partial unique index `product_images_one_usage(product_id) WHERE purpose='usage'` giữ tối đa một ảnh sử dụng mỗi sản phẩm, kể cả ghi đồng thời. Ảnh cũ giữ nguyên object key và thuộc gallery. Không tạo bảng, không sửa giá/tồn. Khi rollback schema, ảnh sử dụng trở thành ảnh gallery; không xóa record hay object.
+
 Luồng được thiết kế: **xem sản phẩm → thêm giỏ → nhập người nhận/địa chỉ → đặt hàng → lưu đơn để shop xử lý**. Khách có thể đặt khi có tài khoản hoặc là khách vãng lai. Không có bước chọn phương thức thanh toán, không có giao dịch thanh toán và không tích hợp Zalo.
 
 Cấu trúc có đủ các nhóm dữ liệu nền tảng cho luồng này: tài khoản, địa chỉ, catalog, SKU, kho theo lô, giỏ, yêu thích, coupon, đơn hàng, lịch sử trạng thái, điểm thưởng, đánh giá, nội dung và nhật ký quản trị. Qua đọc schema/migration, chưa thấy mâu thuẫn lớn giữa các nhóm bảng hoặc khóa ngoại khiến luồng trên không thể triển khai.

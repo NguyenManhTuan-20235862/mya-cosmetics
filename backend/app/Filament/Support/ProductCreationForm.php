@@ -27,6 +27,11 @@ class ProductCreationForm
                         ->maxSize(5120)->maxFiles(20)->storeFiles(false)->live()->panelLayout('grid')
                         ->helperText('Tối đa 20 ảnh, mỗi ảnh 5 MB. Có thể gán ảnh cho từng phiên bản bên dưới.'),
                 ]),
+                S\Section::make('Ảnh swatch / khi sử dụng')->description('Không bắt buộc. Ảnh này hiện riêng cạnh thông tin sản phẩm, không thay ảnh chính.')->schema([
+                    F\FileUpload::make('usage_image')->label('Ảnh trải nghiệm')->image()->multiple()->maxFiles(1)->storeFiles(false)
+                        ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'])->maxSize(5120),
+                    F\TextInput::make('usage_image_alt')->label('Mô tả ảnh và màu được minh họa')->maxLength(255),
+                ])->collapsible()->collapsed(),
                 S\Section::make('Phiên bản, giá và tồn kho')->description('Mỗi màu hoặc quy cách là một dòng. Giá tính bằng đồng. Bỏ trống SKU để tự tạo khi lưu.')->schema([
                     S\Actions::make([
                         Action::make('applyPrices')->label('Áp dụng giá cho tất cả')->icon('heroicon-o-currency-dollar')->color('gray')

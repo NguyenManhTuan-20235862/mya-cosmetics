@@ -60,6 +60,7 @@ try {
     $image = UploadedFile::fake()->image('cover.png', 80, 80);
     $input = ['name' => 'Complete '.$suffix, 'slug' => 'complete-'.$suffix, 'is_active' => true,
         'brand_id' => $brand->id, 'category_id' => $category->id, 'images' => [$image],
+        'usage_image' => [UploadedFile::fake()->image('usage.png', 80, 80)], 'usage_image_alt' => 'Màu đỏ khi sử dụng',
         'description' => 'Nội dung mô tả', 'how_to_use' => 'Cách dùng', 'ingredients_raw' => 'Thành phần',
         'variants' => [
             ['name' => 'Đỏ', 'price' => 120000, 'compare_price' => 150000, 'image_ref' => $image->getFilename(), 'details' => [
@@ -73,6 +74,21 @@ try {
     $product = $service->create($admin, $id, $input);
     creationCheck($product->is_active && $product->variants()->count() === 2, 'Product and SKU creation failed.');
     creationCheck($product->images()->count() === 2, 'Shared and variant image associations failed.');
+    creationCheck($product->usageImages()->count() === 1, 'Usage image was not separated from gallery.');
+    $public = app(\App\Services\PublicCatalog::class)->detail($product->slug);
+    creationCheck($public['usage_image']['alt_text'] === 'Màu đỏ khi sử dụng' && count($public['gallery']) === 1, 'Public usage image contract failed.');
+    $usageEditor = Livewire::test(\App\Filament\Resources\ProductResource\RelationManagers\UsageImagesRelationManager::class, [
+        'ownerRecord' => $product, 'pageClass' => \App\Filament\Resources\ProductResource\Pages\EditProduct::class,
+    ]);
+    $usageEditor->call('mountAction', 'edit', [], ['table' => true, 'recordKey' => $product->usageImages()->sole()->id])
+        ->set('mountedActions.0.data.alt_text', 'Màu đỏ — ảnh trên da')->call('callMountedAction');
+    creationCheck($usageEditor->instance()->getErrorBag()->isEmpty() && $product->usageImages()->sole()->alt_text === 'Màu đỏ — ảnh trên da', 'Usage image admin editing failed.');
+    try {
+        DB::transaction(fn () => $product->usageImages()->create(['storage_path' => 'products/not-created.png', 'sort_order' => 0]));
+        throw new RuntimeException('Second usage image accepted.');
+    } catch (\Illuminate\Database\QueryException $error) {
+        creationCheck($error->getCode() === '23505', 'Unexpected database constraint failure.');
+    }
     $batch = InventoryBatch::whereHas('variant', fn ($query) => $query->where('product_id', $product->id))->sole();
     creationCheck($batch->quantity === 7 && (int) InventoryMovement::where('batch_id', $batch->id)->sum('change_qty') === 7, 'Initial stock bypassed the ledger.');
     $longNameProduct = $service->create($admin, (string) Str::uuid(), array_replace($input, [
@@ -95,6 +111,7 @@ try {
         ['variants' => [['sku' => 'DUP-'.$suffix, 'name' => 'A', 'price' => 1], ['sku' => 'DUP-'.$suffix, 'name' => 'B', 'price' => 2]]],
         ['variants' => [['name' => 'A', 'price' => 1, 'details' => ['receive_stock' => true, 'quantity' => 2]]]],
         ['images' => ['products/existing-file.png']],
+        ['usage_image' => ['products/existing-file.png']],
     ] as $index => $changes) {
         try {
             $service->create($admin, (string) Str::uuid(), array_replace($input, ['slug' => "invalid-$index-$suffix"], $changes));

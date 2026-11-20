@@ -9,7 +9,7 @@ export type ProductVariant = {
 export type Product = {
   id: string; slug: string; name: string; short_desc: string;
   category: Category; brand: { id: string; name: string }; is_active: boolean; is_featured: boolean;
-  variants: ProductVariant[]; gallery?: CatalogImage[]; description?: string;
+  variants: ProductVariant[]; gallery?: CatalogImage[]; usage_image?: CatalogImage | null; description?: string;
   how_to_use?: string; ingredients_raw?: string; attributes?: Record<string, string>;
   origin_country?: string;
   rating_count?:number;rating_avg?:number;

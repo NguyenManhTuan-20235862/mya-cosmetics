@@ -98,3 +98,6 @@ html:has(#product-reviews:target) { scroll-behavior: auto; }
 }
 
 }
+
+.detail-section-heading figure { margin: 0; }
+.detail-section-heading figcaption { margin-top: 12px; font-size: 14px; line-height: 1.5; }
