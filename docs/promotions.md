@@ -22,6 +22,26 @@ Nếu tạm tắt cờ coupon để ngừng áp mới, đơn cũ có coupon vẫ
 
 Khi khách đặt trên website, mã giảm giá chỉ dùng được với tài khoản đã xác minh email (`SHOP_COUPONS_REQUIRE_VERIFIED_EMAIL`, mặc định bật); đơn nhân viên tạo trong admin không bị ảnh hưởng. Xem [Email](email.md).
 
+### Bộ mã dùng thử local — 20/11/2026
+
+Đã thêm riêng qua `CouponService::save`, có nhật ký quản trị; không nằm trong `DatabaseSeeder` và không tự xuất hiện khi checkout nhánh hoặc deploy mã nguồn. Đây là dữ liệu local dùng thử, không phải chính sách khuyến mãi production.
+
+| Mã | Mức giảm | Tiền hàng tối thiểu | Giảm tối đa | Tổng lượt | Tình huống |
+|---|---|---|---|---|---|
+| `MYA10` | 10% | 200.000 ₫ | 50.000 ₫ | 100 | Hợp lệ, kiểm tra trần giảm |
+| `MYA30K` | 30.000 ₫ | 300.000 ₫ | 30.000 ₫ | 100 | Hợp lệ, giảm cố định |
+| `MYA15` | 15% | 500.000 ₫ | 100.000 ₫ | 10 | Hợp lệ, giới hạn tổng lượt |
+| `MYA20K` | 20.000 ₫ | 200.000 ₫ | 20.000 ₫ | 20 | Hết hạn |
+| `MYA50K` | 50.000 ₫ | 500.000 ₫ | 50.000 ₫ | 20 | Chưa bắt đầu |
+| `MYA05` | 5% | 200.000 ₫ | 30.000 ₫ | 20 | Tạm ngừng (`is_active=false`) |
+
+- Mỗi tài khoản dùng mỗi mã tối đa **1 lần**; cả sáu mã bắt đầu với `used_count=0`, không tạo lịch sử sử dụng giả.
+- Theo giờ Việt Nam (`Asia/Ho_Chi_Minh`), ba mã hợp lệ chạy từ **00:00 ngày 20/11/2026 đến 23:59:59 ngày 19/01/2027**. `MYA20K` chạy từ 21/09/2026 đến hết 19/11/2026; `MYA50K` bắt đầu 27/11/2026 và kết thúc cùng ngày với ba mã hợp lệ. `MYA05` có cùng khoảng ngày với ba mã hợp lệ nhưng bị tắt.
+- Khi tạo qua CLI, chuyển thời gian Việt Nam sang UTC trước khi truyền cho service, phù hợp timezone của ứng dụng/DB. Admin hiển thị giờ Việt Nam.
+- Kiểm tra mẫu: `MYA10` với tiền hàng 200.000 ₫ giảm 20.000 ₫, với 1.000.000 ₫ giảm tối đa 50.000 ₫; `MYA30K` với 300.000 ₫ giảm 30.000 ₫; `MYA15` với 500.000 ₫ giảm 75.000 ₫ và với 1.000.000 ₫ giảm tối đa 100.000 ₫. Nhập thấp hơn ngưỡng, mã sai, hết hạn, chưa bắt đầu hoặc tạm ngừng đều bị từ chối.
+- Bộ mã không có điều kiện đơn đầu tiên, thương hiệu hoặc danh mục riêng. Khách vãng lai không được áp mã; khách trên website cần xác minh email như quy tắc phía trên. Các lần quote không tiêu lượt; muốn kiểm tra giới hạn dùng lại phải xác nhận đơn qua đúng luồng.
+- Lần kiểm ngày 20/11/2026 dùng tài khoản kiểm tra tạm trong savepoint rồi rollback, không gửi email hay lưu tài khoản đó. Không tạo đơn, không thay đổi giá hoặc tồn kho. Chưa nghiệm thu nhập mã qua trình duyệt; không coi kiểm service là kiểm end-to-end checkout.
+
 ## Đánh giá
 
 Staff/admin xem nội dung, ảnh raster private, số sao và chứng cứ đơn/SKU. Chỉ sửa hiển thị/ẩn và phản hồi shop; không đổi rating/content/owner/đơn thay khách, không tạo/xóa đánh giá giả. Có bulk duyệt, mỗi review qua transaction riêng. Danh sách không có email/SĐT khách.
