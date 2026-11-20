@@ -450,3 +450,36 @@ test('passwordless and legacy customers can find the correct security action', a
     }
   }
 });
+
+
+test('social sign-in precedes email and unavailable providers cannot navigate', async ({ page }) => {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const slug of ['dang-nhap', 'dang-ky']) {
+      await page.goto(`/tai-khoan/${slug}`);
+      const providers = page.locator('.auth-social');
+      const facebook = providers.getByRole('button', { name: 'Tiếp tục với Facebook', exact: true });
+      await expect(facebook).toBeDisabled();
+      await expect(page.locator('#facebook-unavailable')).toBeVisible();
+      await expect(page.locator('.auth-divider')).toHaveText('HOẶC');
+      const socialBox = await providers.boundingBox();
+      const emailBox = await page.getByLabel('Email', { exact: true }).boundingBox();
+      expect(socialBox.y + socialBox.height).toBeLessThan(emailBox.y);
+      const logo = providers.locator('img');
+      for (const image of await logo.all()) {
+        await expect.poll(() => image.evaluate(element => element.complete && element.naturalWidth > 0)).toBe(true);
+      }
+      const google = providers.getByRole('link', { name: 'Tiếp tục với Google', exact: true });
+      if (await google.count()) {
+        await expect(google).toHaveAttribute('href', /customer\/oauth\/google\/redirect\?/);
+        await google.focus();
+        await expect(google).toBeFocused();
+      } else {
+        await expect(providers.getByRole('button', { name: 'Tiếp tục với Google', exact: true })).toBeDisabled();
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
+  }
+  await page.goto('/tai-khoan/quen-mat-khau');
+  await expect(page.locator('.auth-social')).toHaveCount(0);
+});
