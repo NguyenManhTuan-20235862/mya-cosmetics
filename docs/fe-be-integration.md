@@ -4,6 +4,8 @@ Ngày cập nhật: 13/10/2026. Website mặc định đọc và ghi dữ liệu
 
 ## Những phần đã nối
 
+Cập nhật ảnh sản phẩm 20/11/2026: `GET products/{slug}` trả thêm `usage_image: { url, alt_text } | null`, độc lập `gallery` và gallery theo phiên bản. API danh sách không trả trường này. Không lấy `gallery[1]` làm ảnh sử dụng khi thiếu dữ liệu. Backend chỉ tải thêm quan hệ ảnh sử dụng ở truy vấn chi tiết; partial unique index bảo đảm tối đa một ảnh sử dụng/product. Các client cũ có thể bỏ qua trường mới. Chạy migration `2026_11_20_000100_add_product_image_purpose` trước khi triển khai backend/frontend mới.
+
 | Nhóm | Hoạt động |
 |---|---|
 | G0 | Fetch theo URL browser/server, Sanctum cookie + CSRF, lỗi JSON, timeout và 204 |

@@ -17,7 +17,7 @@ class ProductVariant extends Model
     }
     public function product(): BelongsTo { return $this->belongsTo(Product::class); }
     public function batches(): HasMany { return $this->hasMany(InventoryBatch::class, 'variant_id'); }
-    public function images(): HasMany { return $this->hasMany(ProductImage::class, 'variant_id'); }
+    public function images(): HasMany { return $this->hasMany(ProductImage::class, 'variant_id')->withAttributes(['purpose' => 'gallery']); }
     public function contactMessages(): HasMany { return $this->hasMany(ContactMessage::class, 'variant_id'); }
     public function cartItems(): HasMany { return $this->hasMany(CartItem::class, 'variant_id'); }
     public function orderItems(): HasMany { return $this->hasMany(OrderItem::class, 'variant_id'); }

@@ -13,3 +13,7 @@ export function variantGallery(product: Product, variant: ProductVariant): Catal
 export function productUrl(product: Product, variant?: ProductVariant) {
   return `/products/${encodeURIComponent(product.slug)}${variant ? `?variant=${encodeURIComponent(variant.id)}` : ''}`;
 }
+
+export function productIllustration(product: Product): CatalogImage | undefined {
+  return product.usage_image ?? undefined;
+}

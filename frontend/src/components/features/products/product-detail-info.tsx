@@ -3,7 +3,7 @@ import '@/styles/detail.css';
 import { useState } from 'react';
 import type { Product } from '@/types/catalog';
 import { formatPrice } from '@/lib/catalog';
-import { initialVariant, variantGallery } from '@/lib/product-detail';
+import { initialVariant, variantGallery, productIllustration } from '@/lib/product-detail';
 import { WRITE_REVIEW_EVENT } from '@/lib/reviews';
 import { ratingDisplay } from '@/lib/rating';
 import { ProductGallery } from './product-gallery';
@@ -67,6 +67,6 @@ export function ProductDetailInfo({ product, requestedVariant, showReviews }: {
         <a className="detail-review-link" href="#product-description">Đọc thông tin sản phẩm ↓</a>
       </div>
     </section>
-    <ProductDescription product={product} variant={variant} illustration={gallery[1]} />
+    <ProductDescription product={product} variant={variant} illustration={productIllustration(product)} />
   </>;
 }

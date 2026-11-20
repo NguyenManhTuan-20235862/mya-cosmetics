@@ -15,6 +15,7 @@ class PublicCatalog {
     }
     public function load(Builder $q,bool $detail=true): Builder {
         if(!$detail)$q->select(['products.id','brand_id','category_id','name','slug','short_desc','is_active','is_featured']);
+        if ($detail) $q->with('usageImages');
         return $q->with(['category:id,name,slug,parent_id,is_active,image_path,image_alt','brand:id,name,is_active',
             'images'=>fn($i)=>$detail ? $i : $i->whereNull('variant_id')->limit(1),'reviewStats',
             'variants'=>fn($v)=>$this->variantLoad($v->where('is_active',true),$detail)]);
@@ -35,6 +36,7 @@ class PublicCatalog {
             'variants'=>$p->variants->map(function($v) use($gallery, $threshold){$stock = (int) ($v->batches_sum_quantity ?? 0); $images=$v->images->sortBy('sort_order')->map(fn($i)=>$this->image($i->storage_path,$i->alt_text))->values()->all(); return [
                 'id'=>$v->id,'sku'=>$v->sku,'name'=>$v->name,'option_values'=>$this->pairs($v->option_values),'price'=>(int)$v->price,'compare_price'=>$v->compare_price===null ? null : (int)$v->compare_price,
                 'stock_status'=>$stock === 0 ? 'out' : ($stock <= $threshold ? 'low' : 'in'),'is_active'=>true,'image'=>$images[0] ?? $gallery[0] ?? $this->image(null),'gallery'=>$images ?: $gallery];})->values()->all()];
+        if($detail){$usage=$p->usageImages->first();$result['usage_image']=$usage ? $this->image($usage->storage_path,$usage->alt_text) : null;}
         if(!$detail){foreach(['description','how_to_use','ingredients_raw','attributes','origin_country','gallery'] as $key)unset($result[$key]);foreach($result['variants'] as &$variant)unset($variant['gallery']);unset($variant);}
         return $result;
     }

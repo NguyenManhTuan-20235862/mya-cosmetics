@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 class ProductImage extends Model
 {
     use HasUuids;
-    protected $fillable = ['product_id', 'variant_id', 'storage_path', 'alt_text', 'sort_order'];
+    protected $fillable = ['product_id', 'variant_id', 'storage_path', 'alt_text', 'sort_order', 'purpose'];
     protected function casts(): array
     {
         return ['sort_order' => 'integer'];

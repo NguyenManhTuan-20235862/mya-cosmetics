@@ -13,7 +13,7 @@ export function ProductDescription({ product, variant, illustration }: { product
   return <section id="product-description" className={`detail-content-section${illustration ? ' detail-content-section--with-image' : ''}`} aria-labelledby="description-title">
     <div className="detail-section-heading">
       <h2 id="description-title">Thông tin <em>sản phẩm</em></h2>
-      {illustration && <ProductImage image={illustration} className="detail-story-image" fit="contain" sizes="(max-width: 768px) calc(100vw - 40px), (max-width: 1300px) 38vw, 440px" />}
+      {illustration && <figure><ProductImage image={illustration} className="detail-story-image" fit="contain" sizes="(max-width: 768px) calc(100vw - 40px), (max-width: 1300px) 38vw, 440px" /><figcaption>{illustration.alt_text}</figcaption></figure>}
     </div>
     <div className="detail-description">
       <dl className="product-details detail-specification">

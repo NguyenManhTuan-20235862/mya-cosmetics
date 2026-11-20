@@ -30,7 +30,7 @@ class ProductCreationService
                 $images = array_values($data['images']);
                 $variants = $data['variants'];
                 $publish = $data['is_active'];
-                $productData = Arr::except($data, ['images', 'variants']);
+                $productData = Arr::except($data, ['images', 'variants', 'usage_image', 'usage_image_alt']);
                 $productData['is_active'] = false;
                 $product = new Product($productData);
                 $product->id = $id;
@@ -45,6 +45,13 @@ class ProductCreationService
                         'storage_path' => $path, 'sort_order' => $index,
                         'alt_text' => Str::limit($product->name.' — ảnh '.($index + 1), 255, ''),
                     ]);
+                }
+
+                foreach ($data['usage_image'] as $image) {
+                    $path = app(StorefrontImage::class)->store($image, 'products');
+                    $uploaded[] = $path;
+                    $product->usageImages()->create(['storage_path' => $path, 'sort_order' => 0,
+                        'alt_text' => $data['usage_image_alt'] ?: Str::limit($product->name.' khi sử dụng', 255, '')]);
                 }
 
                 foreach ($variants as $index => $row) {
@@ -96,6 +103,9 @@ class ProductCreationService
             'is_active' => 'required|boolean', 'images' => 'sometimes|array|max:20',
             'images.*' => 'required|image|mimes:jpg,jpeg,png,webp,gif,avif|max:5120',
             'variants' => 'sometimes|array|max:50', 'variants.*' => 'array', 'variants.*.details' => 'sometimes|array',
+            'usage_image' => 'sometimes|array|max:1',
+            'usage_image.*' => 'required|image|mimes:jpg,jpeg,png,webp,gif,avif|max:5120',
+            'usage_image_alt' => 'nullable|string|max:255',
         ])->validate();
         $publish = (bool) $base['is_active'];
         $productData = Arr::only($input, (new Product())->getFillable());
@@ -155,6 +165,7 @@ class ProductCreationService
             throw ValidationException::withMessages(['variants' => 'Cần ít nhất một phiên bản được phép bán.']);
         }
 
-        return $productData + ['images' => $images, 'variants' => $variants];
+        return $productData + ['images' => $images, 'variants' => $variants,
+            'usage_image' => array_values($base['usage_image'] ?? []), 'usage_image_alt' => $base['usage_image_alt'] ?? null];
     }
 }

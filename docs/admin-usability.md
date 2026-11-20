@@ -43,6 +43,14 @@ Trang sửa vẫn giữ **Hoàn tất sản phẩm**, **Quản lý phiên bản*
 
 Form tạo mới không thêm migration hoặc biến môi trường. Rollback mã bằng bản triển khai trước, giữ nguyên sản phẩm/lô đã tạo vì dùng schema hiện có. Kiểm tra tạo nhiều SKU/ảnh, nhập lô, quyền, validation, gửi lặp và rollback bằng `MYA_PRODUCT_CREATION_TEST=1 php tools/product-creation-smoke.php` **trên DB cô lập**; bài dùng storage tạm riêng và tự dọn. CI đã khai báo bài này trong stack dữ liệu dùng một lần; không dùng cờ kiểm thử trên môi trường thật.
 
+## Ảnh thư viện và ảnh swatch / khi sử dụng
+
+Form tạo có phần **Ảnh swatch / khi sử dụng** riêng (không bắt buộc), tối đa một ảnh. Ở trang sửa, mở tab **Ảnh swatch / khi sử dụng** để thêm/sửa/gỡ và ghi rõ màu hoặc phiên bản được minh họa. Ảnh trong tab **Ảnh sản phẩm** tiếp tục là thư viện, sắp xếp theo thứ tự. Thêm ảnh thứ hai vào thư viện không tự làm ảnh đó xuất hiện cạnh thông tin sản phẩm. Chưa có ảnh sử dụng thì vùng này ẩn; không lấy ảnh khác làm thay thế. Có thể dùng cùng ảnh cho gallery và ảnh sử dụng bằng hai liên kết tới cùng object; gỡ một liên kết không xóa object đang được dùng.
+
+Đợt dữ liệu local ngày 20/11: 24 sản phẩm có tổng 64 ảnh gallery (2–4 ảnh mỗi sản phẩm); 17 sản phẩm có ảnh sử dụng đã đối chiếu nguồn, 7 sản phẩm chưa gán. Đây là dữ liệu phục vụ demo với giá/tồn mẫu đã được duyệt, không phải xác nhận tồn kho bán hàng thật.
+
+Triển khai cần chạy migration vai trò ảnh **trước** mã mới; bản cũ vẫn đọc được schema có thêm cột. Rollback mã trước rồi mới rollback schema nếu cần; không xóa object để rollback. Regression backend nằm trong `product-creation-smoke.php` (DB cô lập, storage giả lập); frontend nằm trong `tools/check-catalog.mjs`. Ảnh sử dụng và thumbnails dùng tối ưu Next Image, không ưu tiên tải ảnh sử dụng; hộp ảnh lớn tiếp tục tải code khi mở. Chưa có số đo Lighthouse cho thay đổi này.
+
 ## Tư vấn, đánh giá, mã giảm giá và nội dung
 
 - Tư vấn: **Nhận tư vấn**, sau đó **Xem và xử lý** để đọc nội dung, ghi chú và cập nhật trạng thái. Nhân viên chỉ xử lý yêu cầu được giao theo quyền hiện có.
