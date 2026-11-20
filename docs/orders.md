@@ -64,3 +64,32 @@ Smoke dùng transaction/rollback, không để lại đơn mẫu. Đã kiểm tr
 `scripts/verify-database.ps1` tạo DB tạm tên ngẫu nhiên, migrate/rollback/reapply, kiểm constraints và hai process xác nhận tranh 5 hàng; hai command phải cùng bị chặn ở lock rồi mới được thả. Script từ chối DB thật và tự dọn DB tạm. Không chạy migrate:fresh/rollback trên DB ứng dụng.
 
 Seeder đơn mẫu đã được gỡ. Tạo đơn mới qua website hoặc giao diện quản trị sau khi có sản phẩm và tồn kho.
+
+## Sáu đơn dùng thử local — 20/11/2026
+
+Đã tạo riêng qua trình duyệt tại `http://localhost:3000/dat-hang`: thêm giỏ, chọn địa chỉ đã lưu, kiểm tra đơn rồi xác nhận. Phí ban đầu là `pending`; sau đó dùng `OrderService::settleShipping` và `OrderStatusService::transition` với actor admin để chốt phí/chuyển trạng thái, không ghi trực tiếp trạng thái, tổng tiền hoặc tồn kho vào DB.
+
+| Mã đơn | Khách mẫu | Trạng thái cuối | Mã ưu đãi | Phí giao | Tổng tiền |
+|---|---|---|---|---|---|
+| `MYA-413107A436E34F10863B36E1` | Minh Anh | Mới | Không | Chưa chốt | 358.000 ₫, chưa gồm phí giao |
+| `MYA-81AB6847D1F8D6E61ECA3A94` | Minh Anh | Đã xác nhận | `MYA10`, giảm 50.000 ₫ | 20.000 ₫ | 518.000 ₫ |
+| `MYA-07F4D8C9F9489E8DE3A8F5CE` | Hoàng Nam | Đang đóng gói | `MYA30K`, giảm 30.000 ₫ | 30.000 ₫ | 468.000 ₫ |
+| `MYA-EB0CA48AEBE85C70AA12EC98` | Hoàng Nam | Đang giao | Không | 30.000 ₫ | 548.000 ₫ |
+| `MYA-31AF5BD231836B2AEAEDE894` | Minh Anh | Đã giao | `MYA15`, giảm 100.000 ₫ | 20.000 ₫ | 967.000 ₫ |
+| `MYA-5E5D261A457F7F05852397D5` | Hoàng Nam | Đã hủy sau xác nhận | `MYA10`, giảm 50.000 ₫ | 30.000 ₫ | 538.000 ₫, chỉ giữ snapshot đơn hủy |
+
+- Dùng 12 SKU khác nhau từ bốn thương hiệu, tổng 13 đơn vị trong sáu đơn. Phí 20.000–30.000 ₫ chỉ là phí mẫu trên từng đơn, không thay chính sách/bảng phí của shop. Ghi chú người nhận và vận chuyển đều là dữ liệu dùng thử, không gửi hàng, không tích hợp đơn vị vận chuyển hoặc thanh toán. Không gửi thông báo email: cấu hình người nhận đơn mới của shop đang trống tại lúc tạo.
+- Tạo đơn Mới chưa trừ kho/tiêu mã. Năm đơn được xác nhận ghi xuất tổng 11 đơn vị; đơn hủy hoàn đúng hai đơn vị. Tồn giảm ròng **480 → 471**, khớp từng lô và movement. Một đơn cũ giữ nguyên; tổng DB sau đợt này là bảy đơn, mỗi khách mẫu có ba đơn.
+- Ghi bốn lượt mã thật qua bước xác nhận: `MYA10` hai lượt (mỗi khách một), `MYA30K` một và `MYA15` một. Hủy sau xác nhận giữ lượt đã tiêu. Vì hạn mức mỗi khách là một, nhập lại `MYA10` bằng hai khách này sẽ bị từ chối đúng quy tắc; Minh Anh còn có thể thử `MYA30K`, Hoàng Nam còn có thể thử `MYA15` nếu đạt ngưỡng đơn.
+- Đơn Đã giao có hai sản phẩm và hiển thị form đánh giá; chưa gửi đánh giá trong đợt này. `ReportService` ngày 20/11 trả một đơn đã giao, giá trị 967.000 ₫, bốn lượt mã và hai SKU trong danh sách giao nhiều nhất. Đây là giá trị đơn mẫu đã giao, không phải tiền thanh toán thực nhận.
+- Manifest trước/sau và ID bản ghi được giữ ngoài Git trong storage đang mount tại `backend/storage/app/order-demo-20261120/` và `.local-backups/order-demo-20261120/`. Không có seeder/script nạp lại trong repository; merge mã nguồn không tạo các đơn này ở môi trường khác. Hoàn tác tài liệu không hoàn tác dữ liệu; không xóa đơn, movement hay lượt coupon để đưa số liệu về cũ. Việc dọn/khôi phục dữ liệu cần phương án được duyệt riêng và giữ lịch sử nghiệp vụ.
+
+Kiểm chứng ngày 20/11/2026:
+
+- Chrome checkout desktop đạt **96/96** phép kiểm, tạo sáu đơn 201 và mở đúng trang xác nhận; quote đối chiếu đúng mức giảm/trần giảm, tiền hàng và phí pending của sáu đơn. Không gặp lỗi JavaScript hoặc phản hồi API lỗi.
+- Kiểm service đạt **103/103** phép kiểm: chặn xác nhận khi chưa chốt phí, chốt lại cùng phí không thêm lịch sử, xác nhận lặp không trừ kho/tiêu mã lần hai, hoàn đủ kho khi hủy và giữ lượt mã; đối chiếu snapshot, history, từng lô và đơn cũ.
+- Kiểm hiển thị sau chuyển trạng thái ở 390 × 844 và 1440 × 900 đạt **60/60**: mỗi khách thấy đúng ba đơn, trạng thái/tổng/ảnh/lịch sử khớp, truy cập đơn khách khác trả 404 theo cả hai chiều, không tràn ngang, không có `pageerror`, 429 hoặc 5xx. Phép kiểm ảnh đầu tiên đọc trước khi ảnh tải lười vào màn hình; kiểm lại có cuộn và chờ ảnh tải thì đạt, không sửa mã ứng dụng.
+- Audit DB đạt **14/14** nhóm; giỏ của hai khách trống sau checkout. Không chạy lại lint/type/build/CI vì chỉ đổi dữ liệu local và tài liệu, không có migration.
+- Chưa kiểm thao tác chốt phí/chuyển trạng thái bằng trình duyệt admin (đã thực hiện qua service quản trị), Safari iOS, email thật, gửi/duyệt đánh giá, hoàn sau giao hoặc thao tác đồng thời trong đợt này.
+
+Điểm UX còn mở: chốt phí ghi thêm một history `new` với ghi chú chốt phí, nhưng DTO khách chỉ trả trạng thái/thời gian, nên năm đơn đã chốt phí hiện hai dòng “Mới, chờ xác nhận”. Dữ liệu không bị tạo trùng đơn hoặc tiêu lượt hai lần. Chưa sửa giao diện/API trong đợt thêm dữ liệu; có thể bổ sung nhãn sự kiện công khai cho bước chốt phí hoặc gộp mốc trạng thái lặp, không công khai ghi chú nội bộ.
