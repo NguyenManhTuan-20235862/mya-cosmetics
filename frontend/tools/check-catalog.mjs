@@ -26,6 +26,10 @@ console.log('Contact preview checks passed: reachable contact, phone normalizati
 const list = load('lib/catalog-list.ts', { './catalog': catalog });
 const { homepagePreview: data } = load('data/homepage-preview.ts');
 const tree = load('lib/category-tree.ts');
+assert.equal(tree.hasCatalogImage(), false, 'A missing asset is not a campaign image');
+assert.equal(tree.hasCatalogImage({ url: '/images/product-placeholder.svg', alt_text: 'Ảnh giữ chỗ' }), false, 'API placeholders are not campaign images');
+assert.equal(tree.hasCatalogImage(tree.categoryImage(data.categories[0], 'preview')), true, 'Preview artwork is available for campaigns');
+assert.equal(tree.hasCatalogImage({ url: 'https://storage.example.test/categories/son.webp', alt_text: 'Son môi' }), true, 'A stored catalog image is available for campaigns');
 const homepage = load('lib/homepage-products.ts', { './category-tree': tree });
 const varied = homepage.selectHomepageProducts(data.products, data.categories, ['preview-son-velvet-touch', 'preview-ma-rose-cloud'], 4);
 assert.equal(varied.length, 4);

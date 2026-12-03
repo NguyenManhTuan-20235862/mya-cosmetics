@@ -1,16 +1,16 @@
 'use client';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, lazy, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AccountPreview, PreviewAddress } from '@/lib/account-preview';
 import { api, ApiError } from '@/lib/api';
 import { adaptProduct, type PublicProduct } from '@/lib/live-catalog';
 import type { Product } from '@/types/catalog';
-import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 export type Customer={id:string;name:string;email:string;phone:string|null;email_verified?:boolean;password_status?:'set'|'unset'|'unknown';login_methods?:string[];orders_count?:number;addresses_count?:number;wishlist_count?:number};
 type State = AccountPreview & { ready: boolean; message: string; enterDemo: () => void; exitDemo: () => void; toggleWishlist: (id: string) => void; saveAddress: (address: PreviewAddress) => boolean | Promise<boolean>; removeAddress: (id: string) => void; setDefault: (id: string) => void; live?:boolean;user?:Customer|null;wishlistProducts?:Product[];refresh?:()=>Promise<void> };
 export const AccountContext = createContext<State | null>(null);
 const Context=AccountContext;
-const DemoAccountProvider=dynamic(()=>import('./account-demo-provider'));
+// Keep preview SSR without the script preload hints emitted by next/dynamic.
+const DemoAccountProvider = lazy(() => import('./account-demo-provider'));
 export function AccountPreviewProvider({ children,live=true }: { children: ReactNode;live?:boolean }) {return live ? <LiveAccountProvider>{children}</LiveAccountProvider> : <DemoAccountProvider>{children}</DemoAccountProvider>;}
 function LiveAccountProvider({children}:{children:ReactNode}){
   const [user,setUser]=useState<Customer|null>(null);const [ready,setReady]=useState(false);const [message,setMessage]=useState('');const [addresses,setAddresses]=useState<PreviewAddress[]>([]);const [wishlist,setWishlist]=useState<string[]>([]);const [products,setProducts]=useState<Product[]>([]);

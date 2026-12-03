@@ -25,13 +25,13 @@ export function Header({ compactMobile = false }: { compactMobile?: boolean }) {
   useEffect(()=>{if(data.source!=='live' || !searchText.trim())return;const controller=new AbortController();const timer=setTimeout(()=>{setSearchLoading(true);setSearchError('');api<{data:PublicProduct[]}>('products?q='+encodeURIComponent(searchText.trim())+'&per_page=5',{signal:controller.signal}).then(r=>{if(!controller.signal.aborted)setRemote(r.data.map(adaptProduct));}).catch(e=>{if(!controller.signal.aborted)setSearchError(e.message);}).finally(()=>{if(!controller.signal.aborted)setSearchLoading(false);});},250);return()=>{clearTimeout(timer);controller.abort();};},[searchText,data.source]);
   const suggestions = data.source==='live' ? remote : data.products.filter(p => p.is_active && p.variants.some(v => v.is_active) && matchesProduct(p, searchText)).slice(0, 5);
   return <>
-    <div className="announcement"><span>Một chút màu sắc. Một ngày thật bạn.</span><span>MAKEUP FOR EVERYDAY</span></div>
+    <div className="announcement"><Link href="/lien-he">Cần chọn sản phẩm? Tư vấn cùng Mya <span aria-hidden="true">↗</span></Link></div>
     <header className={compactMobile ? 'site-header site-header--compact-mobile' : 'site-header'}><div className="container header-main">
       {!compactMobile && <button type="button" className="icon-button menu-toggle" aria-label="Mở danh mục" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(true)}><Icon name="menu" /></button>}
       <Link href="/" className="wordmark" aria-label="Mya Cosmetics, trang chủ">mya<span>.</span><small>COSMETICS</small></Link>
       <form className="search" role="search" onSubmit={e => { e.preventDefault(); setSuggesting(false); submitSearch(); }} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setSuggesting(false); }}>
         <Icon name="search" /><label htmlFor="product-search" className="sr-only">Tìm sản phẩm, thương hiệu hoặc mã SKU</label>
-        <input ref={inputRef} id="product-search" placeholder={compactMobile ? 'Tìm sản phẩm, thương hiệu…' : 'Bạn đang tìm sắc màu nào?'} autoComplete="off" maxLength={120} value={searchText} onChange={e => { setSearchText(e.target.value); setSuggesting(true); }} onFocus={() => setSuggesting(true)} onKeyDown={e => { if (e.key === 'Escape') setSuggesting(false); }} />
+        <input ref={inputRef} id="product-search" placeholder="Tìm sản phẩm, thương hiệu hoặc mã SKU" autoComplete="off" maxLength={120} value={searchText} onChange={e => { setSearchText(e.target.value); setSuggesting(true); }} onFocus={() => setSuggesting(true)} onKeyDown={e => { if (e.key === 'Escape') setSuggesting(false); }} />
         {searchText && <button type="button" className="icon-button" aria-label="Xóa tìm kiếm" onClick={clearSearch}><Icon name="close" /></button>}
         <button className="icon-button search-submit" aria-label="Tìm kiếm"><Icon name="arrow" /></button>
         {suggesting && searchText.trim() && <div className="search-results" aria-label="Gợi ý sản phẩm">

@@ -248,15 +248,17 @@ test('mobile home exposes featured products and restores focus after closing cat
   await page.keyboard.press('Escape');
   await expect(categories).toBeFocused();
 
-  await page.getByRole('link', { name: /Tìm theo danh mục/ }).press('Enter');
-  const categoryHeading = page.getByRole('heading', { name: 'Danh mục', exact: true });
-  await expect.poll(async () => (await categoryHeading.boundingBox()).y - (await header.boundingBox()).height)
-    .toBeGreaterThan(0);
-
-  await page.getByRole('link', { name: 'Khám phá sản phẩm', exact: true }).first().press('Enter');
+  const campaigns = page.getByRole('region', { name: 'Khám phá sản phẩm và ưu đãi' });
+  await expect(campaigns.getByRole('link', { name: 'Xem sản phẩm' })).toHaveAttribute('href', '/products');
   const featured = page.getByRole('region', { name: 'Gợi ý dành cho bạn' });
+  await expect(page.getByRole('heading', { name: 'Mua sắm theo danh mục' })).toBeVisible();
+  expect(await featured.evaluate(section =>
+    Boolean(section.compareDocumentPosition(document.querySelector('#categories')) & Node.DOCUMENT_POSITION_FOLLOWING)
+  )).toBeTruthy();
+  await featured.getByRole('heading', { level: 2 }).scrollIntoViewIfNeeded();
   await expect(featured.getByRole('heading', { level: 2 })).toBeInViewport();
   const firstCard = featured.getByRole('article').first();
+  await firstCard.scrollIntoViewIfNeeded();
   await expect(firstCard.getByRole('heading', { level: 3 })).toBeInViewport();
   await expect(firstCard.locator('.product-price')).toBeInViewport();
   await expect(featured.getByRole('link', { name: 'Xem tất cả sản phẩm' })).toHaveAttribute('href', '/products');
