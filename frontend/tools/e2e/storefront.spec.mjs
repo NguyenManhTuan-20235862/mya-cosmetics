@@ -127,11 +127,13 @@ test('mobile product detail shows price before the gallery and restores zoom foc
 
   const detail = page.getByRole('region', { name: 'Sản phẩm kiểm thử CI' });
   const heading = detail.getByRole('heading', { level: 1 });
+  const rating = detail.locator('.detail-heading').getByRole('link', { name: /đánh giá được duyệt/ });
   const price = detail.locator('.detail-price');
   const gallery = detail.locator('.gallery-stage');
   const zoom = detail.getByRole('button', { name: /Phóng to ảnh/ });
 
   await expect(heading).toBeInViewport({ ratio: 1 });
+  await expect(rating).toBeInViewport({ ratio: 1 });
   await expect(price).toBeInViewport({ ratio: 1 });
   await expect(gallery).toBeInViewport({ ratio: 0.7 });
   expect((await price.boundingBox()).y).toBeLessThan((await gallery.boundingBox()).y);
@@ -148,7 +150,7 @@ test('mobile product detail shows price before the gallery and restores zoom foc
   await expect(dialog).toBeHidden();
   await expect(zoom).toBeFocused();
 
-  await detail.getByRole('link', { name: /đánh giá được duyệt/ }).press('Enter');
+  await rating.press('Enter');
   await expect(page).toHaveURL(/#product-reviews$/);
   const reviews = page.getByRole('region', { name: 'Đánh giá sản phẩm' });
   await expect(reviews).toBeFocused();
@@ -156,6 +158,17 @@ test('mobile product detail shows price before the gallery and restores zoom foc
   const reviewHeading = reviews.getByRole('heading', { name: 'Đánh giá sản phẩm' });
   await expect(reviewHeading).toBeInViewport({ ratio: 1 });
   expect((await reviewHeading.boundingBox()).y).toBeGreaterThan((await page.locator('.site-header').boundingBox()).height);
+});
+
+test('a single-variant product shows its version without a selector', async ({ page }) => {
+  await isolateCatalogGuest(page);
+  await page.goto('/products/ci-catalog-1');
+
+  const detail = page.getByRole('region', { name: 'Sản phẩm phân trang CI 1' });
+  await expect(detail.getByText('Phiên bản Mặc định', { exact: true })).toBeVisible();
+  await expect(detail.getByRole('group', { name: /Chọn phiên bản/ })).toHaveCount(0);
+  await expect(detail.getByText('Phiên bản này tạm hết hàng.', { exact: true })).toBeVisible();
+  await expect(detail.getByRole('button', { name: 'Thêm vào giỏ', exact: true })).toBeDisabled();
 });
 
 test('product detail keeps variant selection and Laravel rejects invalid cart quantities', async ({ page, baseURL }) => {

@@ -21,6 +21,7 @@ export function ProductDetailInfo({ product, requestedVariant, showReviews }: {
   const rating = ratingDisplay(product.rating_avg, product.rating_count);
   const ratingLabel = rating.kind === 'score' ? `${rating.label}/5 · ${rating.count} đánh giá` : rating.kind === 'few' ? `Mới có ${rating.count} đánh giá` : 'Chưa có đánh giá được duyệt';
   const variants = product.variants.filter(v => v.is_active);
+  const hasVariantChoices = variants.length > 1;
   const gallery = variantGallery(product, variant);
   const originalPrice = variant.compare_price !== null && variant.compare_price > variant.price ? variant.compare_price : null;
   const discount = originalPrice === null ? 0 : Math.round((1 - variant.price / originalPrice) * 100);
@@ -31,16 +32,19 @@ export function ProductDetailInfo({ product, requestedVariant, showReviews }: {
       <header className="detail-heading">
         <p className="eyebrow">{product.brand.name}</p>
         <h1 id="product-title">{product.name}</h1>
-        <div className="detail-price" aria-live="polite">
-          <strong>{formatPrice(variant.price)}</strong>
-          {originalPrice !== null && <del>{formatPrice(originalPrice)}</del>}
-          {discount > 0 && <span>−{discount}%</span>}
+        <div className="detail-heading-meta">
+          <div className="detail-price" aria-live="polite">
+            <strong>{formatPrice(variant.price)}</strong>
+            {originalPrice !== null && <del>{formatPrice(originalPrice)}</del>}
+            {discount > 0 && <span>−{discount}%</span>}
+          </div>
+          {showReviews && <a className="detail-review-link" href="#product-reviews">{ratingLabel} ↓</a>}
         </div>
       </header>
       <ProductGallery key={variant.id} images={gallery} name={product.name} />
       <div className="detail-info">
         <div className="detail-purchase">
-          <fieldset className="variant-picker detail-variants">
+          {hasVariantChoices ? <fieldset className="variant-picker detail-variants">
             <legend>Chọn phiên bản <span>{variant.name}</span></legend>
             {variants.map(v => <button key={v.id} type="button" aria-pressed={variant.id === v.id} onClick={() => {
               setVariant(v);
@@ -52,15 +56,17 @@ export function ProductDetailInfo({ product, requestedVariant, showReviews }: {
               {v.option_values.color && <span className="swatch" style={{ backgroundColor: v.option_values.color }} />}
               {v.name}{v.id === variant.id && <span aria-hidden="true">✓</span>}
             </button>)}
-          </fieldset>
+          </fieldset> : <p className="detail-variant-summary">Phiên bản <strong>{variant.name}</strong></p>}
           <p className="sr-only" role="status">{notice}</p>
-          {soldOut && <p className="stock unavailable detail-stock" role="status">Phiên bản này tạm hết hàng. Bạn vẫn có thể xem thông tin hoặc chọn phiên bản khác.</p>}
+          {soldOut && <p className="stock unavailable detail-stock" role="status">
+            Phiên bản này tạm hết hàng.
+            {hasVariantChoices && ' Bạn vẫn có thể xem thông tin hoặc chọn phiên bản khác.'}
+          </p>}
           <AddToCart key={variant.id} variant={variant} stockMessageShown={soldOut} />
           <p className="detail-hold-note">Thêm vào giỏ chưa giữ hàng. Shop kiểm tra tồn sau khi nhận đơn.</p>
         </div>
         <div className="detail-links">
           <FavoriteButton id={product.id} name={product.name} />
-          {showReviews && <a className="detail-review-link" href="#product-reviews">{ratingLabel} ↓</a>}
           {showReviews && <button type="button" className="detail-review-link detail-review-write" onClick={() => window.dispatchEvent(new Event(WRITE_REVIEW_EVENT))}>Viết đánh giá</button>}
         </div>
         {product.short_desc && <p className="detail-short-description">{product.short_desc}</p>}
