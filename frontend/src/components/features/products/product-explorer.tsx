@@ -2,14 +2,12 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { productPricing } from '@/lib/catalog';
-import { categoryGroups } from '@/lib/category-tree';
 import { selectHomepageProducts } from '@/lib/homepage-products';
 import type { Product } from '@/types/catalog';
 import { useStorefront } from '../storefront/storefront-context';
 import { ProductCard } from './product-card';
 export function ProductExplorer({ offerIds }: { offerIds: string[] }) {
   const { data } = useStorefront();
-  const categories = categoryGroups(data.categories);
   const products = selectHomepageProducts(data.products, data.categories, offerIds);
 
   return (
@@ -18,13 +16,10 @@ export function ProductExplorer({ offerIds }: { offerIds: string[] }) {
         <h2 id="products-title">Gợi ý dành cho bạn</h2>
         <Link className="text-link" href="/products">Xem tất cả sản phẩm <span aria-hidden="true">↗</span></Link>
       </div>
-      {categories.length > 0 && (
-        <nav className="category-tabs" aria-label="Khám phá danh mục cấp cao">
-          {categories.map(({ category }) => <Link key={category.id} href={`/categories/${category.slug}`}>{category.name}</Link>)}
-        </nav>
-      )}
       {products.length > 0 ? (
-        <div className="product-grid">{products.map(product => <ProductCard key={product.id} product={product} />)}</div>
+        <div className="home-product-track" role="region" aria-label="Sản phẩm gợi ý có thể cuộn ngang" tabIndex={0}>
+          {products.map(product => <ProductCard key={product.id} product={product} imageSizes="(max-width: 480px) 44vw, (max-width: 768px) 30vw, (max-width: 1300px) 20vw, 235px" />)}
+        </div>
       ) : <p className="empty-state">Chưa có sản phẩm để khám phá.</p>}
     </section>
   );

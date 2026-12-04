@@ -21,9 +21,9 @@ export default async function Home() {
       <Header compactMobile />
       <main id="main-content">
         {data.source === 'preview' && <div className="preview-notice"><span aria-hidden="true" />Bản xem trước <span className="notice-divider">/</span> Sản phẩm, ảnh & giá minh họa</div>}
-        <Hero hero={data.hero} />
-        <Categories />
+        <Hero data={data} offers={offers} />
         <ProductExplorer offerIds={offers.map(product => product.id)} />
+        <Categories />
         <Offers products={offers} />
         <Editorial />
       </main>
