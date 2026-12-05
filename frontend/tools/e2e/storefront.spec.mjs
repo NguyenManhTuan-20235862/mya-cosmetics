@@ -127,11 +127,13 @@ test('mobile product detail shows price before the gallery and restores zoom foc
 
   const detail = page.getByRole('region', { name: 'Sản phẩm kiểm thử CI' });
   const heading = detail.getByRole('heading', { level: 1 });
+  const rating = detail.locator('.detail-heading').getByRole('link', { name: /đánh giá được duyệt/ });
   const price = detail.locator('.detail-price');
   const gallery = detail.locator('.gallery-stage');
   const zoom = detail.getByRole('button', { name: /Phóng to ảnh/ });
 
   await expect(heading).toBeInViewport({ ratio: 1 });
+  await expect(rating).toBeInViewport({ ratio: 1 });
   await expect(price).toBeInViewport({ ratio: 1 });
   await expect(gallery).toBeInViewport({ ratio: 0.7 });
   expect((await price.boundingBox()).y).toBeLessThan((await gallery.boundingBox()).y);
@@ -148,7 +150,7 @@ test('mobile product detail shows price before the gallery and restores zoom foc
   await expect(dialog).toBeHidden();
   await expect(zoom).toBeFocused();
 
-  await detail.getByRole('link', { name: /đánh giá được duyệt/ }).press('Enter');
+  await rating.press('Enter');
   await expect(page).toHaveURL(/#product-reviews$/);
   const reviews = page.getByRole('region', { name: 'Đánh giá sản phẩm' });
   await expect(reviews).toBeFocused();
@@ -156,6 +158,130 @@ test('mobile product detail shows price before the gallery and restores zoom foc
   const reviewHeading = reviews.getByRole('heading', { name: 'Đánh giá sản phẩm' });
   await expect(reviewHeading).toBeInViewport({ ratio: 1 });
   expect((await reviewHeading.boundingBox()).y).toBeGreaterThan((await page.locator('.site-header').boundingBox()).height);
+});
+
+test('product gallery controls and expandable information work with the keyboard', async ({ page }) => {
+  await isolateCatalogGuest(page);
+  await page.goto('/products/ci-e2e-product');
+  const gallery = page.locator('.gallery-stage');
+  const previous = gallery.getByRole('button', { name: 'Ảnh trước' });
+  const next = gallery.getByRole('button', { name: 'Ảnh sau' });
+  await expect(previous).toBeDisabled();
+  const firstPhoto = gallery.getByRole('img', { name: 'Ảnh kiểm thử 1' });
+  await expect.poll(() => firstPhoto.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
+  await next.press('Enter');
+  const secondPhoto = gallery.getByRole('img', { name: 'Ảnh kiểm thử 2' });
+  await expect.poll(() => secondPhoto.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
+  await expect(next).toBeDisabled();
+  await expect(next).toBeFocused();
+
+  const allPhotos = page.getByRole('button', { name: 'Xem tất cả 2 ảnh' });
+  await allPhotos.press('Enter');
+  const zoom = page.getByRole('dialog', { name: 'Sản phẩm kiểm thử CI' });
+  await expect(zoom.getByRole('group', { name: 'Chọn ảnh sản phẩm' })).toHaveCSS('flex-direction', 'row');
+  await zoom.getByRole('button', { name: /Xem ảnh 1 của/ }).click();
+  await expect(zoom.getByRole('img', { name: 'Ảnh kiểm thử 1' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(zoom).toBeHidden();
+  await expect(allPhotos).toBeFocused();
+  await expect(gallery.getByRole('img', { name: 'Ảnh kiểm thử 1' })).toBeVisible();
+
+  const details = page.getByRole('region', { name: 'Thông tin sản phẩm' });
+  await expect(details.getByText('Mô tả dành cho kiểm thử.', { exact: true })).toBeVisible();
+  for (const [title, text] of [
+    ['Thành phần', 'Thành phần dành cho kiểm thử.'],
+    ['Cách sử dụng', 'Cách dùng dành cho kiểm thử.'],
+  ]) {
+    const paragraph = details.getByText(text, { exact: true });
+    const toggle = details.locator('summary').filter({ hasText: title });
+    await expect(paragraph).toBeHidden();
+    await toggle.press('Enter');
+    await expect(paragraph).toBeVisible();
+    await toggle.press('Enter');
+    await expect(paragraph).toBeHidden();
+  }
+});
+
+test('product information groups available data and expands only a long description', async ({ page }) => {
+  await isolateCatalogGuest(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/products/ci-e2e-product');
+
+  const information = page.getByRole('region', { name: 'Thông tin sản phẩm', exact: true });
+  const highlights = information.getByRole('region', { name: 'Điểm nổi bật' });
+  const about = information.getByRole('region', { name: 'Giới thiệu sản phẩm' });
+  const details = about.getByText('Đây là đoạn cuối chỉ xuất hiện khi mở mô tả đầy đủ.', { exact: false });
+  const summary = about.getByRole('button', { name: 'Xem thêm' });
+
+  await expect(highlights.getByText('Hiệu ứng lì')).toBeVisible();
+  await expect(about.getByText('Mô tả dành cho kiểm thử.', { exact: true })).toBeVisible();
+  await expect(details).toBeHidden();
+  await summary.press('Enter');
+  await expect(about.getByRole('button', { name: 'Thu gọn' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(details).toBeVisible();
+  await about.getByRole('button', { name: 'Thu gọn' }).press('Enter');
+  await expect(summary).toBeFocused();
+  await expect(details).toBeHidden();
+
+  const sku = about.locator('.detail-specification dd').first();
+  const copy = about.locator('.detail-about-copy');
+  expect((await sku.boundingBox()).x).toBeLessThan((await copy.boundingBox()).x);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await sku.boundingBox()).y).toBeLessThan((await copy.boundingBox()).y);
+  expect(await information.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(390);
+
+  await page.goto('/products/ci-catalog-1');
+  await expect(information.getByText('Mô tả ngắn cho sản phẩm phân trang.', { exact: true })).toBeVisible();
+  await expect(highlights).toHaveCount(0);
+  await expect(information.getByRole('button', { name: 'Xem thêm' })).toHaveCount(0);
+  await expect(information.locator('summary')).toHaveCount(0);
+});
+
+test('foundation comparison aligns two products and supports retry on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await isolateCatalogGuest(page);
+  await page.goto('/products/ci-foundation-base');
+  const trigger = page.getByRole('button', { name: 'So sánh với Kem nền kiểm thử B' });
+  await expect(trigger).toBeVisible();
+
+  let failOnce = true;
+  await page.route(url => url.pathname === '/api/v1/products/ci-foundation-alternative', route => {
+    if (!failOnce) return route.continue();
+    failOnce = false;
+    return route.abort();
+  });
+  await trigger.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'So sánh sản phẩm' });
+  await expect(dialog.getByRole('alert')).toContainText('Chưa tải được thông tin so sánh');
+  await dialog.getByRole('button', { name: 'Thử lại' }).press('Enter');
+  const table = dialog.getByRole('table');
+  await expect(table.getByRole('columnheader', { name: /Kem nền kiểm thử A/ })).toBeVisible();
+  await expect(table.getByRole('columnheader', { name: /Kem nền kiểm thử B/ })).toBeVisible();
+  await expect(table.getByRole('row', { name: /Giá/ })).toContainText('160.000');
+  await expect(table.getByRole('row', { name: /Độ che phủ/ })).toContainText('Chưa cập nhật');
+  await expect(table.getByRole('row', { name: /Độ che phủ/ })).toContainText('Trung bình');
+  await expect(table.getByRole('row', { name: /Dung tích/ })).toHaveCount(0);
+  await expect(table.getByRole('link', { name: 'Chọn phiên bản Kem nền kiểm thử B' }))
+    .toHaveAttribute('href', '/products/ci-foundation-alternative');
+  expect(await dialog.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  await page.goto('/products/ci-e2e-product');
+  await expect(page.getByRole('button', { name: /So sánh với/ })).toHaveCount(0);
+});
+
+
+test('a single-variant product shows its version without a selector', async ({ page }) => {
+  await isolateCatalogGuest(page);
+  await page.goto('/products/ci-catalog-1');
+
+  const detail = page.getByRole('region', { name: 'Sản phẩm phân trang CI 1' });
+  await expect(detail.getByText('Phiên bản Mặc định', { exact: true })).toBeVisible();
+  await expect(detail.getByRole('group', { name: /Chọn phiên bản/ })).toHaveCount(0);
+  await expect(detail.getByText('Phiên bản này tạm hết hàng.', { exact: true })).toBeVisible();
+  await expect(detail.getByRole('button', { name: 'Thêm vào giỏ', exact: true })).toBeDisabled();
 });
 
 test('product detail keeps variant selection and Laravel rejects invalid cart quantities', async ({ page, baseURL }) => {

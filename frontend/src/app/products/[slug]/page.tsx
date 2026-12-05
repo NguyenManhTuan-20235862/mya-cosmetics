@@ -35,10 +35,10 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         </nav>
         <ProductDetailInfo key={`${product.id}:${requestedVariant ?? ''}`} product={product} requestedVariant={requestedVariant} showReviews={data.source === 'live'} />
         <RecordProductView source={data.source} slug={product.slug} />
-        {data.source === 'live' && <ProductReviews slug={slug} productId={product.id} productName={product.name} />}
         {product.category.slug && <Suspense fallback={<RelatedProductsSkeleton product={product} />}>
           <RelatedProducts product={product} previewProducts={data.source === 'preview' ? data.products : undefined} />
         </Suspense>}
+        {data.source === 'live' && <ProductReviews slug={slug} productId={product.id} productName={product.name} />}
       </div>
     </main>
     <Footer />
