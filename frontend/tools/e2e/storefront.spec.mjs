@@ -202,6 +202,41 @@ test('product gallery controls and expandable information work with the keyboard
   }
 });
 
+test('product information groups available data and expands only a long description', async ({ page }) => {
+  await isolateCatalogGuest(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/products/ci-e2e-product');
+
+  const information = page.getByRole('region', { name: 'Thông tin sản phẩm', exact: true });
+  const highlights = information.getByRole('region', { name: 'Điểm nổi bật' });
+  const about = information.getByRole('region', { name: 'Giới thiệu sản phẩm' });
+  const details = about.getByText('Đây là đoạn cuối chỉ xuất hiện khi mở mô tả đầy đủ.', { exact: false });
+  const summary = about.getByRole('button', { name: 'Xem thêm' });
+
+  await expect(highlights.getByText('Hiệu ứng lì')).toBeVisible();
+  await expect(about.getByText('Mô tả dành cho kiểm thử.', { exact: true })).toBeVisible();
+  await expect(details).toBeHidden();
+  await summary.press('Enter');
+  await expect(about.getByRole('button', { name: 'Thu gọn' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(details).toBeVisible();
+  await about.getByRole('button', { name: 'Thu gọn' }).press('Enter');
+  await expect(summary).toBeFocused();
+  await expect(details).toBeHidden();
+
+  const sku = about.locator('.detail-specification dd').first();
+  const copy = about.locator('.detail-about-copy');
+  expect((await sku.boundingBox()).x).toBeLessThan((await copy.boundingBox()).x);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await sku.boundingBox()).y).toBeLessThan((await copy.boundingBox()).y);
+  expect(await information.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(390);
+
+  await page.goto('/products/ci-catalog-1');
+  await expect(information.getByText('Mô tả ngắn cho sản phẩm phân trang.', { exact: true })).toBeVisible();
+  await expect(highlights).toHaveCount(0);
+  await expect(information.getByRole('button', { name: 'Xem thêm' })).toHaveCount(0);
+  await expect(information.locator('summary')).toHaveCount(0);
+});
+
 test('foundation comparison aligns two products and supports retry on a narrow screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await isolateCatalogGuest(page);

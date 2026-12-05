@@ -35,7 +35,10 @@ DB::transaction(function () use ($password): void {
     ]);
     $product = Product::create([
         'name' => 'Sản phẩm kiểm thử CI', 'slug' => 'ci-e2e-product', 'category_id' => $category->id, 'is_active' => true,
-        'description' => 'Mô tả dành cho kiểm thử.',
+        'short_desc' => 'Mô tả dành cho kiểm thử.',
+        'description' => str_repeat('Thông tin bổ sung về sản phẩm dành cho bài kiểm tra giao diện. ', 7)
+            .'Đây là đoạn cuối chỉ xuất hiện khi mở mô tả đầy đủ.',
+        'attributes' => ['finish' => 'lì'],
         'ingredients_raw' => 'Thành phần dành cho kiểm thử.',
         'how_to_use' => 'Cách dùng dành cho kiểm thử.',
     ]);
@@ -72,6 +75,7 @@ DB::transaction(function () use ($password): void {
         $item = Product::create([
             'name' => 'Sản phẩm phân trang CI '.$index,
             'slug' => 'ci-catalog-'.$index,
+            'short_desc' => 'Mô tả ngắn cho sản phẩm phân trang.',
             'category_id' => $category->id,
             'is_active' => true,
         ]);
