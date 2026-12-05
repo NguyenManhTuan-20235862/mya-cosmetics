@@ -1,15 +1,15 @@
 'use client';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, lazy, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Product } from '@/types/catalog';
 import { usePathname } from 'next/navigation';
 import type { CartEntry } from '@/lib/cart';
-import dynamic from 'next/dynamic';
 import { api, ApiError } from '@/lib/api';
 import { adaptProduct, type PublicProduct } from '@/lib/live-catalog';
 type State = { entries: CartEntry[]; ready: boolean; message: string; add: (id: string, quantity: number) => boolean | Promise<boolean>; update: (id: string, quantity: number) => void; remove: (id: string) => void; complete: (reviewed: CartEntry[]) => void; products: Product[]; live?: boolean; refresh?: () => Promise<void>;busy?:boolean };
 export const CartContext = createContext<State | null>(null);
 const Context=CartContext;
-const PreviewCartProvider=dynamic(()=>import('./cart-demo-provider'));
+// Keep preview SSR without the script preload hints emitted by next/dynamic.
+const PreviewCartProvider = lazy(() => import('./cart-demo-provider'));
 export function CartProvider({ products, children, live=true }: { products: Product[]; children: ReactNode; live?:boolean }) {
   return live ? <LiveCartProvider products={products}>{children}</LiveCartProvider> : <PreviewCartProvider products={products}>{children}</PreviewCartProvider>;
 }

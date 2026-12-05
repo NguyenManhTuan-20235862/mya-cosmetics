@@ -49,7 +49,7 @@ export async function CatalogPage({ mode, slug, query }: { mode: 'products' | 'c
   const childCategories = category ? activeCategories.filter(item => item.parent_id === category.id) : [];
   const siblings = parent ? activeCategories.filter(item => item.parent_id === parent.id) : [];
   const categoryHref = (slug: string) => queryUrl(`/categories/${slug}`, filters, { page: 1 });
-  const title = category?.name ?? (mode === 'search' ? 'Tìm sắc màu của bạn.' : filters.sale ? 'Sản phẩm giá ưu đãi.' : 'Khám phá sản phẩm.');
+  const title = category?.name ?? (mode === 'search' ? 'Tìm kiếm sản phẩm' : filters.sale ? 'Sản phẩm ưu đãi' : 'Tất cả sản phẩm');
   return <StorefrontProvider key={`${path}:${JSON.stringify(filters)}`} data={data} initialSearch={filters.q} initialCategory={category?.id}>
     <div id="top" />
     <a className="skip-link" href="#main-content">Bỏ qua điều hướng</a>
@@ -66,18 +66,10 @@ export async function CatalogPage({ mode, slug, query }: { mode: 'products' | 'c
           </> : <span aria-current="page">{mode === 'search' ? 'Tìm kiếm' : 'Sản phẩm'}</span>}
         </nav>
         <section className="catalog-intro">
-          <div>
-            <p className="eyebrow">THE EVERYDAY MAKEUP EDIT</p>
-            <h1>{title}</h1>
-            <p>{category
-              ? childCategories.length > 0
-                ? 'Chọn một nhóm bên dưới hoặc xem toàn bộ sản phẩm trong danh mục.'
-                : 'So sánh sắc độ, giá và tình trạng hàng để chọn sản phẩm phù hợp.'
-              : mode === 'search'
-                ? filters.q ? <>Kết quả cho <strong>“{filters.q}”</strong>. Thêm bộ lọc để tìm lựa chọn phù hợp.</> : 'Nhập tên sản phẩm, thương hiệu hoặc mã SKU vào ô tìm kiếm.'
-                : 'Từ lớp nền nhẹ nhàng đến một sắc son mới. Chọn điều bạn yêu, theo cách của bạn.'}</p>
-          </div>
-          <span className="catalog-intro-mark" aria-hidden="true">mya.</span>
+          <h1>{title}</h1>
+          {mode === 'search' && <p>{filters.q
+            ? <>Kết quả cho <strong>“{filters.q}”</strong></>
+            : 'Nhập tên sản phẩm, thương hiệu hoặc mã SKU vào ô tìm kiếm.'}</p>}
         </section>
         {childCategories.length > 0 && <nav className="catalog-child-categories" aria-label="Danh mục con">
           <div className="catalog-child-grid">
@@ -117,7 +109,7 @@ export async function CatalogPage({ mode, slug, query }: { mode: 'products' | 'c
                     key={product.id}
                     product={product}
                     priority={!result?.banner && index === 0}
-                    imageSizes="(max-width: 390px) calc((100vw - 44px) / 2), (max-width: 768px) calc((100vw - 52px) / 2), (max-width: 1100px) calc((100vw - 303px) / 2), (max-width: 1300px) calc((100vw - 354px) / 3), 316px"
+                    imageSizes="(max-width: 390px) calc((100vw - 44px) / 2), (max-width: 768px) calc((100vw - 52px) / 2), (max-width: 1000px) calc((100vw - 298px) / 2), (max-width: 1199px) calc((100vw - 342px) / 3), (max-width: 1300px) calc((100vw - 348px) / 4), 238px"
                   />)}
                 </div>
                 <div className="catalog-page-summary">Hiển thị {(page - 1) * size + 1}–{Math.min(page * size, total)} / {total} sản phẩm</div>

@@ -1,7 +1,7 @@
 <?php
 namespace App\Filament\Resources;
 
-use App\Filament\Support\Fields;
+use App\Filament\Support\{Fields, ProductHighlightFields};
 use App\Models\Product;
 use Filament\Forms\Components as F;
 use Filament\Schemas\Schema;
@@ -44,10 +44,11 @@ class ProductResource extends AdminResource
                 F\Toggle::make('is_active')->label('Bật hiển thị sản phẩm')->helperText('Website còn kiểm tra thương hiệu, danh mục và phiên bản. Hết hàng không đồng nghĩa đã tắt hiển thị.')->default(true),
                 F\Toggle::make('is_featured')->label('Nổi bật')->default(false),
             ])->columns(2),
+            ProductHighlightFields::section(),
             \Filament\Schemas\Components\Section::make('Thông tin bổ sung')->collapsible()->collapsed()->schema([
                 F\Textarea::make('how_to_use')->label('Cách sử dụng')->columnSpanFull(),
                 F\Textarea::make('ingredients_raw')->label('Thành phần')->columnSpanFull(),
-                F\KeyValue::make('attributes')->label('Thông số bổ sung')->default([])->columnSpanFull(),
+                ProductHighlightFields::additionalAttributes()->columnSpanFull(),
                 F\TagsInput::make('skin_types')->label('Loại da phù hợp')->default([])
                     ->nestedRecursiveRules(['string', 'max:80'])->columnSpanFull(),
                 F\TextInput::make('origin_country')->label('Xuất xứ')->maxLength(80),
