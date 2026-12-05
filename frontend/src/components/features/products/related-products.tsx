@@ -2,6 +2,9 @@ import Link from 'next/link';
 import type { Product } from '@/types/catalog';
 import { getCatalog } from '@/services/homepage';
 import { ProductCard } from './product-card';
+import { RelatedProductComparison } from './related-product-comparison';
+
+const foundationCategories = new Set(['kem-nen', 'demo-kem-nen']);
 
 function RelatedHeading({ product }: { product: Product }) {
   return <div className="section-heading"><div><p className="eyebrow">THÊM MỘT LỰA CHỌN</p><h2 id="related-title">Cùng một <em>sắc thái.</em></h2></div><Link className="text-link" href={`/categories/${product.category.slug}`}>Xem {product.category.name.toLocaleLowerCase('vi')} ↗</Link></div>;
@@ -22,5 +25,8 @@ export async function RelatedProducts({ product, previewProducts }: { product: P
   }
   const related=candidates.filter(item=>item.id!==product.id && item.is_active && item.variants.some(variant=>variant.is_active)).slice(0,4);
   if(!related.length)return null;
-  return <section className="detail-related" aria-labelledby="related-title"><RelatedHeading product={product} /><div className="product-grid">{related.map(item=><ProductCard key={item.id} product={item} />)}</div></section>;
+  return <section className="detail-related" aria-labelledby="related-title"><RelatedHeading product={product} />{foundationCategories.has(product.category.slug)
+    ? <RelatedProductComparison product={product} related={related} preview={previewProducts !== undefined} />
+    : <div className="product-grid">{related.map(item => <ProductCard key={item.id} product={item} />)}</div>}
+  </section>;
 }

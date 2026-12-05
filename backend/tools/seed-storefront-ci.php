@@ -82,4 +82,18 @@ DB::transaction(function () use ($password): void {
             'is_active' => true,
         ]);
     }
+    $foundationCategory = Category::where('slug', 'demo-kem-nen')->firstOrFail();
+    foreach ([
+        ['ci-foundation-base', 'Kem nền kiểm thử A', 140000, ['coverage' => 'Trung bình', 'finish' => 'Lì']],
+        ['ci-foundation-alternative', 'Kem nền kiểm thử B', 160000, ['finish' => 'Tự nhiên']],
+    ] as [$slug, $name, $price, $attributes]) {
+        $foundation = Product::create([
+            'name' => $name, 'slug' => $slug, 'category_id' => $foundationCategory->id,
+            'is_active' => true, 'attributes' => $attributes,
+        ]);
+        $foundation->variants()->create([
+            'name' => 'Mặc định', 'sku' => strtoupper($slug), 'price' => $price, 'is_active' => true,
+        ]);
+    }
+
 });

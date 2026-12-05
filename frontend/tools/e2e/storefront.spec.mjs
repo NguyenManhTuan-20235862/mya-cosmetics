@@ -202,6 +202,42 @@ test('product gallery controls and expandable information work with the keyboard
   }
 });
 
+test('foundation comparison aligns two products and supports retry on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await isolateCatalogGuest(page);
+  await page.goto('/products/ci-foundation-base');
+  const trigger = page.getByRole('button', { name: 'So sánh với Kem nền kiểm thử B' });
+  await expect(trigger).toBeVisible();
+
+  let failOnce = true;
+  await page.route(url => url.pathname === '/api/v1/products/ci-foundation-alternative', route => {
+    if (!failOnce) return route.continue();
+    failOnce = false;
+    return route.abort();
+  });
+  await trigger.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'So sánh sản phẩm' });
+  await expect(dialog.getByRole('alert')).toContainText('Chưa tải được thông tin so sánh');
+  await dialog.getByRole('button', { name: 'Thử lại' }).press('Enter');
+  const table = dialog.getByRole('table');
+  await expect(table.getByRole('columnheader', { name: /Kem nền kiểm thử A/ })).toBeVisible();
+  await expect(table.getByRole('columnheader', { name: /Kem nền kiểm thử B/ })).toBeVisible();
+  await expect(table.getByRole('row', { name: /Giá/ })).toContainText('160.000');
+  await expect(table.getByRole('row', { name: /Độ che phủ/ })).toContainText('Chưa cập nhật');
+  await expect(table.getByRole('row', { name: /Độ che phủ/ })).toContainText('Trung bình');
+  await expect(table.getByRole('row', { name: /Dung tích/ })).toHaveCount(0);
+  await expect(table.getByRole('link', { name: 'Chọn phiên bản Kem nền kiểm thử B' }))
+    .toHaveAttribute('href', '/products/ci-foundation-alternative');
+  expect(await dialog.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  await page.goto('/products/ci-e2e-product');
+  await expect(page.getByRole('button', { name: /So sánh với/ })).toHaveCount(0);
+});
+
+
 test('a single-variant product shows its version without a selector', async ({ page }) => {
   await isolateCatalogGuest(page);
   await page.goto('/products/ci-catalog-1');
