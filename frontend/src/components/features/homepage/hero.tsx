@@ -5,8 +5,9 @@ import { Icon } from '@/components/ui/icon';
 import { productPricing } from '@/lib/catalog';
 import { categoryGroups, categoryImage, hasCatalogImage } from '@/lib/category-tree';
 import type { HomepageData, Product } from '@/types/catalog';
+import { HomeRail } from './home-rail';
 
-const imageSizes = '(max-width: 480px) 84vw, (max-width: 768px) 58vw, 42vw';
+const imageSizes = '(max-width: 480px) 84vw, (max-width: 768px) 58vw, 40vw';
 
 export function Hero({ data, offers }: { data: HomepageData; offers: Product[] }) {
   const offer = offers
@@ -17,13 +18,14 @@ export function Hero({ data, offers }: { data: HomepageData; offers: Product[] }
     .filter(({ category }) => hasCatalogImage(categoryImage(category, data.source)));
   const category = (illustrated.find(({ category, children }) => category.id !== offer?.categoryId
     && !children.some(child => child.id === offer?.categoryId)) ?? illustrated[0])?.category;
-  const hasExtraCard = Boolean(category || offer);
-  const bannerSizes = category && offer
+  const cardCount = 1 + Number(Boolean(category)) + Number(Boolean(offer));
+  const bannerSizes = cardCount === 3
     ? imageSizes
-    : hasExtraCard ? '(max-width: 480px) 84vw, (max-width: 768px) 58vw, 50vw' : '100vw';
+    : cardCount === 2 ? '(max-width: 480px) 84vw, (max-width: 768px) 58vw, 50vw' : '100vw';
 
   return <section className="hero" aria-labelledby="hero-title">
-    <div className="hero-track" role="region" aria-label="Khám phá sản phẩm và ưu đãi" tabIndex={hasExtraCard ? 0 : undefined}>
+    <HomeRail trackClassName="hero-track" label="Khám phá sản phẩm và ưu đãi" controlsLabel="Banner"
+      itemCount={cardCount}>
       <div className="hero-feature">
         <div className="hero-image">
           <BannerImage banner={data.hero} sizes={bannerSizes} />
@@ -45,13 +47,13 @@ export function Hero({ data, offers }: { data: HomepageData; offers: Product[] }
       </Link>}
       {offer && <Link className="hero-feature hero-feature--offers" href="/products?sale=1">
         <div className="hero-image">
-          <ProductImage image={{ ...offer.variant.image, alt_text: '' }} sizes={bannerSizes} />
+          <ProductImage image={{ ...offer.variant.image, alt_text: '' }} fit="contain" sizes={bannerSizes} />
         </div>
         <div className="hero-copy">
           <h2>Sản phẩm ưu đãi</h2>
           <span className="hero-action">Xem ưu đãi <Icon name="arrow" /></span>
         </div>
       </Link>}
-    </div>
+    </HomeRail>
   </section>;
 }
