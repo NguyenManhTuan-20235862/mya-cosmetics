@@ -2,7 +2,7 @@
 import '@/styles/detail.css';
 import { useState } from 'react';
 import type { Product } from '@/types/catalog';
-import { formatPrice } from '@/lib/catalog';
+import { formatPrice, stockLabel } from '@/lib/catalog';
 import { initialVariant, variantGallery, productIllustration } from '@/lib/product-detail';
 import { WRITE_REVIEW_EVENT } from '@/lib/reviews';
 import { ratingDisplay } from '@/lib/rating';
@@ -61,6 +61,9 @@ export function ProductDetailInfo({ product, requestedVariant, showReviews }: {
           {soldOut && <p className="stock unavailable detail-stock" role="status">
             Phiên bản này tạm hết hàng.
             {hasVariantChoices && ' Bạn vẫn có thể xem thông tin hoặc chọn phiên bản khác.'}
+          </p>}
+          {!soldOut && variant.stock_status !== null && <p className={`stock detail-stock${variant.stock_status === 'low' ? ' low' : ''}`} role="status">
+            {stockLabel(variant.stock_status)}
           </p>}
           <AddToCart key={variant.id} variant={variant} stockMessageShown={soldOut} />
           <p className="detail-hold-note">Thêm vào giỏ chưa giữ hàng. Shop kiểm tra tồn sau khi nhận đơn.</p>

@@ -160,6 +160,48 @@ test('mobile product detail shows price before the gallery and restores zoom foc
   expect((await reviewHeading.boundingBox()).y).toBeGreaterThan((await page.locator('.site-header').boundingBox()).height);
 });
 
+test('product gallery controls and expandable information work with the keyboard', async ({ page }) => {
+  await isolateCatalogGuest(page);
+  await page.goto('/products/ci-e2e-product');
+  const gallery = page.locator('.gallery-stage');
+  const previous = gallery.getByRole('button', { name: 'Ảnh trước' });
+  const next = gallery.getByRole('button', { name: 'Ảnh sau' });
+  await expect(previous).toBeDisabled();
+  const firstPhoto = gallery.getByRole('img', { name: 'Ảnh kiểm thử 1' });
+  await expect.poll(() => firstPhoto.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
+  await next.press('Enter');
+  const secondPhoto = gallery.getByRole('img', { name: 'Ảnh kiểm thử 2' });
+  await expect.poll(() => secondPhoto.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
+  await expect(next).toBeDisabled();
+  await expect(next).toBeFocused();
+
+  const allPhotos = page.getByRole('button', { name: 'Xem tất cả 2 ảnh' });
+  await allPhotos.press('Enter');
+  const zoom = page.getByRole('dialog', { name: 'Sản phẩm kiểm thử CI' });
+  await expect(zoom.getByRole('group', { name: 'Chọn ảnh sản phẩm' })).toHaveCSS('flex-direction', 'row');
+  await zoom.getByRole('button', { name: /Xem ảnh 1 của/ }).click();
+  await expect(zoom.getByRole('img', { name: 'Ảnh kiểm thử 1' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(zoom).toBeHidden();
+  await expect(allPhotos).toBeFocused();
+  await expect(gallery.getByRole('img', { name: 'Ảnh kiểm thử 1' })).toBeVisible();
+
+  const details = page.getByRole('region', { name: 'Thông tin sản phẩm' });
+  await expect(details.getByText('Mô tả dành cho kiểm thử.', { exact: true })).toBeVisible();
+  for (const [title, text] of [
+    ['Thành phần', 'Thành phần dành cho kiểm thử.'],
+    ['Cách sử dụng', 'Cách dùng dành cho kiểm thử.'],
+  ]) {
+    const paragraph = details.getByText(text, { exact: true });
+    const toggle = details.locator('summary').filter({ hasText: title });
+    await expect(paragraph).toBeHidden();
+    await toggle.press('Enter');
+    await expect(paragraph).toBeVisible();
+    await toggle.press('Enter');
+    await expect(paragraph).toBeHidden();
+  }
+});
+
 test('a single-variant product shows its version without a selector', async ({ page }) => {
   await isolateCatalogGuest(page);
   await page.goto('/products/ci-catalog-1');

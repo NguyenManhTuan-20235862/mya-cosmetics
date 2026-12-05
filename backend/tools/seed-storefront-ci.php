@@ -6,14 +6,16 @@ use App\Models\User;
 use App\Services\InventoryService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 require __DIR__.'/../vendor/autoload.php';
 $app = require __DIR__.'/../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
 if (getenv('MYA_E2E_ISOLATED') !== '1' || !$app->environment('local')
-    || DB::connection()->getDatabaseName() !== 'mya_ci') {
-    fwrite(STDERR, "Storefront fixtures require the disposable CI database.\n");
+    || DB::connection()->getDatabaseName() !== 'mya_ci'
+    || config('filesystems.disks.s3.endpoint') !== 'http://minio:9000') {
+    fwrite(STDERR, "Storefront fixtures require the disposable CI database and object storage.\n");
     exit(1);
 }
 
@@ -33,7 +35,26 @@ DB::transaction(function () use ($password): void {
     ]);
     $product = Product::create([
         'name' => 'Sản phẩm kiểm thử CI', 'slug' => 'ci-e2e-product', 'category_id' => $category->id, 'is_active' => true,
+        'description' => 'Mô tả dành cho kiểm thử.',
+        'ingredients_raw' => 'Thành phần dành cho kiểm thử.',
+        'how_to_use' => 'Cách dùng dành cho kiểm thử.',
     ]);
+    foreach ([[164, 70, 101], [236, 182, 161]] as $index => [$red, $green, $blue]) {
+        $image = imagecreatetruecolor(96, 96);
+        imagefill($image, 0, 0, imagecolorallocate($image, $red, $green, $blue));
+        ob_start();
+        imagepng($image);
+        $bytes = ob_get_clean();
+        $path = "products/ci-gallery-{$product->id}-{$index}.png";
+        if (!Storage::disk('s3')->put($path, $bytes)) {
+            throw new RuntimeException('Could not write a product photo to disposable CI storage.');
+        }
+        $product->images()->create([
+            'storage_path' => $path,
+            'alt_text' => 'Ảnh kiểm thử '.($index + 1),
+            'sort_order' => $index,
+        ]);
+    }
     $variant = $product->variants()->create(['name' => 'Mặc định', 'sku' => 'CI-E2E-01', 'price' => 100000, 'is_active' => true]);
     app(InventoryService::class)->receive([
         'variant_id' => $variant->id, 'batch_code' => 'CI-E2E-01',

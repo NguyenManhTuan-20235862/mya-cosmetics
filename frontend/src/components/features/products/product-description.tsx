@@ -4,10 +4,10 @@ import { ProductImage } from './product-image';
 const attributeLabels = new Map([['finish', 'Hiệu ứng'], ['collection', 'Bộ sưu tập']]);
 
 export function ProductDescription({ product, variant, illustration }: { product: Product; variant: ProductVariant; illustration?: CatalogImage }) {
+  const description = product.description || product.short_desc;
   const sections = [
-    { title: 'Mô tả sản phẩm', content: product.description || product.short_desc },
-    { title: 'Cách sử dụng', content: product.how_to_use },
     { title: 'Thành phần', content: product.ingredients_raw },
+    { title: 'Cách sử dụng', content: product.how_to_use },
   ].filter(section => section.content);
 
   return <section id="product-description" className={`detail-content-section${illustration ? ' detail-content-section--with-image' : ''}`} aria-labelledby="description-title">
@@ -25,7 +25,11 @@ export function ProductDescription({ product, variant, illustration }: { product
           <div key={key}><dt>{attributeLabels.get(key) ?? key}</dt><dd>{value}</dd></div>
         )}
       </dl>
-      {sections.map(section => <div className="detail-description-block" key={section.title}><h3>{section.title}</h3><p>{section.content}</p></div>)}
+      {description && <div className="detail-description-block"><h3>Mô tả sản phẩm</h3><p>{description}</p></div>}
+      {sections.map(section => <details className="detail-disclosure" key={section.title}>
+        <summary>{section.title}</summary>
+        <p>{section.content}</p>
+      </details>)}
     </div>
   </section>;
 }
