@@ -7,8 +7,60 @@ import type { Product } from '@/types/catalog';
 import { useStorefront } from '../storefront/storefront-context';
 import { ProductImage } from './product-image';
 import { initialVariant, productUrl } from '@/lib/product-detail';
+import { AddToCart } from '../cart/add-to-cart';
+import { useCart } from '../cart/cart-context';
+
 function ProductDetails({ product }: { product: Product }) {
-  const { data, closeProduct } = useStorefront(); const variants = product.variants.filter(v => v.is_active); const [variant, setVariant] = useState(initialVariant(product));
-  return <Modal titleId="quick-title" onClose={closeProduct} className="quick-view"><div className="quick-grid"><ProductImage image={variant.image} /><div className="quick-copy"><p className="eyebrow">{product.brand.name} / {product.category.name}</p><h2 id="quick-title">{product.name}</h2><div className="product-price"><strong>{formatPrice(variant.price)}</strong>{variant.compare_price && variant.compare_price > variant.price && <del>{formatPrice(variant.compare_price)}</del>}</div><p className={`stock ${variant.stock_status === 'out' ? 'unavailable' : variant.stock_status === 'low' ? 'low' : ''}`} aria-live="polite">{stockLabel(variant.stock_status)}</p><p>{product.short_desc}</p><fieldset className="variant-picker"><legend>Chọn phiên bản</legend>{variants.map(v => <button key={v.id} aria-pressed={variant.id === v.id} onClick={() => setVariant(v)}>{v.option_values.color && <span className="swatch" style={{ backgroundColor: v.option_values.color }} />}{v.name}{v.stock_status === 'out' && <small>Hết hàng</small>}</button>)}</fieldset><dl className="product-details"><div><dt>Mã sản phẩm</dt><dd>{variant.sku}</dd></div>{variant.option_values.size && <div><dt>Quy cách</dt><dd>{variant.option_values.size}</dd></div>}</dl>{data.source==='preview' && <p className="preview-detail">Sản phẩm, giá và tồn kho minh họa.</p>}<Link className="button" href={productUrl(product, variant)} onClick={closeProduct}>Xem chi tiết sản phẩm ↗</Link><button className="text-link" onClick={closeProduct}>Tiếp tục khám phá</button></div></div></Modal>;
+  const { data, closeProduct } = useStorefront();
+  const { busy, ready, message, refresh } = useCart();
+  const variants = product.variants.filter(item => item.is_active);
+  const [variant, setVariant] = useState(() => initialVariant(product));
+  const originalPrice = variant.compare_price;
+  const soldOut = variant.stock_status === 'out';
+  const stockClass = soldOut ? ' unavailable' : variant.stock_status === 'low' ? ' low' : '';
+
+  return <Modal titleId="quick-title" onClose={closeProduct} className="quick-view">
+    <div className="quick-grid">
+      <ProductImage image={variant.image} fit="contain" sizes="(max-width: 768px) 350px, 430px" />
+      <div className="quick-copy">
+        <header>
+          <p className="eyebrow">{product.brand.name} / {product.category.name}</p>
+          <h2 id="quick-title">{product.name}</h2>
+          <dl className="quick-spec">
+            <div><dt>Mã SKU</dt><dd>{variant.sku}</dd></div>
+            {variant.option_values.size && <div><dt>Quy cách</dt><dd>{variant.option_values.size}</dd></div>}
+          </dl>
+        </header>
+        {product.short_desc && <p className="quick-description">{product.short_desc}</p>}
+        <Link className="text-link quick-detail-link" href={productUrl(product, variant)} onClick={closeProduct}>
+          Xem chi tiết sản phẩm <span aria-hidden="true">↗</span>
+        </Link>
+        {variants.length > 1 ? <fieldset className="variant-picker quick-variants">
+          <legend>Chọn phiên bản</legend>
+          {variants.map(item => <button key={item.id} type="button" disabled={busy}
+            aria-pressed={variant.id === item.id} onClick={() => setVariant(item)}>
+            {item.option_values.color && <span className="swatch" style={{ backgroundColor: item.option_values.color }} />}
+            {item.name}
+            {item.stock_status === 'out' && <small>Hết hàng</small>}
+          </button>)}
+        </fieldset> : <p className="quick-variant-name">Phiên bản <strong>{variant.name}</strong></p>}
+        <p className={`stock${stockClass}`} aria-live="polite">{stockLabel(variant.stock_status)}</p>
+        {data.source === 'preview' && <p className="preview-detail">Sản phẩm, giá và tồn kho minh họa.</p>}
+        <div className="quick-purchase">
+          <div className="product-price" aria-live="polite">
+            <strong>{formatPrice(variant.price)}</strong>
+            {originalPrice !== null && originalPrice > variant.price && <del>{formatPrice(originalPrice)}</del>}
+          </div>
+          <div className="quick-purchase-actions">
+            <AddToCart key={variant.id} variant={variant} stockMessageShown={soldOut || variant.stock_status === null} />
+            {!ready && <p className="cart-help" role="status">{message || 'Đang tải giỏ hàng…'}</p>}
+            {!ready && message && refresh && <button type="button" className="text-link" onClick={() => void refresh()}>
+              Thử tải lại giỏ
+            </button>}
+          </div>
+        </div>
+      </div>
+    </div>
+  </Modal>;
 }
 export function QuickView() { const { selectedProduct } = useStorefront(); return selectedProduct ? <ProductDetails key={selectedProduct.id} product={selectedProduct} /> : null; }
