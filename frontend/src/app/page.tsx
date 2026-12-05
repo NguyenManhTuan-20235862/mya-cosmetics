@@ -3,6 +3,7 @@ import { StorefrontProvider } from '@/components/features/storefront/storefront-
 import { Header } from '@/components/features/storefront/header';
 import { Footer } from '@/components/features/storefront/footer';
 import { Hero } from '@/components/features/homepage/hero';
+import { RecentlyViewed } from '@/components/features/homepage/recently-viewed';
 import { Categories } from '@/components/features/homepage/categories';
 import { Editorial } from '@/components/features/homepage/editorial';
 import { ProductExplorer, Offers } from '@/components/features/products/product-explorer';
@@ -22,6 +23,7 @@ export default async function Home() {
       <main id="main-content">
         {data.source === 'preview' && <div className="preview-notice"><span aria-hidden="true" />Bản xem trước <span className="notice-divider">/</span> Sản phẩm, ảnh & giá minh họa</div>}
         <Hero data={data} offers={offers} />
+        <RecentlyViewed />
         <ProductExplorer offerIds={offers.map(product => product.id)} />
         <Categories />
         <Offers products={offers} />

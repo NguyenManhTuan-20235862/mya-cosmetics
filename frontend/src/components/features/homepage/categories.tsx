@@ -9,7 +9,7 @@ export function Categories() {
   const groups = categoryGroups(data.categories);
   return (
     <section id="categories" className="container section categories" aria-labelledby="categories-title" tabIndex={-1}>
-      <div className="section-heading">
+      <div className="section-heading home-row-heading">
         <h2 id="categories-title">Mua sắm theo danh mục</h2>
       </div>
       {groups.length > 0 ? <div className="category-grid">

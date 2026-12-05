@@ -359,6 +359,111 @@ test('product detail keeps variant selection and Laravel rejects invalid cart qu
   expect(cleanup.ok()).toBeTruthy();
 });
 
+test('quick view adds the selected SKU and quantity and restores focus when closed', async ({ page, baseURL }) => {
+  await isolateCatalogGuest(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const apiOrigin = `http://localhost:${process.env.MYA_E2E_API_PORT || '8080'}`;
+  const headers = { Origin: baseURL, Accept: 'application/json' };
+  const productResponse = await page.request.get(`${apiOrigin}/api/v1/products/ci-e2e-product`, { headers });
+  expect(productResponse.ok()).toBeTruthy();
+  const { data: product } = await productResponse.json();
+  const red = product.variants.find(variant => variant.sku === 'CI-E2E-RED');
+  const itemUrl = `${apiOrigin}/api/v1/cart/items/${red.id}?summary=1`;
+
+  await page.goto(`/search?q=${encodeURIComponent(product.name)}`);
+  const open = page.getByRole('button', { name: `Xem nhanh ${product.name}`, exact: true });
+  await open.press('Enter');
+  const dialog = page.getByRole('dialog', { name: product.name, exact: true });
+  await expect(dialog.getByRole('button', { name: 'Đóng cửa sổ' })).toBeFocused();
+  const buy = dialog.getByRole('button', { name: 'Thêm vào giỏ', exact: true });
+  await dialog.getByRole('button', { name: /Cam đào/ }).click();
+  await expect(buy).toBeDisabled();
+  await expect(dialog.getByText('Tạm hết hàng', { exact: true })).toBeVisible();
+
+  const pickRed = dialog.getByRole('button', { name: 'Đỏ gạch', exact: true });
+  await pickRed.click();
+  await expect(pickRed).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.locator('.product-price strong')).toHaveText(/119\.000/);
+  await expect(dialog.getByRole('link', { name: /Xem chi tiết sản phẩm/ })).toHaveAttribute('href', `/products/${product.slug}?variant=${red.id}`);
+  await dialog.getByRole('button', { name: 'Tăng số lượng thêm' }).click();
+  const saved = page.waitForResponse(response => response.url() === itemUrl && response.request().method() === 'PUT');
+  await buy.click();
+  const success = await saved;
+  expect(success.status()).toBe(200);
+  expect((await success.json()).data.entries).toEqual([{ variantId: red.id, quantity: 2 }]);
+  await expect(dialog.getByRole('link', { name: /Xem giỏ hàng/ })).toHaveAttribute('href', '/gio-hang');
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+  const csrf = await success.request().headerValue('x-xsrf-token');
+  const cleanup = await page.request.delete(itemUrl, { headers: { ...headers, 'X-XSRF-TOKEN': csrf } });
+  expect(cleanup.ok()).toBeTruthy();
+});
+
+test('home remembers recently viewed products in recency order without duplicates', async ({ page, baseURL }) => {
+  await isolateCatalogGuest(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const apiOrigin = `http://localhost:${process.env.MYA_E2E_API_PORT || '8080'}`;
+  const headers = { Origin: baseURL, Accept: 'application/json' };
+  const [catalogResponse, homeResponse] = await Promise.all([
+    page.request.get(`${apiOrigin}/api/v1/products?per_page=48`, { headers }),
+    page.request.get(`${apiOrigin}/api/v1/storefront`, { headers }),
+  ]);
+  expect(catalogResponse.ok()).toBeTruthy();
+  expect(homeResponse.ok()).toBeTruthy();
+  const { data: catalog } = await catalogResponse.json();
+  const { data: { products: featured } } = await homeResponse.json();
+  const outsideHome = catalog.find(product => !featured.some(item => item.slug === product.slug));
+  const other = featured.find(product => product.slug !== outsideHome?.slug);
+  expect(outsideHome).toBeDefined();
+  expect(other).toBeDefined();
+
+  await page.goto('/');
+  const history = page.getByRole('region', { name: 'Đã xem gần đây', exact: true });
+  await expect(history).toHaveCount(0);
+
+  for (const product of [outsideHome, other, outsideHome]) {
+    await page.goto(`/products/${product.slug}`);
+    await page.getByRole('button', { name: /Phóng to ảnh/ }).press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+  }
+
+  const loadedProduct = page.waitForResponse(response => response.url() === `${apiOrigin}/api/v1/products/${outsideHome.slug}`);
+  await page.goto('/');
+  expect((await loadedProduct).ok()).toBeTruthy();
+  const names = [outsideHome.name, other.name];
+  await expect(history.getByRole('heading', { level: 3 })).toHaveText(names);
+  const productLink = history.getByRole('link', { name: names[0], exact: true });
+  expect(await productLink.getAttribute('href')).toContain(`/products/${outsideHome.slug}?variant=`);
+  await page.reload();
+  await expect(history.getByRole('heading', { level: 3 })).toHaveText(names);
+});
+
+test('desktop home scroll controls move the featured product row and return to the start', async ({ page }) => {
+  await isolateCatalogGuest(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+
+  const row = page.getByRole('region', { name: 'Gợi ý dành cho bạn', exact: true });
+  const track = row.getByRole('region', { name: 'Sản phẩm gợi ý có thể cuộn ngang' });
+  const previous = row.getByRole('button', { name: 'Sản phẩm gợi ý trước', exact: true });
+  const next = row.getByRole('button', { name: 'Sản phẩm gợi ý tiếp theo', exact: true });
+
+  await expect(previous).toBeDisabled();
+  await expect(next).toBeEnabled();
+  await next.press('Enter');
+  await expect.poll(() => track.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+  await expect(next).toBeFocused();
+  await expect(previous).toBeEnabled();
+  await previous.press('Enter');
+  await expect.poll(() => track.evaluate(element => element.scrollLeft)).toBe(0);
+  await expect(previous).toBeDisabled();
+});
+
 test('mobile home exposes featured products and restores focus after closing categories', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
