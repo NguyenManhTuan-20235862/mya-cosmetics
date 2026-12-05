@@ -5,7 +5,7 @@ require __DIR__.'/../vendor/autoload.php';
 $app = require __DIR__.'/../bootstrap/app.php';
 $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
-use App\Filament\Resources\ProductResource\Pages\CreateProduct;
+use App\Filament\Resources\ProductResource\Pages\{CreateProduct, EditProduct};
 use App\Models\{Brand, Category, InventoryBatch, InventoryMovement, Product, User};
 use App\Services\{InventoryService, ProductCreationService};
 use Illuminate\Http\UploadedFile;
@@ -146,7 +146,7 @@ try {
 
     $page = Livewire::test(CreateProduct::class);
     creationCheck($page->instance()->getErrorBag()->isEmpty(), 'Creation form did not mount.');
-    foreach (['Ảnh sản phẩm', 'Phiên bản, giá và tồn kho', 'Lưu nháp', 'Lưu và xuất bản'] as $label) {
+    foreach (['Ảnh sản phẩm', 'Phiên bản, giá và tồn kho', 'Điểm nổi bật', 'Hiệu ứng', 'Độ che phủ', 'Dung tích', 'Lưu nháp', 'Lưu và xuất bản'] as $label) {
         creationCheck(str_contains($page->html(), $label), 'Missing form section: '.$label);
     }
     $page->set('data.name', 'UI draft '.$suffix)->set('data.is_active', false)->call('saveDraft');
@@ -171,12 +171,34 @@ try {
     $publishPage->set('data.name', 'UI publish '.$suffix)->set('data.brand_id', $brand->id)->set('data.category_id', $category->id)
         ->set('data.variants.'.$rowKey.'.name', 'Phiên bản đầu tiên')
         ->set('data.variants.'.$rowKey.'.price', 125000)
+        ->set('data.product_highlights', ['finish' => 'Lì', 'coverage' => 'Trung bình', 'volume' => '30 ml'])
+        ->set('data.attributes', [['key' => 'collection', 'value' => 'Thử nghiệm']])
         ->set('data.images', [UploadedFile::fake()->image('ui-cover.png', 80, 80)])
         ->call('create');
     creationCheck($publishPage->instance()->getErrorBag()->isEmpty(), 'Livewire publication failed: '.json_encode($publishPage->instance()->getErrorBag()->toArray(), JSON_UNESCAPED_UNICODE));
     $published = Product::where('name', 'UI publish '.$suffix)->sole();
     creationCheck($published->is_active && $published->images()->count() === 1 && $published->variants()->count() === 2, 'Livewire file upload did not persist.');
     creationCheck(InventoryBatch::whereHas('variant', fn ($query) => $query->where('product_id', $published->id))->sum('quantity') === 3, 'Livewire stock modal did not persist or clone doubled stock.');
+
+    creationCheck($published->attributes == ['finish' => 'Lì', 'coverage' => 'Trung bình', 'volume' => '30 ml', 'collection' => 'Thử nghiệm'],
+        'Creation did not merge the dedicated highlights with the additional attributes.');
+
+    $published->update(['attributes' => ['finish' => 'Lì', 'coverage' => 'Trung bình', 'volume' => 30, 'collection' => 'Thử nghiệm']]);
+    $editor = Livewire::test(EditProduct::class, ['record' => $published->id]);
+    $editData = $editor->instance()->data;
+    creationCheck($editData['product_highlights'] == ['finish' => 'Lì', 'coverage' => 'Trung bình', 'volume' => '30']
+        && $editData['attributes'] === [['key' => 'collection', 'value' => 'Thử nghiệm']], 'Edit did not separate existing highlight values from other attributes.');
+    $editor->set('data.attributes', [['key' => 'finish', 'value' => 'Trùng'], ['key' => 'collection', 'value' => 'Thử nghiệm']])->call('save');
+    creationCheck($editor->instance()->getErrorBag()->has('data.attributes') && $published->fresh()->attributes['finish'] === 'Lì',
+        'An extra attribute used a reserved key or overwrote the dedicated value.');
+    $editor->set('data.attributes', [['key' => 'collection', 'value' => 'Thử nghiệm']])->set('data.product_highlights.finish', ' Tự nhiên ')
+        ->set('data.product_highlights.coverage', '')->call('save');
+    creationCheck($editor->instance()->getErrorBag()->isEmpty(), 'The highlight edit did not save.');
+    $expectedAttributes = ['finish' => 'Tự nhiên', 'volume' => 30, 'collection' => 'Thử nghiệm'];
+    creationCheck($published->fresh()->attributes == $expectedAttributes && $published->fresh()->attributes['volume'] === 30,
+        'Editing or clearing a highlight changed unrelated data or an unchanged legacy value.');
+    creationCheck(app(\App\Services\PublicCatalog::class)->detail($published->slug)['attributes']
+        == ['finish' => 'Tự nhiên', 'volume' => '30', 'collection' => 'Thử nghiệm'], 'The existing storefront payload lost edited attributes.');
     echo "PASS: complete product, images, SKUs, stock ledger, title-only draft, retry, validation, permissions, rollback cleanup and Livewire form.\n";
 } catch (Throwable $error) {
     $failure = $error;

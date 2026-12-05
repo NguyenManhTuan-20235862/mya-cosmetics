@@ -97,9 +97,10 @@ class ProductCreationForm
                         S\Tabs\Tab::make('Thành phần')->schema([F\Textarea::make('ingredients_raw')->hiddenLabel()->rows(8)]),
                     ]),
                 ]),
+                ProductHighlightFields::section(),
                 S\Section::make('Thông tin bổ sung')->collapsible()->collapsed()->schema([
                     Fields::slug(280)->required(false),
-                    F\KeyValue::make('attributes')->label('Thông số bổ sung')->default([]),
+                    ProductHighlightFields::additionalAttributes(),
                     F\TextInput::make('cosmetic_reg_no')->label('Số công bố')->maxLength(100),
                 ]),
             ])->columnSpan(['lg' => 9]),

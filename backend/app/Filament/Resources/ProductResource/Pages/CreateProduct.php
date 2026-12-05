@@ -4,7 +4,7 @@ namespace App\Filament\Resources\ProductResource\Pages;
 use App\Filament\Resources\ProductResource;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
-use App\Filament\Support\ProductCreationForm;
+use App\Filament\Support\{ProductCreationForm, ProductHighlightFields};
 use App\Services\ProductCreationService;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -38,6 +38,11 @@ class CreateProduct extends CreateRecord
     public function getTitle(): string
     {
         return 'Thêm sản phẩm';
+    }
+
+    protected function mutateFormDataBeforeCreate(array $data): array
+    {
+        return ProductHighlightFields::merge($data);
     }
 
     protected function handleRecordCreation(array $data): Model
