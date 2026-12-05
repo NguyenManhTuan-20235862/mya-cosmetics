@@ -62,6 +62,32 @@ Endpoint ảnh theo review/index yêu cầu staff/admin hoạt động, đọc k
 
 **Điểm sao (18/11/2026):** chỉ tính đánh giá đã duyệt (cùng nguồn với `product_review_stats`). Quy tắc hiển thị nằm ở `frontend/src/lib/rating.ts`: chưa có đánh giá thì không hiện dòng sao; có 1–2 đánh giá chỉ ghi **Mới có N đánh giá**, không hiện điểm; từ **3 đánh giá** trở lên hiện sao và điểm trung bình một chữ số thập phân, dấu phẩy (ví dụ `★★★★☆ 4,2 (18)`). Quy tắc này áp dụng ở thẻ sản phẩm (trang chủ, danh mục, tìm kiếm), dòng điểm ở trang chi tiết và khối tổng hợp. Khối tổng hợp ở cột trái mục Đánh giá gồm điểm lớn, hàng sao và 5 thanh phân bố 5★ → 1★ kèm số lượng; dữ liệu lấy từ `meta.summary` của `GET /api/v1/products/{slug}/reviews` (`count`, `average`, `distribution` theo sao). Duyệt hoặc ẩn đánh giá làm điểm đổi theo sau tối đa 30 giây do cache công khai.
 
+### Bốn đánh giá dùng thử local — 20/11/2026
+
+Theo yêu cầu riêng của chủ dự án, đã tạo dữ liệu qua form khách hàng trên website local. Đây là nội dung thử giao diện, có nhãn **[Dùng thử giao diện]**, không phải nhận xét sử dụng thực tế. Không có seeder/script tự nạp lại trong repository; merge tài liệu không tạo tài khoản, đơn, đánh giá hoặc ảnh ở môi trường khác.
+
+| Sản phẩm | Khách mẫu | Điểm | Trạng thái cuối | Ảnh | Phản hồi shop |
+|---|---|---|---|---|---|
+| CLIO Kill Cover Mesh Glow Essential Cushion Foundation | Minh Anh, đơn đã giao từ đợt trước | 5 sao | Đã duyệt | 2 | Có |
+| Cùng sản phẩm cushion CLIO | Minh Anh, đơn bổ sung | 4 sao | Đã duyệt | 1 | Không |
+| Cùng sản phẩm cushion CLIO | Hoàng Nam, đơn bổ sung | 4 sao | Đã duyệt | 0 | Không |
+| innisfree Silky Powder Blush | Minh Anh, đơn đã giao từ đợt trước | 4 sao | Chờ duyệt | 1 | Không |
+
+- Hai đơn bổ sung được tạo qua checkout thật tại localhost, mỗi đơn một SKU `MYA-0016`, giá 549.000 ₫, không coupon. Đơn `MYA-EB4FE72927B9CAC0145807EF` của Minh Anh có phí mẫu 20.000 ₫, tổng 569.000 ₫; đơn `MYA-5A6D5442F3D832C6030E927D` của Hoàng Nam có phí mẫu 30.000 ₫, tổng 579.000 ₫. Sau đó chốt phí và chuyển đủ các bước đến Đã giao qua `OrderService`/`OrderStatusService` với actor admin; không sửa trực tiếp trạng thái hoặc tồn. Không gửi email hay giao hàng thực tế.
+- Các đánh giá gửi qua form multipart đều bắt đầu chờ duyệt. Ba đánh giá cushion được duyệt bằng `ReviewService::moderate`, có audit; tác giả, nội dung, điểm, đơn và sản phẩm không bị đổi khi duyệt. Phản hồi shop là nội dung dùng thử, không thay nhận xét của khách.
+- Theo quy tắc một đánh giá cho mỗi sản phẩm/đơn, ba đánh giá cushion thuộc ba đơn đã giao của **hai** tài khoản. Điểm 5/4/4 cho trung bình **4,33**, giao diện hiển thị **4,3/5**, phân bố 5 sao: 1 và 4 sao: 2. Đánh giá phấn má chờ duyệt không được tính vào điểm hay trả trong danh sách công khai.
+- Bốn ảnh JPEG lấy từ thư viện tương ứng của hai sản phẩm, đã kiểm tra hình và ghi nguồn/hash vào manifest. Nội dung đánh giá có ảnh ghi rõ đây là ảnh minh họa từ thư viện, không phải ảnh do khách sử dụng sản phẩm chụp. Upload qua pipeline hiện có tạo **bốn object mới trong bucket private**; ảnh thư viện gốc giữ nguyên. Ba ảnh thuộc review đã duyệt phục vụ qua API công khai, ảnh chờ duyệt vẫn bị chặn. Không mở quyền anonymous cho bucket.
+- Sau đợt này DB local có **9 đơn**, **3 đơn đã giao**, **4 đánh giá** (3 duyệt/1 chờ), **1 phản hồi**, tồn **469** (giảm 2 so với 471), **4 lượt coupon** giữ nguyên, hai khách/bốn địa chỉ và giỏ khách trống. Các đơn đã có trước đợt này giữ nguyên; không phát điểm thưởng.
+- Manifest ID bản ghi, nguồn ảnh và kết quả kiểm được giữ ngoài Git tại storage đang mount `backend/storage/app/review-demo-20261120/` và `.local-backups/review-demo-20261120/`. Hoàn tác tài liệu không hoàn tác dữ liệu; việc dọn/khôi phục đơn, tồn, review và object ảnh cần phương án được duyệt riêng, không reset DB hoặc xóa tài nguyên theo prefix chung.
+
+Kiểm chứng local ngày 20/11/2026:
+
+- Hai đơn tạo qua UI đạt **14/14** phép kiểm; xử lý giao qua service và đối chiếu bất biến đạt **30/30**. Gửi bốn đánh giá qua UI, xem preview và thông báo chờ duyệt đạt **26/26**; duyệt/đối chiếu nội dung, điểm, audit và dữ liệu cũ đạt **37/37**.
+- Trước duyệt, hai danh sách công khai đều rỗng; bốn ảnh pending trả 404 qua API và bốn object trực tiếp trả 403 (**10/10** phép kiểm). Sau duyệt, API trả đúng ba review, một phản hồi, điểm/phân bố đúng, ba ảnh trả 200 với JPEG hợp lệ; review/ảnh pending vẫn ẩn, DTO không trả user/order/email/đường dẫn storage và object trực tiếp vẫn 403 (**25/25**).
+- Chrome ở 1440 × 900 và 390 × 844 đạt **35/35** phép kiểm: điểm/số review trên trang và thẻ sản phẩm, phân bố, phản hồi, preview desktop, dialog ảnh, đổi ảnh, Tab/Escape và khôi phục focus, không tràn ngang; pending không hiện. Không có `pageerror`, 429 hoặc 5xx trong lượt UI này.
+- Năm yêu cầu không hợp lệ bị từ chối: hai đánh giá trùng 422, hai yêu cầu đánh giá đơn khách khác 404 và một đơn chưa giao 422. Các phản hồi đều có `X-Request-ID`; kiểm thêm danh sách đủ điều kiện sau khi đã gửi đạt tổng **13/13**. Năm yêu cầu này không kèm ảnh, không tạo review/object mới; chưa kiểm rollback ảnh khi upload hoặc lưu DB lỗi trong đợt này.
+- Audit DB đạt **14/14** nhóm. Không chạy lại lint/type/build/CI vì chỉ thay đổi dữ liệu local và tài liệu, không có migration hoặc mã ứng dụng mới. Chưa kiểm browser admin khi duyệt/phản hồi (đã dùng service quản trị), Safari iOS, tải đồng thời, email hoặc việc duyệt/ẩn lại ảnh sau khi trình duyệt/CDN đã cache.
+
 ## Tư vấn
 
 - Tab **Chưa phân công / Của tôi / Chưa xử lý / Đã xong**. Staff chỉ thấy yêu cầu Mới chưa phân công hoặc yêu cầu mình phụ trách; người khác không nằm trong query. Danh sách che SĐT/email, không trả message/internal_note hoặc số liên hệ đầy đủ trong projection staff.
