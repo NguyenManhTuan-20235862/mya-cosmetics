@@ -269,12 +269,19 @@ test('product information groups available data and expands only a long descript
   await expect(summary).toBeFocused();
   await expect(details).toBeHidden();
 
-  const sku = about.locator('.detail-specification dd').first();
-  const copy = about.locator('.detail-about-copy');
-  expect((await sku.boundingBox()).x).toBeLessThan((await copy.boundingBox()).x);
+  // Measure both boxes in one browser evaluation: focus can still be scrolling the page.
+  await expect.poll(() => about.evaluate(element => {
+    const skuBox = element.querySelector('.detail-specification dd').getBoundingClientRect();
+    const copyBox = element.querySelector('.detail-about-copy').getBoundingClientRect();
+    return skuBox.left < copyBox.left;
+  })).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
-  expect((await sku.boundingBox()).y).toBeLessThan((await copy.boundingBox()).y);
-  expect(await information.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(390);
+  await expect.poll(() => about.evaluate(element => {
+    const skuBox = element.querySelector('.detail-specification dd').getBoundingClientRect();
+    const copyBox = element.querySelector('.detail-about-copy').getBoundingClientRect();
+    return skuBox.top < copyBox.top;
+  })).toBe(true);
+  await expect.poll(() => information.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(390);
 
   await page.goto('/products/ci-catalog-1');
   await expect(information.getByText('Mô tả ngắn cho sản phẩm phân trang.', { exact: true })).toBeVisible();
