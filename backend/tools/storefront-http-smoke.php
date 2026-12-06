@@ -40,8 +40,13 @@ try{
     $summary=httpCall('GET','/api/v1/cart?summary=1');httpExpect($summary,200);$summaryData=json_decode($summary->getContent(),true)['data'];
     if($summaryData['detailed'] || $summaryData['products']!==[] || $summaryData['entries'][0]['quantity']!==2)throw new RuntimeException('Cart summary incorrect.');
     $input=['receiver_name'=>'HTTP fixture','receiver_phone'=>'0900000001','province'=>'Test','ward'=>'Test','street'=>'Test','items'=>[['variant_id'=>$variant->id,'quantity'=>1]],'coupon_code'=>null];
+    httpExpect(httpCall('POST','/api/v1/checkout/quote',$input+['shipping_method'=>'bogus']),422);
+    $input += ['shipping_method'=>'province','shipping_method_label'=>'Ignored client label'];
     $quote=httpCall('POST','/api/v1/checkout/quote',$input);httpExpect($quote,200);$quoteId=json_decode($quote->getContent(),true)['data']['quote_id'];$key=(string)\Illuminate\Support\Str::uuid();
     $checkout=httpCall('POST','/api/v1/checkout',$input+['request_key'=>$key,'quote_id'=>$quoteId]);httpExpect($checkout,201);$orderId=json_decode($checkout->getContent(),true)['data']['id'];
+    $stored=\App\Models\Order::findOrFail($orderId);
+    if($stored->shipping_method!=='province' || $stored->shipping_method_label!=='Giao tỉnh' || $stored->shipping_fee_status!=='pending')throw new RuntimeException('Shipping method snapshot or quote fee was not preserved.');
+    httpExpect(httpCall('POST','/api/v1/checkout',array_replace($input,['shipping_method'=>'express','request_key'=>$key,'quote_id'=>$quoteId])),409);
     httpExpect(httpCall('GET','/api/v1/orders/'.$orderId),200);httpExpect(httpCall('POST','/api/v1/checkout',$input+['request_key'=>$key,'quote_id'=>$quoteId]),201);
     httpExpect(httpCall('GET','/api/v1/checkout/requests/'.$key),200);$original=$cookies;$cookies=[];httpExpect(httpCall('GET','/api/v1/orders/'.$orderId),404);$cookies=$original;
     $email='http-'.bin2hex(random_bytes(5)).'@example.test';$password=bin2hex(random_bytes(20));

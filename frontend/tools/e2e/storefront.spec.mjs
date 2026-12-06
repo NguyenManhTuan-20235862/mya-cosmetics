@@ -36,7 +36,7 @@ test('guest cart survives registration from checkout and returns to the receiver
   await page.goto('/products/ci-e2e-product');
   await page.getByRole('button', { name: 'Thêm vào giỏ', exact: true }).click();
   await page.getByRole('link', { name: /Xem giỏ hàng/ }).click();
-  const subtotal = page.getByRole('complementary', { name: 'Tổng kết giỏ hàng' }).locator('.cart-total dd');
+  const subtotal = page.getByRole('complementary', { name: 'Tóm tắt đơn' }).locator('.cart-total dd');
   await expect(subtotal).toHaveText(/100\.000/);
   await page.getByRole('button', { name: /Tăng số lượng/ }).press('Enter');
   await expect(subtotal).toHaveText(/200\.000/);
@@ -89,17 +89,63 @@ test('guest cart survives registration from checkout and returns to the receiver
   await page.getByLabel('Tỉnh / thành phố').selectOption({ label: 'Hồ Chí Minh' });
   await page.getByLabel('Phường / xã').fill('Phường kiểm thử');
   await page.getByLabel('Số nhà, tên đường').fill('1 Đường kiểm thử');
+  const shipping = page.getByLabel('Phương thức giao hàng');
+  await expect(shipping.locator('option')).toHaveText([
+    'Chọn phương thức giao hàng', 'Giao hỏa tốc', 'Giao nội thành', 'Giao tỉnh',
+  ]);
   await page.getByRole('button', { name: 'Kiểm tra đơn hàng' }).click();
+  await expect(shipping).toBeFocused();
+  await expect(shipping).toHaveAttribute('aria-invalid', 'true');
+  await shipping.selectOption({ label: 'Giao hỏa tốc' });
+  await page.getByRole('button', { name: 'Kiểm tra đơn hàng' }).click();
+  await expect(page.getByRole('button', { name: 'Xác nhận đặt hàng' })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Đơn hàng của bạn' })
+    .getByText('Giao hỏa tốc', { exact: true })).toBeVisible();
   const submitted = page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/checkout'
     && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Xác nhận đặt hàng' }).click();
   const order = await submitted;
   expect(order.status()).toBe(201);
-  expect(Number((await order.json()).data.total)).toBe(200000);
+  expect((await order.json()).data).toMatchObject({ total: 200000, shipping_fee: null, shipping_method: 'express', shipping_method_label: 'Giao hỏa tốc' });
   await expect(page.getByRole('heading', { name: 'Đã nhận yêu cầu đặt hàng' })).toBeVisible();
   const orders = await page.request.get(`${apiOrigin}/api/v1/customer/orders`, { headers });
   expect(orders.ok()).toBeTruthy();
   expect((await orders.json()).meta.total).toBe(1);
+});
+
+test('cart keeps the summary and item controls usable on desktop and mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/products/ci-e2e-product');
+  await page.getByRole('button', { name: 'Thêm vào giỏ', exact: true }).click();
+  await page.getByRole('link', { name: /Xem giỏ hàng/ }).click();
+
+  const summary = page.getByRole('complementary', { name: 'Tóm tắt đơn' });
+  const list = page.getByRole('region', { name: 'Sản phẩm trong giỏ' });
+  const row = list.getByRole('article');
+  const checkout = summary.getByRole('button', { name: 'Tiếp tục đặt hàng' });
+  await expect(summary.getByRole('heading', { name: 'Tóm tắt đơn' })).toBeVisible();
+  await expect(summary.getByText('Shop sẽ liên hệ xác nhận phí giao')).toBeVisible();
+  await expect(row.getByRole('link', { name: 'Sản phẩm kiểm thử CI' })).toBeVisible();
+  await expect(row.locator('.cart-line-total')).toContainText('100.000');
+  await expect.poll(() => page.locator('.cart-layout').evaluate(layout => {
+    const summaryBox = layout.querySelector('aside').getBoundingClientRect();
+    const listBox = layout.querySelector('section').getBoundingClientRect();
+    return listBox.right <= summaryBox.left;
+  })).toBe(true);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.locator('.cart-layout').evaluate(layout => {
+    const summaryBox = layout.querySelector('aside').getBoundingClientRect();
+    const listBox = layout.querySelector('section').getBoundingClientRect();
+    return summaryBox.bottom <= listBox.top && layout.scrollWidth <= layout.clientWidth;
+  })).toBe(true);
+  await expect(checkout).toBeInViewport();
+  await row.getByRole('button', { name: /Tăng số lượng/ }).press('Enter');
+  await expect(row.locator('.cart-line-total')).toContainText('200.000');
+  await expect(summary.locator('.cart-total dd')).toContainText('200.000');
+  await row.getByRole('button', { name: /^Xóa/ }).click();
+  await expect(page.getByRole('heading', { name: 'Giỏ hàng của bạn đang trống' })).toBeVisible();
+  await expect(summary).toHaveCount(0);
 });
 
 test('authentication ignores an external checkout return target', async ({ page, baseURL }) => {
@@ -524,6 +570,7 @@ test('customer logs in, adds a SKU and receives one order for simultaneous check
   await page.getByLabel('Tỉnh / thành phố').selectOption({ label: 'Hồ Chí Minh' });
   await page.getByLabel('Phường / xã').fill('Phường kiểm thử');
   await page.getByLabel('Số nhà, tên đường').fill('1 Đường kiểm thử');
+  await page.getByLabel('Phương thức giao hàng').selectOption({ label: 'Giao nội thành' });
   await page.getByRole('button', { name: 'Kiểm tra đơn hàng' }).click();
 
   let submissions;

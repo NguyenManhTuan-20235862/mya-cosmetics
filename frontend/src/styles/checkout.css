@@ -18,7 +18,7 @@ html:has(#checkout-summary:target) { scroll-behavior: auto; }
 .checkout-field input, .checkout-field textarea, .receiver-fields .checkout-field select { display: block; width: 100%; background: white; border: 1px solid var(--line); border-radius: 0; padding: 13px 14px; color: var(--ink); font: inherit; font-size: 13px; min-height: 48px; }
 .checkout-field textarea { resize: vertical; }
 .checkout-field [aria-invalid=true] { border-color: var(--rose); }
-.field-street, .field-customer_note { grid-column: 1 / -1; }
+.field-street, .field-shipping_method, .field-customer_note { grid-column: 1 / -1; }
 .field-error { color: var(--rose-dark); font-size: 11px; margin: 8px 0 0; }
 .checkout-summary { padding: 28px; background: #faf2f3; border-top: 3px solid var(--rose); min-width: 0; }
 .checkout-item { display: grid; grid-template-columns: 75px minmax(0, 1fr); gap: 16px; padding: 18px 0; border-bottom: 1px solid var(--line); }

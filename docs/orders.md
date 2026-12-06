@@ -24,6 +24,7 @@ Tắt cha sẽ chặn cả sản phẩm trong danh mục con, kể cả giỏ/b�
 
 ## Sửa, hủy và hoàn
 
+- Đơn website ghi nhận phương thức khách chọn và hiển thị trong thông tin nhận hàng và phiếu in. Shop xác nhận cách giao khi liên hệ chốt phí. Đơn cũ hiển thị **Chưa ghi nhận**.
 - Khi đơn Mới: staff/admin được sửa liên hệ; admin có action **Điều chỉnh đơn** để đổi SKU/số lượng/phí giao/giảm tay, bắt buộc lý do. Bấm **Xem tổng tiền mới**, đối chiếu rồi lưu. SKU đã có giữ snapshot giá/tên/ảnh cũ; SKU thêm lấy giá hiện tại. Nếu đơn bị người khác sửa, từ chối lưu form cũ.
 - Ghi chú nội bộ tách khỏi action sửa liên hệ và khỏi phiếu khách, dùng được ở mọi trạng thái.
 - Hủy Mới: cần lý do, không hoàn kho vì chưa trừ. Hủy Đã xác nhận/Đang đóng gói: hoàn đúng lô đã trừ. Không hủy đơn đã gửi đi.

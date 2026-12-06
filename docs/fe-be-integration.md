@@ -69,6 +69,7 @@ Khi API trả lỗi, tra `X-Request-ID` trong access log Nginx và sự kiện L
 
 1. Thêm SKU → giỏ lưu DB. Giỏ guest theo cookie opaque HttpOnly; customer theo user đã xác thực.
 2. Nhập người nhận, chọn tỉnh/thành và nhập phường/xã cùng số nhà, tên đường → **Kiểm tra đơn hàng**. Địa chỉ đã lưu vẫn dùng được với tên tỉnh cũ. Server đọc giá/tồn/coupon thật, không tin giá và user ID từ trình duyệt.
+   - Website yêu cầu chọn **Giao hỏa tốc**, **Giao nội thành** hoặc **Giao tỉnh**. Gửi mã shipping_method cùng yêu cầu quote và tạo đơn; khi đổi phương thức cần kiểm tra lại đơn. API vẫn nhận payload cũ thiếu trường này. Mã không hợp lệ bị từ chối; nhãn lấy từ máy chủ.
 3. Trên mobile, chọn **Xem đơn hàng** để tới tóm tắt. Xem **Tạm tính chưa gồm phí giao hàng** hoặc **Sau giảm giá, chưa gồm phí giao hàng**, rồi chọn **Xác nhận đặt hàng**. Nếu sửa thông tin sau bước kiểm tra, chọn **Kiểm tra đơn hàng** lại.
 4. Khách thấy **Đã nhận yêu cầu đặt hàng** và mã đơn. Shop liên hệ qua số điện thoại nhận hàng để báo phí giao và xác nhận. Đơn `new` xuất hiện trong **Bán hàng → Đơn hàng**. Chưa trừ kho hoặc tiêu lượt coupon.
    Nếu đã cấu hình `SHOP_NEW_ORDER_EMAIL`, Horizon gửi email báo đơn mới cho shop sau khi đơn website được lưu. Email chỉ có mã đơn và liên kết admin. Khách nhận xác nhận và mã đơn trên website.

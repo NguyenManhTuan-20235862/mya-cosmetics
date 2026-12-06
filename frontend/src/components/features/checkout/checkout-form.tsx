@@ -28,6 +28,13 @@ import {
   pendingCheckoutKey,
   sendCheckout,
 } from '@/services/checkout';
+const shippingMethods = [
+  { value: 'express', label: 'Giao hỏa tốc' },
+  { value: 'inner_city', label: 'Giao nội thành' },
+  { value: 'province', label: 'Giao tỉnh' },
+] as const;
+type CheckoutErrors = ReceiverErrors & { shipping_method?: string };
+
 const emptyReceiver: Receiver = {
   receiver_name: '',
   receiver_phone: '',
@@ -85,18 +92,19 @@ export function CheckoutForm() {
   const canUseSavedAddresses = live ? Boolean(user) : demo;
   const router = useRouter();
   const [receiver, setReceiver] = useState<Receiver>(emptyReceiver);
-  const [errors, setErrors] = useState<ReceiverErrors>({});
+  const [errors, setErrors] = useState<CheckoutErrors>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [hasPending, setHasPending] = useState(false);
   const [quote, setQuote] = useState<CheckoutQuote | null>(null);
   const quoteInput = useRef('');
+  const [shippingMethod, setShippingMethod] = useState('');
   const [coupon, setCoupon] = useState('');
   const cartSignature = JSON.stringify(entries);
   const receiverSignature = JSON.stringify(receiver);
   useEffect(() => {
     setQuote(null);
-  }, [cartSignature, receiverSignature, coupon, user?.id]);
+  }, [cartSignature, receiverSignature, shippingMethod, coupon, user?.id]);
   const locked = useRef(false);
   const requestKey = useRef<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -229,9 +237,11 @@ export function CheckoutForm() {
         }
       }
       const validated = validateReceiver(receiver);
-      setErrors(validated.errors);
-      if (Object.keys(validated.errors).length) {
-        setFocusError(Object.keys(validated.errors)[0]);
+      const nextErrors: CheckoutErrors = { ...validated.errors };
+      if (live && !shippingMethod) nextErrors.shipping_method = 'Vui lòng chọn phương thức giao hàng.';
+      setErrors(nextErrors);
+      if (Object.keys(nextErrors).length) {
+        setFocusError(Object.keys(nextErrors)[0]);
         locked.current = false;
         setBusy(false);
         return;
@@ -240,6 +250,7 @@ export function CheckoutForm() {
       if (live) {
         const body = {
           ...validated.value,
+          shipping_method: shippingMethod,
           items: reviewed.map((i) => ({
             variant_id: i.variantId,
             quantity: i.quantity,
@@ -463,6 +474,34 @@ export function CheckoutForm() {
                   )}
                 </div>
               ))}
+              {live && (
+                <div className="checkout-field field-shipping_method">
+                  <label htmlFor="shipping_method">
+                    Phương thức giao hàng <span aria-hidden="true">*</span>
+                  </label>
+                  <select
+                    id="shipping_method"
+                    name="shipping_method"
+                    value={shippingMethod}
+                    required
+                    disabled={busy}
+                    aria-invalid={!!errors.shipping_method}
+                    aria-describedby={errors.shipping_method ? 'shipping-method-error' : undefined}
+                    onChange={(event) => {
+                      setShippingMethod(event.target.value);
+                      setErrors((current) => ({ ...current, shipping_method: undefined }));
+                    }}
+                  >
+                    <option value="">Chọn phương thức giao hàng</option>
+                    {shippingMethods.map((method) => (
+                      <option key={method.value} value={method.value}>{method.label}</option>
+                    ))}
+                  </select>
+                  {errors.shipping_method && (
+                    <p className="field-error" id="shipping-method-error">{errors.shipping_method}</p>
+                  )}
+                </div>
+              )}
               <div className="checkout-field field-customer_note">
                 <label htmlFor="customer_note">
                   Ghi chú <span>(không bắt buộc)</span>
@@ -525,6 +564,12 @@ export function CheckoutForm() {
               {discount > 0 && <div>
                 <dt>Tạm tính</dt>
                 <dd>{formatPrice(quote?.subtotal ?? total)}</dd>
+              </div>}
+              {live && <div>
+                <dt>Phương thức giao hàng</dt>
+                <dd>{quote?.shipping_method_label
+                  ?? shippingMethods.find((method) => method.value === shippingMethod)?.label
+                  ?? 'Chưa chọn'}</dd>
               </div>}
               <div>
                 <dt>Phí giao hàng</dt>

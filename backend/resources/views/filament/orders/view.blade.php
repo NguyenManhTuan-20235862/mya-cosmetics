@@ -67,6 +67,7 @@
     <x-filament::section heading="Thông tin nhận hàng">
         <p>Người nhận: {{ implode(' · ', array_filter([$order->receiver_name, $order->receiver_phone, $order->receiver_email])) }}</p>
         <p>Địa chỉ: {{ implode(', ', array_filter([$order->shipping_address['street'], $order->shipping_address['ward'], $order->shipping_address['district'] ?? null, $order->shipping_address['province']])) }}</p>
+        <p>Phương thức giao khách chọn: {{ $order->shipping_method_label ?? 'Chưa ghi nhận' }}</p>
         @if ($order->customer_note)<p>Ghi chú khách: {{ $order->customer_note }}</p>@endif
         @if ($order->internal_note)<p>Ghi chú nội bộ: {{ $order->internal_note }}</p>@endif
         @if ($order->carrier || $order->tracking_code)
