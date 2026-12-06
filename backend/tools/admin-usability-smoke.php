@@ -24,7 +24,7 @@ try{
     $stock=app(InventoryService::class);$batch=$stock->receive(['variant_id'=>$variant->id,'batch_code'=>'UX-'.$suffix,'expiry_date'=>now()->addYear()->toDateString()],20,$admin->id);
     $orders=app(OrderService::class);
     $order=$orders->create($admin,['idempotency_key'=>(string)Str::uuid(),'receiver_name'=>'UX test','receiver_phone'=>'0900000001','province'=>'Test','ward'=>'Test','street'=>'Test','shipping_fee'=>0,'items'=>[['variant_id'=>$variant->id,'quantity'=>2]]]);
-    $order->forceFill(['shipping_fee_status'=>'pending'])->save();$items=$order->items()->orderBy('id')->get()->toArray();$revision=$orders->revision($order);
+    $order->forceFill(['shipping_fee_status'=>'pending','shipping_method'=>'inner_city','shipping_method_label'=>'Giao nội thành'])->save();$items=$order->items()->orderBy('id')->get()->toArray();$revision=$orders->revision($order);
     $list=Livewire::actingAs($admin)->test(\App\Filament\Resources\OrderResource\Pages\ManageOrders::class);
     $list->set('tableFilters.pending_shipping.isActive',true);
     uxCheck($list->instance()->getFilteredTableQuery()->whereKey($order->id)->exists(),'Pending shipping filter did not find order.');
@@ -73,6 +73,7 @@ try{
     $brand=M\Brand::create(['name'=>'UX brand','slug'=>'ux-brand-'.$suffix,'is_active'=>false]);$product->update(['brand_id'=>$brand->id]);
     $record=ProductResource::getEloquentQuery()->findOrFail($product->id);uxCheck(ProductResource::storefrontStatus($record)==='Thương hiệu đã tắt' && !app(PublicCatalog::class)->available()->whereKey($product->id)->exists(),'Checklist does not match public catalog.');
     $detail=Livewire::actingAs($admin)->test(ViewOrder::class,['record'=>$order->id]);uxCheck(str_contains($detail->html(),'Việc cần làm tiếp theo'),'Order guidance missing.');
+    uxCheck(str_contains($detail->html(),'Giao nội thành'),'Order detail did not show the customer shipping method.');
     $detail->call('mountAction','settleShipping')->set('mountedActions.0.data.shipping_fee',15000)
         ->set('mountedActions.0.data.reason','Chốt phí qua form kiểm thử')->call('callMountedAction');
     uxCheck($detail->instance()->getErrorBag()->isEmpty() && (int)$order->fresh()->total===215000,'Shipping form failed or repriced items.');

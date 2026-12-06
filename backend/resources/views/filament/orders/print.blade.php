@@ -4,6 +4,7 @@
 <p>Mã đơn: {{ $order->order_code }} · {{ \App\Services\OrderService::STATUSES[$order->status] }}</p>
 <p>Người nhận: {{ $order->receiver_name }} · {{ $order->receiver_phone }}</p>
 <p>Địa chỉ: {{ implode(', ', array_filter([$order->shipping_address['street'], $order->shipping_address['ward'], $order->shipping_address['district'] ?? null, $order->shipping_address['province']])) }}</p>
+<p>Phương thức giao: {{ $order->shipping_method_label ?? 'Chưa ghi nhận' }}</p>
 <p>Ghi chú khách: {{ $order->customer_note }}</p><p>Vận đơn: {{ $order->carrier }} {{ $order->tracking_code }}</p>
 @if ($order->status === 'new')<p>Đơn chưa xác nhận; chưa bảo đảm còn hàng.</p>@endif
 <table><thead><tr><th>Hàng mua</th><th>Đơn giá</th><th>SL</th><th>Thành tiền</th></tr></thead><tbody>

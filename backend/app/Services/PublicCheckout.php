@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\InventoryBatch;
 use App\Models\ProductVariant;
 use App\Rules\VietnameseMobileNumber;
+use App\Support\ShippingMethod;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class PublicCheckout
 {
@@ -51,6 +53,10 @@ class PublicCheckout
             'ward' => 'required|string|max:100',
             'street' => 'required|string|max:255',
             'customer_note' => 'nullable|string|max:2000',
+            'shipping_method' => ['sometimes', 'required', Rule::enum(ShippingMethod::class)],
+        ], [
+            'shipping_method.required' => 'Vui lòng chọn phương thức giao hàng.',
+            'shipping_method.enum' => 'Phương thức giao hàng không hợp lệ.',
         ])->validate();
         foreach (['receiver_name', 'receiver_phone', 'receiver_email', 'province', 'district', 'ward', 'street', 'customer_note', 'coupon_code'] as $key) {
             if (isset($data[$key])) {
@@ -110,6 +116,8 @@ class PublicCheckout
             'expires_at' => now()->addMinutes(10)->toIso8601String(),
             'shipping_fee' => null,
             'shipping_fee_status' => 'pending',
+            'shipping_method' => $data['shipping_method'] ?? null,
+            'shipping_method_label' => ShippingMethod::tryFrom($data['shipping_method'] ?? '')?->label(),
             'subtotal' => $quote['subtotal'],
             'discount_amount' => $quote['discount_amount'],
             'total' => $quote['total'],
@@ -150,7 +158,13 @@ class PublicCheckout
             abort_unless(hash_equals($saved['snapshot'], $this->hash($quote)), 409, 'Giá hoặc coupon đã đổi. Hãy tính lại đơn.');
             $u = $this->session->customer($r);
             $service = $this->orders;
-            $order = $service->createQuoted($u, $service->contact($data), $quote, $u?->id, 'pending', (string) Str::uuid(), 'Đặt hàng trên website');
+            $contact = $service->contact($data);
+            if (isset($data['shipping_method'])) {
+                $method = ShippingMethod::from($data['shipping_method']);
+                $contact['shipping_method'] = $method->value;
+                $contact['shipping_method_label'] = $method->label();
+            }
+            $order = $service->createQuoted($u, $contact, $quote, $u?->id, 'pending', (string) Str::uuid(), 'Đặt hàng trên website');
             $this->audit->record($u, 'order.website_created', $order, ['status' => 'new', 'subtotal' => $order->subtotal, 'total' => $order->total]);
             DB::table('checkout_requests')->insert(['principal_hash' => $principal, 'request_key' => $key, 'fingerprint' => $fingerprint, 'order_id' => $order->id, 'created_at' => now(), 'updated_at' => now()]);
             if (! $u) {

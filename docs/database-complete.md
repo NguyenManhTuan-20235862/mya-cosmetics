@@ -8,7 +8,7 @@ Tài liệu hợp nhất nội dung cấu trúc, đối chiếu SQL và hướng
 
 ## 0. Cấu trúc hiện hành sau mốc nền
 
-### Migrations bổ sung từ 13/10 đến 16/11/2026
+### Migrations bổ sung liên quan sau mốc nền
 
 | Migration | Thay đổi |
 |---|---|
@@ -21,6 +21,7 @@ Tài liệu hợp nhất nội dung cấu trúc, đối chiếu SQL và hướng
 | 2026_10_15_000100_extend_banner_placements | FK danh mục, ảnh mobile, alt và CHECK vị trí banner; cột kế thừa tạm thời được bỏ ở migration tiếp theo |
 | 2026_10_16_000100_simplify_banner_visibility | Bỏ starts_at/ends_at/inherit_to_children; unique một banner hoạt động/vị trí hoặc danh mục |
 | 2026_11_16_000100_index_pending_orders_by_phone | Index một phần orders(receiver_phone, created_at) WHERE status='new' cho giới hạn đơn chờ xác nhận mỗi SĐT (chặn ở service, không phải ràng buộc SQL) |
+| 2026_12_06_000100_add_order_shipping_method | Thêm hai cột nullable cho lựa chọn giao hàng. Chạy migration trước khi bật checkout mới. Khi quay lui mã, giữ hai cột để bảo toàn lựa chọn đã lưu. |
 
 ### Các bảng checkout và chống gửi trùng
 
@@ -41,6 +42,7 @@ Các timestamp không có NOT NULL trong migration được phép NULL. ID bigin
 
 | Bảng | Định nghĩa hiện hành bổ sung/thay thế |
 |---|---|
+| orders | shipping_method và shipping_method_label nullable, lưu mã và nhãn tại thời điểm đặt. Cả hai cùng null với đơn cũ hoặc đơn không ghi nhận phương thức; CHECK giới hạn mã và buộc có nhãn khi có mã. |
 | orders | shipping_fee_status varchar(10) NOT NULL DEFAULT 'final', CHECK IN ('pending','final'); checkout website tạo pending, chủ shop chốt trước confirmed |
 | products, brands, product_variants | search_name text NOT NULL DEFAULT ''; trigger tính lower(unaccent(name)); GIN(search_name gin_trgm_ops) |
 | product_variants | search_sku text NOT NULL DEFAULT ''; trigger tính lower(unaccent(sku)); GIN(search_sku gin_trgm_ops) |

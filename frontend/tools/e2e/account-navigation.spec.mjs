@@ -319,6 +319,7 @@ test('populated account, ownership and expired sessions', async ({ page, browser
   await expect(addressPicker.getByRole('option', { name: `${labels[0]} · Mặc định` })).toBeAttached();
   await addressPicker.selectOption(savedAddresses[0].id);
   await expect(main.getByLabel(/Họ và tên người nhận/)).toHaveValue(addressFields.receiver_name);
+  await main.getByLabel('Phương thức giao hàng').selectOption({ label: 'Giao tỉnh' });
   await main.getByRole('button', { name: 'Kiểm tra đơn hàng' }).click();
   await expect(main.getByRole('button', { name: 'Xác nhận đặt hàng' })).toBeVisible();
 
