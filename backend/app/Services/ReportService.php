@@ -37,15 +37,12 @@ class ReportService
         $actor = $this->actor($actor); $f = $this->filters($input);
         // Operational counts describe the current backlog, independent of the financial date range.
         $counts = DB::table('orders')->selectRaw('status, COUNT(*) AS count')->groupBy('status')->pluck('count','status')->all();
-        $contacts = DB::table('contact_messages')->whereIn('status',['new','in_progress']);
-        if (!$actor->isAdmin()) { $contacts->where(fn($q)=>$q->where('assigned_to',$actor->id)->orWhere(fn($q)=>$q->whereNull('assigned_to')->where('status','new'))); }
         $settings = app(SettingsService::class)->read();
         $lowStock = InventoryAlerts::variants()->whereRaw('COALESCE((SELECT SUM(quantity) FROM inventory_batches WHERE variant_id=product_variants.id AND expiry_date >= ? AND quantity > 0),0) <= ?', [InventoryAlerts::today(),$settings['low_stock_threshold']]);
         $expiry = InventoryAlerts::batches()->count();
         $expired = InventoryAlerts::batches()->where('expiry_date', '<', InventoryAlerts::today())->count();
         $result = [
             'counts' => $counts,
-            'contacts' => $contacts->count(),
             'low_stock' => (clone $lowStock)->count(),
             'expiry' => $expiry,
             'stock_chart' => [

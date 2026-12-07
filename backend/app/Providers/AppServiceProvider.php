@@ -7,7 +7,7 @@ class AppServiceProvider extends ServiceProvider {
         \Illuminate\Http\Middleware\TrustProxies::at(config('app.trusted_proxies'));
         foreach([\App\Models\Product::class,\App\Models\ProductVariant::class,\App\Models\ProductImage::class,
             \App\Models\Brand::class,\App\Models\Category::class,\App\Models\InventoryBatch::class,
-            \App\Models\Review::class,\App\Models\Banner::class,\App\Models\Post::class,\App\Models\ShopSetting::class] as $model) {
+            \App\Models\Review::class,\App\Models\Banner::class,\App\Models\ShopSetting::class] as $model) {
             $model::observe(\App\Observers\PublicContentObserver::class);
         }
         // One IPv6 subscriber usually holds a whole /64; count it as one client.
@@ -19,7 +19,7 @@ class AppServiceProvider extends ServiceProvider {
 
             return 'v4:'.$ip;
         };
-        foreach(['storefront'=>60,'checkout-quote'=>15,'storefront-contact'=>5] as $name=>$maximum) {
+        foreach(['storefront'=>60,'checkout-quote'=>15] as $name=>$maximum) {
             \Illuminate\Support\Facades\RateLimiter::for($name,fn($request)=>\Illuminate\Cache\RateLimiting\Limit::perMinute($maximum)->by($client($request)));
         }
         // The shop-wide hourly guest ceiling is enforced in PublicCheckout and counts created orders only,
@@ -55,8 +55,8 @@ class AppServiceProvider extends ServiceProvider {
             \Illuminate\Cache\RateLimiting\Limit::perMinute(10)->by('verify-resend:ip:'.$client($request)),
         ]);
         \Illuminate\Auth\Notifications\ResetPassword::createUrlUsing(fn ($user, string $token) => rtrim(config('app.frontend_url'),'/').'/tai-khoan/dat-lai-mat-khau?token='.urlencode($token).'&email='.urlencode($user->email));
-        foreach ([\App\Models\User::class, \App\Models\ContactMessage::class, \App\Models\Banner::class,
-            \App\Models\Post::class, \App\Models\AuditLog::class, \App\Models\Order::class,
+        foreach ([\App\Models\User::class, \App\Models\Banner::class,
+            \App\Models\AuditLog::class, \App\Models\Order::class,
             \App\Models\Coupon::class, \App\Models\Review::class, \App\Models\Address::class,
             \App\Models\LoyaltyTransaction::class] as $model) {
             \Illuminate\Support\Facades\Gate::policy($model, \App\Policies\AdminPolicy::class);
@@ -67,7 +67,6 @@ class AppServiceProvider extends ServiceProvider {
             \Illuminate\Support\Facades\Gate::policy($model, \App\Policies\CatalogPolicy::class);
         }
         \Illuminate\Support\Facades\Gate::policy(\App\Models\ProductImage::class, \App\Policies\ProductImagePolicy::class);
-        \Illuminate\Support\Facades\Gate::policy(\App\Models\ContactMessage::class, \App\Policies\ContactMessagePolicy::class);
         \Illuminate\Support\Facades\Gate::policy(\App\Models\InventoryMovement::class, \App\Policies\InventoryMovementPolicy::class);
         foreach ([\App\Models\AuditLog::class, \App\Models\OrderStatusHistory::class,
             \App\Models\CouponUsage::class, \App\Models\LoyaltyTransaction::class, \App\Models\ProductReviewStat::class] as $model) {
@@ -88,7 +87,7 @@ class AppServiceProvider extends ServiceProvider {
         });
         foreach ([\App\Models\Brand::class, \App\Models\Category::class, \App\Models\Product::class,
             \App\Models\ProductVariant::class, \App\Models\ProductImage::class, \App\Models\InventoryBatch::class,
-            \App\Models\InventoryMovement::class, \App\Models\ContactMessage::class, \App\Models\Banner::class, \App\Models\Post::class] as $model) {
+            \App\Models\InventoryMovement::class, \App\Models\Banner::class] as $model) {
             $model::observe(\App\Observers\AdminAuditObserver::class);
         }
     }

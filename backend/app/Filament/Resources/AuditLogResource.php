@@ -27,7 +27,6 @@ class AuditLogResource extends AdminResource
             'account.created' => 'Tạo tài khoản', 'account.updated' => 'Sửa tài khoản',
             'account.login' => 'Đăng nhập', 'account.password_changed' => 'Đổi mật khẩu',
             'account.password_reset' => 'Đặt lại mật khẩu', 'account.mfa_enabled' => 'Bật xác thực hai bước', 'account.mfa_disabled' => 'Tắt xác thực hai bước',
-            'contact.contact_viewed' => 'Xem thông tin liên hệ',
             'order.created' => 'Tạo đơn', 'order.website_created' => 'Tạo đơn trên website', 'order.contact_viewed' => 'Xem liên hệ đơn',
             'category-image.seed.created' => 'Thêm ảnh danh mục minh họa',
             'order.shipping_settled' => 'Chốt phí giao hàng',
@@ -37,7 +36,6 @@ class AuditLogResource extends AdminResource
             'settings.updated' => 'Đổi ngưỡng cảnh báo', 'catalog.csv_imported' => 'Nhập nhóm sản phẩm CSV',
             'catalog.csv_completed' => 'Kết quả phiên nhập CSV',
             'coupon.saved' => 'Lưu coupon', 'review.moderated' => 'Duyệt / phản hồi đánh giá',
-            'contact.claimed' => 'Nhận tư vấn', 'contact.processed' => 'Xử lý / phân công tư vấn',
             'report.requested' => 'Yêu cầu xuất CSV', 'report.ready' => 'Hoàn tất xuất CSV',
             'report.downloaded' => 'Tải CSV',
         ][$action] ?? $action;
@@ -72,9 +70,9 @@ class AuditLogResource extends AdminResource
         ])->filters([
             \Filament\Tables\Filters\SelectFilter::make('user')->label('Người thao tác')->relationship('user', 'name')->searchable(),
             \Filament\Tables\Filters\SelectFilter::make('action_group')->label('Nhóm thao tác')
-                ->options(['account' => 'Tài khoản', 'order' => 'Đơn hàng', 'contact' => 'Tư vấn', 'catalog' => 'Nhập CSV', 'settings' => 'Cài đặt', 'coupon' => 'Mã giảm giá', 'review' => 'Đánh giá', 'report' => 'Báo cáo'])
+                ->options(['account' => 'Tài khoản', 'order' => 'Đơn hàng', 'catalog' => 'Nhập CSV', 'settings' => 'Cài đặt', 'coupon' => 'Mã giảm giá', 'review' => 'Đánh giá', 'report' => 'Báo cáo'])
                 ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, function (Builder $query, string $group) {
-                    $prefixes = ['account' => 'account.', 'order' => 'order.', 'contact' => 'contact.', 'catalog' => 'catalog.', 'settings' => 'settings.', 'coupon' => 'coupon.', 'review' => 'review.', 'report' => 'report.'];
+                    $prefixes = ['account' => 'account.', 'order' => 'order.', 'catalog' => 'catalog.', 'settings' => 'settings.', 'coupon' => 'coupon.', 'review' => 'review.', 'report' => 'report.'];
                     if (isset($prefixes[$group])) {
                         $query->where('action', 'like', $prefixes[$group] . '%');
                     }

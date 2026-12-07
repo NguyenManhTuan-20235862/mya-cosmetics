@@ -8,7 +8,6 @@ $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 use App\Models\AuditLog;
 use App\Models\Brand;
 use App\Models\Category;
-use App\Models\ContactMessage;
 use App\Models\InventoryBatch;
 use App\Models\InventoryMovement;
 use App\Models\Product;
@@ -110,7 +109,7 @@ try {
     $staffResponse = $controller($mediaRequest);
     check($staffResponse->getStatusCode() === 200, 'Staff catalog image access denied');
     ob_start(); $staffResponse->sendContent(); ob_end_clean();
-    $privateMedia = \Illuminate\Http\Request::create('/admin/media', 'GET', ['path' => 'posts/private.png']);
+    $privateMedia = \Illuminate\Http\Request::create('/admin/media', 'GET', ['path' => 'banners/private.png']);
     $privateMedia->setUserResolver(fn () => $mediaStaff);
     try { $controller($privateMedia); throw new RuntimeException('Staff opened private content media'); }
     catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) { check($e->getStatusCode() === 403, 'Private media status'); }
@@ -124,21 +123,13 @@ try {
         ->call('callMountedAction');
     check(!$images->instance()->getErrorBag()->isEmpty() && $image->refresh()->variant_id === $variant->id, 'Wrong product image SKU accepted');
 
-    $posts = Livewire::test(\App\Filament\Resources\PostResource\Pages\ManagePost::class);
-    $posts->call('mountAction', 'create')->set('mountedActions.0.data', [
-        'title' => 'Test post', 'slug' => "post-$suffix", 'content' => 'Plain text content',
-        'author_id' => $admin->id, 'is_published' => true,
-    ])->call('callMountedAction');
-    valid($posts, 'post create');
-    check(\App\Models\Post::where('slug', "post-$suffix")->firstOrFail()->published_at !== null, 'Post publish date missing');
-
     $banners = Livewire::test(\App\Filament\Resources\BannerResource\Pages\ManageBanner::class);
     $banners->call('mountAction', 'create')->set('mountedActions.0.data.title', 'Test banner')
         ->set('mountedActions.0.data.image_path', [\Illuminate\Http\UploadedFile::fake()->image("banner-$suffix.png", 8, 8)])
         ->call('callMountedAction');
     valid($banners, 'banner create');
     check(\App\Models\Banner::where('title', 'Test banner')->exists(), 'Banner missing');
-    echo "PASS: real image upload to private S3, authenticated media stream, cross-product SKU validation, post and banner forms\n";
+    echo "PASS: real image upload to private S3, authenticated media stream, cross-product SKU validation, banner form\n";
 
     $batches = Livewire::test(\App\Filament\Resources\InventoryBatchResource\Pages\ManageInventoryBatch::class);
     $batches->call('mountAction', 'create')->set('mountedActions.0.data', [
@@ -182,17 +173,7 @@ try {
     catch (LogicException) {}
     echo "PASS: receipt and export via Filament, stock and ledger stay consistent, invalid moves roll back\n";
 
-    $message = ContactMessage::create(['name' => 'Customer', 'email' => 'customer@example.test', 'message' => 'Please advise',
-        'product_id' => $product->id, 'variant_id' => $variant->id, 'status' => 'new']);
-    $contacts = Livewire::test(\App\Filament\Resources\ContactMessageResource\Pages\ManageContactMessage::class);
-    $contacts->call('mountAction', 'edit', [], ['table' => true, 'recordKey' => $message->id])->set('mountedActions.0.data.status', 'resolved')
-        ->set('mountedActions.0.data.assigned_to', $admin->id)->set('mountedActions.0.data.name', 'Tampered')
-        ->call('callMountedAction');
-    valid($contacts, 'consultation edit');
-    check($message->refresh()->name === 'Customer' && $message->status === 'resolved' && $message->handled_at !== null, 'Consultation processing failed');
     check(AuditLog::where('entity_id', $product->id)->where('action', 'updated')->exists(), 'Missing admin audit');
-    $log = AuditLog::where('entity', 'contact_messages')->where('entity_id', (string) $message->id)->firstOrFail();
-    check(!array_key_exists('name', $log->changes) && !array_key_exists('email', $log->changes) && !array_key_exists('message', $log->changes), 'Audit leaked contact data');
 
     $a = Category::create(['name' => 'A', 'slug' => "a-$suffix", 'sort_order' => 0, 'is_active' => true]);
     $b = Category::create(['name' => 'B', 'slug' => "b-$suffix", 'parent_id' => $a->id, 'sort_order' => 0, 'is_active' => true]);
@@ -210,7 +191,7 @@ try {
                 \App\Filament\Resources\ProductResource::class, \App\Filament\Resources\InventoryBatchResource::class,
                 \App\Filament\Resources\InventoryMovementResource::class,
                 \App\Filament\Resources\OrderResource::class,
-                \App\Filament\Resources\ReviewResource::class, \App\Filament\Resources\ContactMessageResource::class,
+                \App\Filament\Resources\ReviewResource::class,
             ], true);
             $creatable = $role === 'staff' && in_array($resource, [\App\Filament\Resources\OrderResource::class, \App\Filament\Resources\InventoryBatchResource::class], true);
             check($resource::canViewAny() === $readable && $resource::canCreate() === $creatable, "$role resource access");
@@ -219,7 +200,7 @@ try {
     $inactive = clone $admin; $inactive->is_active = false;
     Livewire::actingAs($inactive);
     check(!\App\Filament\Resources\ProductResource::canViewAny(), 'Inactive admin access');
-    echo "PASS: consultation processing, immutable customer details, audit redaction, category cycles, selective staff read access\n";
+    echo "PASS: admin audit, category cycles, selective staff read access\n";
 } catch (Throwable $exception) {
     $failure = $exception;
     fwrite(STDERR, get_class($exception) . ': ' . $exception->getMessage() . "\n" . $exception->getTraceAsString() . "\n");

@@ -27,9 +27,6 @@ class User extends Authenticatable implements FilamentUser, \Illuminate\Contract
     public function isStaff(): bool { return $this->role === 'staff' && $this->is_active; }
     public function isBackoffice(): bool { return $this->isAdmin() || $this->isStaff(); }
     public function canAccessPanel(Panel $panel): bool { return $panel->getId() === 'admin' && $this->isBackoffice(); }
-    public function contactMessages(): \Illuminate\Database\Eloquent\Relations\HasMany { return $this->hasMany(ContactMessage::class); }
-    public function assignedMessages(): \Illuminate\Database\Eloquent\Relations\HasMany { return $this->hasMany(ContactMessage::class, 'assigned_to'); }
-    public function posts(): \Illuminate\Database\Eloquent\Relations\HasMany { return $this->hasMany(Post::class, 'author_id'); }
     public function inventoryMovements(): \Illuminate\Database\Eloquent\Relations\HasMany { return $this->hasMany(InventoryMovement::class, 'created_by'); }
     public function auditLogs(): \Illuminate\Database\Eloquent\Relations\HasMany { return $this->hasMany(AuditLog::class); }
     public function addresses(): \Illuminate\Database\Eloquent\Relations\HasMany { return $this->hasMany(Address::class); }

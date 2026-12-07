@@ -211,7 +211,7 @@ class PublicCheckout
             ->where('created_at', '>=', now()->subDay())
             ->count();
         if ($pending >= (int) config('shop.pending_orders_per_phone')) {
-            $this->orders->invalid('Số điện thoại này đã có nhiều đơn đang chờ shop xác nhận. Shop sẽ liên hệ lại; nếu cần gấp, hãy gửi yêu cầu tư vấn.', 'receiver_phone');
+            $this->orders->invalid('Số điện thoại này đã có nhiều đơn đang chờ shop xác nhận. Vui lòng chờ shop liên hệ xác nhận các đơn đã gửi.', 'receiver_phone');
         }
     }
 

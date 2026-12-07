@@ -10,7 +10,7 @@ DemoContext::guard();
 function demoAssert(bool $ok,string $why):void{if(!$ok)throw new RuntimeException($why);}
 if(in_array('--repeat',$argv,true)){
     // Compare hashes without printing customer/order contents or password hashes.
-    $tables=['users','addresses','brands','categories','products','product_variants','product_images','inventory_batches','inventory_movements','orders','order_items','order_status_history','coupons','coupon_usages','reviews','posts','banners','contact_messages','carts','cart_items','wishlists','audit_logs','guest_order_access','shop_settings'];
+    $tables=['users','addresses','brands','categories','products','product_variants','product_images','inventory_batches','inventory_movements','orders','order_items','order_status_history','coupons','coupon_usages','reviews','banners','carts','cart_items','wishlists','audit_logs','guest_order_access','shop_settings'];
     $snapshot=function()use($tables){$hashes=[];foreach($tables as $table){$rows=DB::table($table)->get()->map(fn($r)=>json_encode($r,JSON_THROW_ON_ERROR))->sort()->values()->all();$hashes[$table]=hash('sha256',json_encode($rows));}return $hashes;};
     $before=$snapshot();$exit=\Illuminate\Support\Facades\Artisan::call('db:seed',['--class'=>\Database\Seeders\Demo\DemoDatabaseSeeder::class,'--force'=>true]);
     demoAssert($exit===0,'Repeated seeder failed');demoAssert($before===$snapshot(),'Repeat changed existing DB data or added duplicate rows');
@@ -19,7 +19,7 @@ if(in_array('--repeat',$argv,true)){
 $records=M\AuditLog::where('action','demo.seed.created')->get();$ids=[];
 foreach($records as $r){if(str_starts_with($r->changes['scope']??'',DemoContext::VERSION.':'))$ids[$r->entity][]=$r->entity_id;}
 foreach($ids as &$list)$list=array_values(array_unique($list));unset($list);
-$expected=['users'=>23,'brands'=>8,'categories'=>12,'products'=>36,'product_images'=>100,'inventory_batches'=>120,'banners'=>4,'posts'=>15,'coupons'=>8,'orders'=>61,'reviews'=>24,'contact_messages'=>20,'addresses'=>30,'carts'=>10];$counts=[];
+$expected=['users'=>23,'brands'=>8,'categories'=>12,'products'=>36,'product_images'=>100,'inventory_batches'=>120,'banners'=>4,'coupons'=>8,'orders'=>61,'reviews'=>24,'addresses'=>30,'carts'=>10];$counts=[];
 foreach($expected as $table=>$n){$counts[$table]=DB::table($table)->whereIn('id',$ids[$table]??[])->count();demoAssert($counts[$table]===$n,"Default fixture count mismatch: $table (expected $n, got {$counts[$table]}).");}
 $variants=M\ProductVariant::whereIn('product_id',$ids['products'])->get();$counts['variants']=$variants->count();demoAssert($counts['variants']===90,'SKU count');
 $orders=M\Order::whereIn('id',$ids['orders'])->with(['items','statusHistory','user'])->get();

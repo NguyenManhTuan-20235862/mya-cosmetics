@@ -59,9 +59,7 @@ try {
         $batch = DB::table('inventory_batches')->insertGetId($batchData);
         $user = DB::table('users')->insertGetId(['name'=>'Test user','email'=>'integrity@example.test','password'=>'temporary-unused','role'=>'staff']);
         $movement = DB::table('inventory_movements')->insertGetId(['batch_id'=>$batch,'change_qty'=>5,'reason'=>'import','created_by'=>$user,'operation_key'=>'integrity-import']);
-        $message = DB::table('contact_messages')->insertGetId(['name'=>'Test','email'=>'test@example.test','message'=>'Test','product_id'=>$product,'variant_id'=>$variant,'user_id'=>$user,'assigned_to'=>$user]);
         $image = DB::table('product_images')->insertGetId(['product_id'=>$product,'variant_id'=>$variant,'storage_path'=>'products/integrity.png']);
-        $post = DB::table('posts')->insertGetId(['title'=>'Test','slug'=>'integrity-post','content'=>'Test','author_id'=>$user]);
         $audit = DB::table('audit_logs')->insertGetId(['user_id'=>$user,'action'=>'test','entity'=>'test','entity_id'=>'test']);
         $banner = DB::table('banners')->insertGetId(['image_path'=>'banners/test.png']);
         $missingUuid = '00000000-0000-4000-8000-000000000000';
@@ -72,7 +70,6 @@ try {
             ['product slug duplicate',fn()=>DB::table('products')->insert(['name'=>'Another','slug'=>'integrity-product']), '23505'],
             ['SKU duplicate',fn()=>DB::table('product_variants')->insert($variantData), '23505'],
             ['batch code duplicate per SKU',fn()=>DB::table('inventory_batches')->insert($batchData), '23505'],
-            ['post slug duplicate',fn()=>DB::table('posts')->insert(['title'=>'Other','slug'=>'integrity-post','content'=>'Test']), '23505'],
             ['category self parent',fn()=>DB::table('categories')->where('id',$category)->update(['parent_id'=>$category]), '23514'],
             ['category negative order',fn()=>DB::table('categories')->where('id',$category)->update(['sort_order'=>-1]), '23514'],
             ['image negative order',fn()=>DB::table('product_images')->where('id',$image)->update(['sort_order'=>-1]), '23514'],
@@ -88,27 +85,19 @@ try {
             ['negative import',fn()=>DB::table('inventory_movements')->insert(['batch_id'=>$batch,'change_qty'=>-1,'reason'=>'import','operation_key'=>'invalid-move']), '23514'],
             ['negative return',fn()=>DB::table('inventory_movements')->insert(['batch_id'=>$batch,'change_qty'=>-1,'reason'=>'return','operation_key'=>'invalid-move']), '23514'],
             ['positive export',fn()=>DB::table('inventory_movements')->insert(['batch_id'=>$batch,'change_qty'=>1,'reason'=>'export','operation_key'=>'invalid-move']), '23514'],
-            ['unknown contact status',fn()=>DB::table('contact_messages')->where('id',$message)->update(['status'=>'unknown']), '23514'],
-            ['empty customer name',fn()=>DB::table('contact_messages')->where('id',$message)->update(['name'=>'   ']), '23514'],
-            ['empty message',fn()=>DB::table('contact_messages')->where('id',$message)->update(['message'=>'   ']), '23514'],
             ['negative banner order',fn()=>DB::table('banners')->where('id',$banner)->update(['sort_order'=>-1]), '23514'],
             ['banner category requires target',fn()=>DB::table('banners')->where('id',$banner)->update(['position'=>'category','category_id'=>null]), '23514'],
             ['missing product brand',fn()=>DB::table('products')->where('id',$product)->update(['brand_id'=>-1]), '23503'],
             ['missing variant product',fn()=>DB::table('product_variants')->where('id',$variant)->update(['product_id'=>$missingUuid]), '23503'],
             ['missing batch variant',fn()=>DB::table('inventory_batches')->where('id',$batch)->update(['variant_id'=>$missingUuid]), '23503'],
             ['missing movement batch',fn()=>DB::table('inventory_movements')->where('id',$movement)->update(['batch_id'=>$missingUuid]), '23503'],
-            ['missing contact assignee',fn()=>DB::table('contact_messages')->where('id',$message)->update(['assigned_to'=>-1]), '23503'],
             ['delete used brand',fn()=>DB::table('brands')->where('id',$brand)->delete(), '23503'],
             ['delete used category',fn()=>DB::table('categories')->where('id',$category)->delete(), '23503'],
             ['delete variant with inventory',fn()=>DB::table('product_variants')->where('id',$variant)->delete(), '23503'],
-            ['delete product with consultations',fn()=>DB::table('products')->where('id',$product)->delete(), '23503'],
         ];
         foreach ($cases as [$label,$operation,$state]) { rejectsWrite($label,$operation,$state); }
 
         DB::table('users')->where('id',$user)->delete();
-        $contact = DB::table('contact_messages')->where('id',$message)->first();
-        ensure($contact && $contact->user_id === null && $contact->assigned_to === null, 'User deletion lost consultation');
-        ensure(DB::table('posts')->where('id',$post)->exists() && DB::table('posts')->where('id',$post)->value('author_id') === null, 'User deletion lost post');
         ensure(DB::table('audit_logs')->where('id',$audit)->exists() && DB::table('audit_logs')->where('id',$audit)->value('user_id') === null, 'User deletion lost audit');
         ensure(DB::table('inventory_movements')->where('id',$movement)->exists() && DB::table('inventory_movements')->where('id',$movement)->value('created_by') === null, 'User deletion lost ledger');
         $parent = DB::table('categories')->insertGetId(['name'=>'Parent','slug'=>'integrity-parent']);
@@ -136,10 +125,7 @@ try {
         $a = DB::table('categories')->insertGetId(['name'=>'A','slug'=>'raw-a']);
         $b = DB::table('categories')->insertGetId(['name'=>'B','slug'=>'raw-b','parent_id'=>$a]);
         DB::table('categories')->where('id',$a)->update(['parent_id'=>$b]);
-        $customer = DB::table('users')->insertGetId(['name'=>'Raw customer','email'=>'raw@example.test','password'=>'unused','role'=>'customer']);
-        DB::table('contact_messages')->insert(['name'=>'Raw','phone'=>'0900000000','message'=>'Raw',
-            'status'=>'resolved','handled_at'=>null,'assigned_to'=>$customer]);
-        echo "LIMIT: raw SQL can create a product without SKU, stock/ledger mismatch, edit/delete movements, category cycles, and inconsistent consultation processing; these rules currently rely on application code\n";
+        echo "LIMIT: raw SQL can create a product without SKU, stock/ledger mismatch, edit/delete movements and category cycles; these rules currently rely on application code\n";
     } finally { DB::rollBack(); }
 
     $service = app(InventoryService::class);

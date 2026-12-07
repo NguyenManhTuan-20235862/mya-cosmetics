@@ -11,6 +11,6 @@ class PublicContentObserver
     private function invalidate(Model $model): void
     {
         if($model instanceof \App\Models\ShopSetting)\Illuminate\Support\Facades\DB::afterCommit(fn()=>app(\App\Services\SettingsService::class)->forget());
-        app(PublicContentCache::class)->invalidate($model instanceof \App\Models\Post ? 'posts' : 'catalog');
+        app(PublicContentCache::class)->invalidate('catalog');
     }
 }

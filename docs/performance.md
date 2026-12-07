@@ -239,7 +239,7 @@ SQL đang nhanh trên catalog nhỏ; phần độ trễ chủ yếu nằm ngoài
 
 | Nhóm | Việc cần làm | Cách chấp nhận |
 |---|---|---|
-| Image optimization | Kiểm đủ banner desktop/mobile, ảnh sản phẩm/biến thể, danh mục, bài viết và zoom; `sizes` theo kích thước render; kiểm srcset, DPR và đường MinIO/R2 | Browser tải đúng biến thể ảnh; ảnh chính không bị lazy nhầm; ảnh dưới màn hình không tranh ưu tiên; không đổi ảnh cũ hàng loạt |
+| Image optimization | Kiểm đủ banner desktop/mobile, ảnh sản phẩm/biến thể, danh mục và zoom; `sizes` theo kích thước render; kiểm srcset, DPR và đường MinIO/R2 | Browser tải đúng biến thể ảnh; ảnh chính không bị lazy nhầm; ảnh dưới màn hình không tranh ưu tiên; không đổi ảnh cũ hàng loạt |
 | Image cache | Kiểm MISS/HIT, object key mới khi thay ảnh, resize/upload hiện có và bộ nhớ/CPU optimizer | So sánh vài ảnh thật trong dự án, không suy tỷ lệ nén từ một mẫu; không làm lộ ảnh riêng tư |
 | Font loading | Kiểm font/subset/weight thực sự dùng và preload 71,4 KiB hiện tại; chỉ giảm preload/weight nếu không đổi thiết kế và kết quả tốt hơn | Tiếng Việt có dấu đúng, không tải font trùng, không xuất hiện dịch chuyển layout rõ rệt |
 | JS bundle | Đối chiếu build manifest và Network; giữ preview ngoài live, kiểm import/libraries và Client Component có thể thu nhỏ phạm vi | JS không tăng ngoài ngân sách được giải thích; không thêm library chỉ để phân tích bundle |
@@ -311,11 +311,11 @@ Giữ dữ liệu local và `.env`; không seed demo, reset DB/Redis, xóa volum
 | CSRF | Dùng lại token hiện có, gộp handshake song song; 419 làm mới token và retry đúng một lần với cùng body/request key. |
 | Production | Next standalone, Composer optimize-autoloader hiện có; OPcache không kiểm timestamp source immutable, 192 MB/20.000 files. Nginx nén và cache CSS/JS/SVG admin một giờ. |
 
-GIF giữ nguyên để không mất animation; WebP/AVIF upload giữ nguyên vì GD hiện có chỉ encode JPEG/PNG. Ảnh cũ không bị sửa hàng loạt: Next Image vẫn thu nhỏ/chuyển WebP khi phục vụ. Proxy local chỉ có products/, banners/, posts/; không có route cho reviews/ hoặc exports/. Production dùng domain R2/S3 trong NEXT_PUBLIC_STORAGE_URL.
+GIF giữ nguyên để không mất animation; WebP/AVIF upload giữ nguyên vì GD hiện có chỉ encode JPEG/PNG. Ảnh cũ không bị sửa hàng loạt: Next Image vẫn thu nhỏ/chuyển WebP khi phục vụ. Proxy local chỉ có products/, banners/, categories/; không có route cho reviews/ hoặc exports/. Production dùng domain R2/S3 trong NEXT_PUBLIC_STORAGE_URL.
 
 ### Cache và dữ liệu đúng thời điểm
 
-Observer cho sản phẩm, SKU, ảnh, danh mục, thương hiệu, lô kho, banner, review và cài đặt làm đổi version catalog sau commit. Bài viết dùng scope posts riêng. Nhập/xuất kho và import CSV hiện đi qua Eloquent nên được cập nhật. Cache có TTL 30 giây; ngày Việt Nam nằm trong key để tồn hết hạn không đi qua mốc nửa đêm. Banner hiện bật/tắt thủ công, không còn lịch bắt đầu/kết thúc; xem [quản lý banner](banner-management.md).
+Observer cho sản phẩm, SKU, ảnh, danh mục, thương hiệu, lô kho, banner, review và cài đặt làm đổi version catalog sau commit. Nhập/xuất kho và import CSV hiện đi qua Eloquent nên được cập nhật. Cache có TTL 30 giây; ngày Việt Nam nằm trong key để tồn hết hạn không đi qua mốc nửa đêm. Banner hiện bật/tắt thủ công, không còn lịch bắt đầu/kết thúc; xem [quản lý banner](banner-management.md).
 
 Request đang dựng cache cũ chỉ ghi vào version cũ. Rollback không đổi version và không đưa dữ liệu chưa commit vào Redis. Khi sửa query builder/SQL trực tiếp trong tương lai, cần gọi invalidation sau commit nếu muốn thấy ngay; model observer không chạy cho SQL trực tiếp.
 

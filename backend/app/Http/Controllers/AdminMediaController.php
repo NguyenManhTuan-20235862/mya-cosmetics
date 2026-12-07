@@ -10,7 +10,7 @@ class AdminMediaController
     {
         abort_unless($request->user()?->isBackoffice(), 403);
         $path = $request->query('path');
-        abort_unless(is_string($path) && preg_match('#^(brands|products|banners|posts|categories)/[a-zA-Z0-9/_\\-.]+$#D', $path) && !str_contains($path, '..'), 404);
+        abort_unless(is_string($path) && preg_match('#^(brands|products|banners|categories)/[a-zA-Z0-9/_\\-.]+$#D', $path) && !str_contains($path, '..'), 404);
         if (!$request->user()->isAdmin()) {
             abort_unless((str_starts_with($path, 'brands/') && \App\Models\Brand::where('logo_path', $path)->exists()) ||
                 (str_starts_with($path, 'products/') && \App\Models\ProductImage::where('storage_path', $path)->exists()) ||

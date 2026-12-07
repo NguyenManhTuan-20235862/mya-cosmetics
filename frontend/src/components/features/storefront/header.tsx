@@ -25,7 +25,7 @@ export function Header({ compactMobile = false }: { compactMobile?: boolean }) {
   useEffect(()=>{if(data.source!=='live' || !searchText.trim())return;const controller=new AbortController();const timer=setTimeout(()=>{setSearchLoading(true);setSearchError('');api<{data:PublicProduct[]}>('products?q='+encodeURIComponent(searchText.trim())+'&per_page=5',{signal:controller.signal}).then(r=>{if(!controller.signal.aborted)setRemote(r.data.map(adaptProduct));}).catch(e=>{if(!controller.signal.aborted)setSearchError(e.message);}).finally(()=>{if(!controller.signal.aborted)setSearchLoading(false);});},250);return()=>{clearTimeout(timer);controller.abort();};},[searchText,data.source]);
   const suggestions = data.source==='live' ? remote : data.products.filter(p => p.is_active && p.variants.some(v => v.is_active) && matchesProduct(p, searchText)).slice(0, 5);
   return <>
-    <div className="announcement"><Link href="/lien-he">Cần chọn sản phẩm? Tư vấn cùng Mya <span aria-hidden="true">↗</span></Link></div>
+    <div className="announcement"><Link href="/chinh-sach-giao-hang">Xem chính sách giao hàng <span aria-hidden="true">↗</span></Link></div>
     <header className={compactMobile ? 'site-header site-header--compact-mobile' : 'site-header'}><div className="container header-main">
       {!compactMobile && <button type="button" className="icon-button menu-toggle" aria-label="Mở danh mục" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(true)}><Icon name="menu" /></button>}
       <Link href="/" className="wordmark" aria-label="Mya Cosmetics, trang chủ">mya<span>.</span><small>COSMETICS</small></Link>

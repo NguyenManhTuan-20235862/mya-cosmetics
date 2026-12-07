@@ -6,6 +6,6 @@ export function mediaUrl(src:string):string {
     const url=new URL(src);const prefix=base.pathname.replace(/\/$/,'')+'/';
     if(url.origin!==base.origin || !url.pathname.startsWith(prefix))return src;
     const path=url.pathname.slice(prefix.length);
-    return /^(products|banners|posts|categories)\//.test(path) && !path.includes('..') ? '/media/'+path : src;
+    return /^(products|banners|categories)\//.test(path) && !path.includes('..') ? '/media/'+path : src;
   }catch{return src;}
 }

@@ -39,16 +39,16 @@ database-integrity.php từ chối chạy nếu DB_DATABASE không có đúng m�
 | Nhóm | Kiểm tra |
 |---|---|
 | Migrations | Khởi tạo DB trống, seed admin, rollback/reapply 4 migrations commerce mới nhất và bảo toàn admin |
-| Unique | Email không phân biệt hoa thường; tên/slug thương hiệu; slug danh mục, sản phẩm, bài viết; SKU; mã lô trong cùng SKU |
+| Unique | Email không phân biệt hoa thường; tên/slug thương hiệu; slug danh mục, sản phẩm; SKU; mã lô trong cùng SKU |
 | CHECK / NOT NULL | Giá, giá vốn, giá nhập, khối lượng, thứ tự, số lượng, ngày sản xuất/hạn dùng, lịch banner, trạng thái, liên hệ rỗng, ngày xuất bản |
 | Kiểu dữ liệu | Giá vượt NUMERIC(12,0), JSONB phải là object |
-| Khóa ngoại | Không tham chiếu bản ghi không tồn tại; SKU trong ảnh/tư vấn phải thuộc đúng sản phẩm |
-| Xóa RESTRICT | Không xóa thương hiệu/danh mục đang dùng, variant có kho, lô có lịch sử, sản phẩm có tư vấn |
-| Xóa CASCADE / SET NULL | Xóa sản phẩm chưa có dữ liệu cần giữ sẽ xóa SKU/ảnh; xóa variant giữ ảnh/tư vấn chung; xóa user giữ bài viết/tư vấn/audit/lịch sử; xóa danh mục cha giữ danh mục con |
+| Khóa ngoại | Không tham chiếu bản ghi không tồn tại; SKU trong ảnh phải thuộc đúng sản phẩm |
+| Xóa RESTRICT | Không xóa thương hiệu/danh mục đang dùng, variant có kho, lô có lịch sử |
+| Xóa CASCADE / SET NULL | Xóa sản phẩm chưa có dữ liệu cần giữ sẽ xóa SKU/ảnh; xóa variant giữ ảnh chung; xóa user giữ audit/lịch sử; xóa danh mục cha giữ danh mục con |
 | Transaction kho | Cố tình làm bước ghi movement thất bại bằng FK người thực hiện không tồn tại: tồn kho đã cập nhật phải được rollback |
 | Cạnh tranh thiếu tồn | Tồn 5, hai kết nối cùng xuất 4: chỉ một được ghi, một bị từ chối, tồn cuối và tổng ledger cùng bằng 1 |
 | Cạnh tranh đủ tồn | Tồn 5, hai kết nối cùng xuất 2: cả hai được ghi, không mất cập nhật, tồn cuối và tổng ledger cùng bằng 1 |
-| Audit dữ liệu hiện có | Constraint/index chưa hợp lệ; lệch tồn/ledger; sản phẩm không SKU; ảnh/tư vấn gắn sai SKU; vòng lặp danh mục; người xử lý không hợp lệ cho yêu cầu đang mở; handled_at lệch trạng thái |
+| Audit dữ liệu hiện có | Constraint/index chưa hợp lệ; lệch tồn/ledger; sản phẩm không SKU; ảnh gắn sai SKU; vòng lặp danh mục |
 
 Hai worker là hai tiến trình PHP riêng. Tiến trình kiểm tra giữ khóa lô rồi đợi pg_stat_activity xác nhận cả hai worker đang đợi khóa trước khi thả khóa; không dùng hai lời gọi tuần tự để giả lập cạnh tranh. Worker đặt timeout và báo COMMITTED/REJECTED. Xem [cơ chế khóa hàng PostgreSQL 16](https://www.postgresql.org/docs/16/explicit-locking.html).
 
@@ -61,13 +61,11 @@ DB đang bảo vệ các ràng buộc được khai báo bằng unique/FK/CHECK/
 - Có thể tạo sản phẩm chưa có SKU.
 - Có thể tạo vòng lặp danh mục qua nhiều cấp.
 - Có thể sửa quantity hoặc thêm/sửa/xóa movement độc lập, gây lệch tồn kho và lịch sử. Model chỉ đọc và service transaction không ngăn được SQL trực tiếp.
-- Có thể phân công tư vấn cho customer hoặc ghi status/handled_at không đồng bộ.
 
 Suite tạo các tình huống này bằng SQL trong transaction rồi rollback để xác nhận giới hạn, không coi chúng là ràng buộc DB đã có. Luồng tạo sản phẩm và xử lý kho qua admin đã có kiểm thử riêng ở tools/admin-smoke.php.
 
 Nếu yêu cầu toàn bộ quy tắc phải được PostgreSQL bảo vệ kể cả khi ghi SQL trực tiếp, cần một bước hardening riêng: thiết kế trigger/constraint phù hợp, kiểm tra cây danh mục đồng thời, và giới hạn quyền ghi bảng lịch sử. Không tự thêm trigger hoặc đổi schema trong lần kiểm thử này.
 
-Audit phân công tư vấn chỉ kiểm tra yêu cầu đang mở; user nghỉ việc hoặc đổi role không được làm mất người xử lý trong lịch sử đã đóng.
 
 ## Kết quả commerce đã ghi nhận ngày 11/10/2026
 

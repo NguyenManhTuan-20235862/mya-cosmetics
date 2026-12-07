@@ -605,3 +605,22 @@ test('customer logs in, adds a SKU and receives one order for simultaneous check
   expect(history.meta.total).toBe(1);
   expect(history.data[0].id).toBe(submissions[0].id);
 });
+
+
+test('retired articles and consultation are unavailable while store policies remain accessible', async ({ page }) => {
+  await isolateCatalogGuest(page);
+  await page.goto('/gioi-thieu');
+  await expect(page.getByRole('link', { name: /xem chính sách giao hàng/i })).toBeVisible();
+  await expect(page.locator('a[href^="/bai-viet"], a[href^="/lien-he"]')).toHaveCount(0);
+
+  for (const path of ['/bai-viet', '/bai-viet/previous-article', '/lien-he']) {
+    expect((await page.goto(path))?.status()).toBe(404);
+  }
+  for (const [path, title] of [
+    ['/chinh-sach-giao-hang', 'Chính sách giao hàng'],
+    ['/chinh-sach-doi-tra', 'Chính sách đổi trả'],
+  ]) {
+    expect((await page.goto(path))?.status()).toBe(200);
+    await expect(page.getByRole('heading', { name: title, exact: true, level: 1 })).toBeVisible();
+  }
+});

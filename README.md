@@ -1,6 +1,6 @@
 # Mya Cosmetics
 
-Laravel 13 / PHP 8.3, Filament 5 / Livewire 4, Sanctum, Horizon; Next.js App Router / TypeScript / Tailwind / ESLint. Website dùng API và dữ liệu thật cho catalog, giỏ, checkout không thanh toán, tài khoản, wishlist, bài viết, tư vấn và đánh giá. Quản trị có đơn hàng, kho FEFO, mã giảm giá, báo cáo/CSV và phân quyền admin/staff. Điểm thưởng, OAuth và Meilisearch chưa bật. Bắt đầu từ [mục lục tài liệu](docs/README.md), [hướng dẫn chủ shop](docs/admin-usability.md) hoặc [tích hợp FE–BE](docs/fe-be-integration.md).
+Laravel 13 / PHP 8.3, Filament 5 / Livewire 4, Sanctum, Horizon; Next.js App Router / TypeScript / Tailwind / ESLint. Website dùng API và dữ liệu thật cho catalog, giỏ, checkout không thanh toán, tài khoản, wishlist và đánh giá. Quản trị có đơn hàng, kho FEFO, mã giảm giá, báo cáo/CSV và phân quyền admin/staff. Điểm thưởng, OAuth và Meilisearch chưa bật. Bắt đầu từ [mục lục tài liệu](docs/README.md), [hướng dẫn chủ shop](docs/admin-usability.md) hoặc [tích hợp FE–BE](docs/fe-be-integration.md).
 
 ## Lần đầu
 
@@ -52,7 +52,7 @@ docker compose exec php php artisan horizon:status
 
 Health trả 200 với `status`, `database`, `redis` là `ok`; lỗi dependency trả 503 và không tiết lộ exception ra response. `/admin` cho admin/staff hoạt động, quyền qua Policy: staff đọc catalog, vận hành đơn và nhập/xuất/hỏng kho; giảm tay/adjust kho chỉ admin. Horizon chỉ admin; chưa đăng nhập/staff/customer nhận 403, kể cả local. Khách đăng ký/đăng nhập bằng session cookie Sanctum qua các endpoint customer; xem hướng dẫn tích hợp.
 
-`make install` gọi `storage:initialize` để tạo bucket ảnh catalog và hai bucket riêng tư cho ảnh review/CSV trên MinIO local. Bucket catalog chỉ cấp anonymous GetObject cho `products/`, `banners/`, `posts/`, `categories/`; không mở cả bucket hoặc cho phép anonymous write. Với local đã cài, sau khi cập nhật code, chạy `docker compose exec -T php php artisan storage:initialize` để tạo bucket review còn thiếu; kiểm kê ảnh cũ trước và không tự sao chép/xóa object. `AWS_URL` là URL công khai, `AWS_ENDPOINT` là URL nội bộ container. Xem [hướng dẫn storage riêng tư](docs/security.md).
+`make install` gọi `storage:initialize` để tạo bucket ảnh catalog và hai bucket riêng tư cho ảnh review/CSV trên MinIO local. Bucket catalog chỉ cấp anonymous GetObject cho `products/`, `banners/`, `categories/`; không mở cả bucket hoặc cho phép anonymous write. Với local đã cài, sau khi cập nhật code, chạy `docker compose exec -T php php artisan storage:initialize` để tạo bucket review còn thiếu; kiểm kê ảnh cũ trước và không tự sao chép/xóa object. `AWS_URL` là URL công khai, `AWS_ENDPOINT` là URL nội bộ container. Xem [hướng dẫn storage riêng tư](docs/security.md).
 
 ## 3. Kiểm tra Next.js
 
@@ -63,11 +63,11 @@ docker compose exec frontend npm run build
 
 Mở http://localhost:3000 để xem shop trang điểm tông rose. Mặc định `STOREFRONT_MODE=live`: catalog/ảnh/tồn lấy DB, giỏ và đơn lưu thật vào admin. DB chưa có hàng thì hiển thị trống; không fallback fixture khi lỗi. Giữ noindex cho đến khi duyệt phát hành. Xem [hướng dẫn tích hợp](docs/fe-be-integration.md). `/health` kiểm tra API; chi tiết DB/Redis chỉ trả cho request có `X-Mya-Storefront-Key`.
 
-`lib/api.ts` dùng API_URL cho server, NEXT_PUBLIC_API_URL cho browser. Các biến NEXT_PUBLIC được chốt lúc build production. remotePatterns chỉ cho hostname/path lấy từ NEXT_PUBLIC_STORAGE_URL; đổi sang URL bucket/domain R2 khi deploy. MinIO local đi qua proxy Next tới STORAGE_INTERNAL_URL để optimizer thu nhỏ/chuyển WebP; chỉ proxy products/, banners/, posts/. Font Việt hóa được Next tải lúc build và phục vụ từ ứng dụng; máy build cần truy cập Google Fonts. Xem [tối ưu hiệu năng và số đo](docs/performance.md).
+`lib/api.ts` dùng API_URL cho server, NEXT_PUBLIC_API_URL cho browser. Các biến NEXT_PUBLIC được chốt lúc build production. remotePatterns chỉ cho hostname/path lấy từ NEXT_PUBLIC_STORAGE_URL; đổi sang URL bucket/domain R2 khi deploy. MinIO local đi qua proxy Next tới STORAGE_INTERNAL_URL để optimizer thu nhỏ/chuyển WebP; chỉ proxy products/, banners/, categories/. Font Việt hóa được Next tải lúc build và phục vụ từ ứng dụng; máy build cần truy cập Google Fonts. Xem [tối ưu hiệu năng và số đo](docs/performance.md).
 
 ## 4. Tiện ích và URL
 
-Nhóm nội dung/hỗ trợ: `/bai-viet`, `/bai-viet/[slug]`, `/gioi-thieu`, `/lien-he`, `/chinh-sach-giao-hang`, `/chinh-sach-doi-tra`. Bài lấy từ Filament đã xuất bản; tư vấn lưu thật. Chính sách và thông tin cửa hàng cần xác nhận trước public.
+Nhóm nội dung/hỗ trợ: `/gioi-thieu`, `/chinh-sach-giao-hang`, `/chinh-sach-doi-tra`. Chính sách và thông tin cửa hàng cần xác nhận trước public.
 
 Khu vực tài khoản tại http://localhost:3000/tai-khoan: xác thực cookie Sanctum, hồ sơ, đổi/quên mật khẩu, đơn hàng của chính khách, địa chỉ và wishlist lưu DB. Dùng browser/profile khác với admin để thử tài khoản khách.
 
@@ -108,7 +108,7 @@ docker compose -f docker-compose.prod.yml exec php php artisan migrate --force
 docker compose -f docker-compose.prod.yml up -d
 ```
 
-Dev seeder không chạy production. Tạo admin bằng `php artisan make:filament-user`, sau đó cấp `role=admin`, `is_active=true` qua SQL có kiểm soát trước khi mở public. Thiết lập TLS, trusted proxies và kiểm tra cookie/CORS theo [hướng dẫn Nginx và HTTPS](docs/security.md#edge-nginx-và-https-trên-vps). Cổng HTTP của ứng dụng chỉ bind loopback. Scheduler đã có trong Compose; TLS và backup VPS cần cấu hình khi deploy.
+Dev seeder không chạy production. Tạo admin bằng `php artisan make:filament-user`, sau đó cấp `role=admin`, `is_active=true` qua SQL có kiểm soát trước khi mở public. Thiết lập TLS, trusted proxies và kiểm tra cookie/CORS theo [hướng dẫn Nginx và HTTPS](docs/security.md#edge-nginx-và-https-trên-vps). Cổng HTTP của ứng dụng chỉ bind loopback. Scheduler đã có trong Compose; TLS và backup VPS cần cấu hình khi deploy. Trước khi áp dụng migration gỡ tư vấn và bài viết, xem [trình tự sao lưu và khôi phục](docs/database-complete.md#go-tu-van-va-bai-viet).
 
 Chọn Horizon thay queue:work vì đã yêu cầu dashboard, không chạy thêm worker trùng. Laravel dùng cấu hình mặc định của framework cho app/cache/session/logging; config riêng chỉ cho phần cần override. Chưa cài Scout/Meilisearch. Công cụ npm/Composer kéo dependency bắc cầu cần thiết của các package đã yêu cầu. MinIO Docker Hub/Quay trả access denied khi kiểm tra, nên Dockerfile build release upstream cố định 2025-04-22 bằng Go (chỉ nằm trong build stage, không thêm thư viện ứng dụng). Release này giữ console quản trị bucket cho local.
 
@@ -128,9 +128,9 @@ Ngày 11/10/2026 đã nâng nền lên Laravel 13.35.0, Filament 5.10.1, Livewir
 
 Các nhóm trang và API đã nối dữ liệu thật. Xem [hướng dẫn tích hợp hiện hành](docs/fe-be-integration.md) để chạy live, đặt đơn vào admin và chốt phí giao hàng.
 
-Giai đoạn 4 đã bật coupon (customer, tiêu lượt confirmed), duyệt đánh giá và nhận/phân công tư vấn cho staff; xem [hướng dẫn](docs/promotions.md). Giai đoạn 5 đã có Dashboard tại `/admin` và báo cáo/CSV tại `/admin/reports`; xem [hướng dẫn](docs/reports.md). Điểm thưởng tạm hoãn theo yêu cầu.
+Giai đoạn 4 đã bật coupon (customer, tiêu lượt confirmed), duyệt đánh giá; xem [hướng dẫn](docs/promotions.md). Giai đoạn 5 đã có Dashboard tại `/admin` và báo cáo/CSV tại `/admin/reports`; xem [hướng dẫn](docs/reports.md). Điểm thưởng tạm hoãn theo yêu cầu.
 
-Giai đoạn 3 đã có Cài đặt, cảnh báo tồn/hạn và nhập CSV tạo mới, staff xem chi tiết catalog/SKU/ảnh. Xem [hướng dẫn catalog](docs/catalog.md). Mốc giai đoạn 3 thêm shop_settings; hiện mã nguồn có 20 migrations, cấu trúc sau áp dụng đủ là 32 bảng/1 view; xem tài liệu DB. Giai đoạn 4 đã bật coupon và thêm review/tư vấn; điểm thưởng hiện tạm hoãn.
+Giai đoạn 3 đã có Cài đặt, cảnh báo tồn/hạn và nhập CSV tạo mới, staff xem chi tiết catalog/SKU/ảnh. Xem [hướng dẫn catalog](docs/catalog.md). Xem [cấu trúc DB hiện hành](docs/database-complete.md).
 
 DB đã bổ sung địa chỉ, giỏ hàng, đơn hàng/chi tiết/lịch sử, coupon/lượt dùng, wishlist, review, điểm thưởng và OAuth theo file SQL gốc; xem [đối chiếu và thiết kế](docs/database-complete.md). Không có phương thức hoặc giao dịch thanh toán, không tích hợp Zalo. Checkout/API và giao diện đã nối dữ liệu thật; xem [hướng dẫn tích hợp](docs/fe-be-integration.md) và [admin hiện có](docs/admin.md). Thêm Meilisearch/Scout khi được duyệt; cấu hình domain, HTTPS, backup PostgreSQL/R2 và CI trước deploy VPS.
 # Bảo mật

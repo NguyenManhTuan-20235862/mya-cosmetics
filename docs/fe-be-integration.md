@@ -13,12 +13,12 @@ Cập nhật ảnh sản phẩm 20/11/2026: `GET products/{slug}` trả thêm `u
 | G2 | Quote server 10 phút, checkout guest/customer, snapshot đơn, phí giao pending, kết quả và quyền đọc đơn |
 | G3 | Đăng ký/login/logout, hồ sơ, đổi/quên/reset mật khẩu, địa chỉ mặc định, lịch sử/chi tiết đơn của chính khách |
 | G4 | Giỏ DB, hợp nhất guest một lần khi login, wishlist theo customer, coupon customer và consume khi confirmed |
-| G5 | Bài đã xuất bản, form tư vấn lưu Filament, review rating/text/ảnh (tối đa 3) từ đơn đã giao và chờ duyệt |
+| G5 | Review rating/text/ảnh (tối đa 3) từ đơn đã giao và chờ duyệt |
 | G6 | Build/TypeScript/lint, kiểm tra transaction/quyền/session/CSRF và hồi quy admin; scheduler dọn quyền guest/giỏ hết hạn |
 
 Chưa nghiệm thu tương tác toàn bộ website ở mobile/tablet/desktop trong lượt triển khai này: công cụ browser không kết nối localhost sau khi container khởi động lại. Kiểm tra HTTP/SSR và API chạy được. Chưa deploy hoặc xác nhận cấu hình domain/HTTPS/SMTP/R2 của VPS.
 
-Nếu DB chưa có sản phẩm, trạng thái trống là đúng. Dữ liệu demo local có thể được seed riêng có chủ đích; không coi đó là catalog bán hàng thật và không fallback sang fixture khi API lỗi. Nhập sản phẩm, SKU, ảnh và lô còn hạn trong admin để thử mua hàng trên website. `storage:initialize` local chỉ công khai GetObject cho products/, banners/, posts/; không công khai ảnh review hoặc CSV.
+Nếu DB chưa có sản phẩm, trạng thái trống là đúng. Dữ liệu demo local có thể được seed riêng có chủ đích; không coi đó là catalog bán hàng thật và không fallback sang fixture khi API lỗi. Nhập sản phẩm, SKU, ảnh và lô còn hạn trong admin để thử mua hàng trên website. `storage:initialize` local chỉ công khai GetObject cho products/, banners/, categories/; không công khai ảnh review hoặc CSV.
 
 ## Các trang dành cho khách
 
@@ -39,8 +39,6 @@ Nếu DB chưa có sản phẩm, trạng thái trống là đúng. Dữ liệu d
 | `/tai-khoan/dia-chi` | Sổ địa chỉ và địa chỉ mặc định |
 | `/tai-khoan/yeu-thich` | Wishlist của customer |
 | `/tai-khoan/don-hang`, `/tai-khoan/don-hang/[id]` | Lịch sử/chi tiết đơn của chính customer |
-| `/bai-viet`, `/bai-viet/[slug]` | Bài đã xuất bản; nội dung văn bản thuần |
-| `/lien-he` | Gửi tư vấn vào admin, chống gửi trùng |
 | `/gioi-thieu`, `/chinh-sach-giao-hang`, `/chinh-sach-doi-tra` | Nội dung cần shop duyệt trước public |
 | `/health` | Kiểm tra kết nối API/DB/Redis |
 
@@ -125,11 +123,10 @@ Tất cả path bên dưới nằm trong `/api/v1`.
 | PUT | customer/addresses/{id}/default | Transaction + khóa user, một default |
 | GET | customer/orders; customer/wishlist | Chính customer |
 | PUT / DELETE | customer/wishlist/{product} | Chính customer |
-| GET | posts; posts/{slug}; products/{slug}/reviews | Chỉ bài đã xuất bản đúng thời điểm/review đã duyệt |
+| GET | products/{slug}/reviews | Chỉ review đã duyệt |
 | GET | products/{slug}/reviews | `meta.summary`: `count`, `average` (2 chữ số), `distribution` theo sao 1–5, chỉ tính review đã duyệt; ngưỡng hiển thị điểm do frontend quyết định (3 đánh giá) |
 | GET | products/{slug}/reviews/{id}/images/{index} | Công khai nhưng chỉ ảnh của review đã duyệt; cache công khai 1 giờ, không cookie |
 | GET | customer/products/{product}/reviewable-orders | Chính customer; đơn đã giao có sản phẩm, chưa đánh giá |
-| POST | contact | CSRF, rate limit, key chống gửi trùng |
 | POST | customer/orders/{id}/reviews | Chủ đơn đã giao, sản phẩm thuộc đơn, một review/product/order; multipart tối đa 3 ảnh, 10 lần/phút |
 
 Response single `{data}`; danh sách paginated `{data,meta}`. Tiền VND nguyên; ID JSON là string. Không trả giá vốn/lô hàng, ghi chú nội bộ, identity staff, khóa request hoặc model dump. `401/403/404/409/419/422/429` có ý nghĩa riêng; lỗi 5xx không đưa stack trace ra FE.
@@ -140,17 +137,17 @@ Giỏ và wishlist hỗ trợ `?summary=1` để đọc ID/số lượng, không
 
 Từ đợt tối ưu 16–17/10: GET giỏ chưa tồn tại trả `entries: []`, `products: []`, `detailed` theo chế độ summary/full, không tạo record giỏ hoặc cookie định danh `mya_guest`. DELETE trên giỏ chưa tồn tại cũng trả rỗng. Laravel vẫn có thể ghi session/CSRF cookie theo middleware. Giỏ chỉ được tạo khi thêm hàng; định danh khách lần đầu ổn định theo phiên CSRF để hai request cùng phiên chưa nhận cookie giỏ không tạo hai giỏ khác nhau. Đăng nhập không tạo giỏ tài khoản rỗng nếu không có giỏ guest để hợp nhất. Khóa chống tạo trùng, giỏ cũ và merge khi đăng nhập được giữ.
 
-Chi tiết sản phẩm SSR phần chính trước, sản phẩm liên quan tải độc lập bằng Suspense với tối đa 5 ứng viên để hiển thị 4 món khác. Lỗi ở khối liên quan không chặn sản phẩm chính. Nginx nén JSON của catalog/bài viết công khai; response phiên khách/checkout và HTML chứa nonce vẫn private/no-store.
+Chi tiết sản phẩm SSR phần chính trước, sản phẩm liên quan tải độc lập bằng Suspense với tối đa 5 ứng viên để hiển thị 4 món khác. Lỗi ở khối liên quan không chặn sản phẩm chính. Nginx nén JSON của catalog công khai; response phiên khách/checkout và HTML chứa nonce vẫn private/no-store.
 
 Next.js cache dữ liệu navigation công khai trong 30 giây. API catalog, giỏ và danh sách yêu thích chỉ trả `stock_status` (`in`, `low`, `out`) theo biến thể thay cho `sellable_stock`. Số lượng thực được kiểm ở backend khi tăng giỏ, báo giá và xác nhận đơn. Triển khai frontend và backend cùng bản vì hợp đồng DTO thay đổi.
 
 ## DB và bảo trì
 
-Ba migration mới: `unaccent`; `orders.shipping_fee_status`, `checkout_requests`, `guest_order_access`, `contact_requests`; FK/index phục vụ kết quả tư vấn và cleanup. Đơn cũ backfill `final` qua default, không thay đổi tiền hay trạng thái. Không tạo lại bảng nghiệp vụ hiện có.
+Các migration checkout ban đầu thêm `unaccent`; `orders.shipping_fee_status`, `checkout_requests`, `guest_order_access`, `contact_requests`; FK/index phục vụ kết quả tư vấn và cleanup. Đơn cũ backfill `final` qua default, không thay đổi tiền hay trạng thái. Bảng contact_requests đã được gỡ theo [migration loại bỏ tư vấn và bài viết](database-complete.md#go-tu-van-va-bai-viet).
 
 Bước hiệu năng bổ sung migration `2026_10_13_000400_index_normalized_search.php`: cột tìm kiếm chuẩn hóa bằng trigger và GIN trigram indexes. Đã áp dụng local; giữ nguyên cấu trúc nghiệp vụ.
 
-Scheduler chạy `storefront:cleanup` lúc 02:00 giờ Việt Nam: chỉ xóa quyền guest hết hạn và giỏ guest không hoạt động 30 ngày. Không xóa đơn, giỏ customer, request idempotency hoặc dữ liệu tư vấn. Quote tự hết hạn ở Redis sau 10 phút. Không rollback/drop các bảng có request/order live khi triển khai.
+Scheduler chạy `storefront:cleanup` lúc 02:00 giờ Việt Nam: chỉ xóa quyền guest hết hạn và giỏ guest không hoạt động 30 ngày. Không xóa đơn, giỏ customer, hoặc request idempotency. Quote tự hết hạn ở Redis sau 10 phút. Không rollback/drop các bảng có request/order live khi triển khai.
 
 ## Kiểm tra đã thực hiện
 
@@ -176,7 +173,7 @@ Script storefront kiểm tra search/filter, DTO không lộ dữ liệu, giá/t�
 - Khu vực giao, thời gian xử lý/vận chuyển, phí, theo dõi đơn và giao thất bại.
 - Điều kiện/thời hạn đổi trả, hàng mở hộp/đã dùng, phí gửi lại và cách xử lý.
 
-Không công bố cam kết giao nhanh/hoàn tiền/chất lượng khi chưa được duyệt. `shop_settings` hiện giữ ngưỡng tồn/hạn; không phải CMS đầy đủ cho chính sách. Bài viết quản lý trong Filament, còn chính sách/giới thiệu vẫn cần cập nhật nội dung nguồn.
+Không công bố cam kết giao nhanh/hoàn tiền/chất lượng khi chưa được duyệt. `shop_settings` hiện giữ ngưỡng tồn/hạn; không phải CMS đầy đủ cho chính sách. Chính sách và giới thiệu được cập nhật trong mã nguồn.
 
 ## Trước khi lên VPS
 

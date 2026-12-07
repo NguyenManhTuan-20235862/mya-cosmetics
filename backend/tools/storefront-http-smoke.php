@@ -19,6 +19,16 @@ function httpExpect($response,int $status){if($response->getStatusCode()!==$stat
 DB::beginTransaction();
 $quoteId=null;
 try{
+    foreach (['contact_requests', 'contact_messages', 'posts'] as $table) {
+        if (\Illuminate\Support\Facades\Schema::hasTable($table)) {
+            throw new RuntimeException("Retired table still exists: {$table}");
+        }
+    }
+    httpExpect(httpCall('POST','/api/v1/contact'),404);
+    httpExpect(httpCall('GET','/api/v1/posts'),404);
+    httpExpect(httpCall('GET','/api/v1/posts/previous-article'),404);
+    httpExpect(httpCall('GET','/admin/contact-messages'),404);
+    httpExpect(httpCall('GET','/admin/posts'),404);
     httpExpect(httpCall('GET','/sanctum/csrf-cookie'),204);
     httpExpect(httpCall('POST','/api/v1/customer/login',['email'=>'nobody@example.test','password'=>'unused'],false),419);
     $admin=\App\Models\User::where('role','admin')->where('is_active',true)->firstOrFail();$suffix=bin2hex(random_bytes(5));

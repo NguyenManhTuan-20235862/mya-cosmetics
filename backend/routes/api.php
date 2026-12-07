@@ -4,8 +4,6 @@ use App\Http\Controllers\AddressController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\CustomerAuthController;
-use App\Http\Controllers\StorefrontContactController;
-use App\Http\Controllers\StorefrontPostController;
 use App\Http\Controllers\StorefrontReviewController;
 use App\Http\Controllers\WishlistController;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +19,6 @@ Route::prefix('v1')->group(function () {
         Route::post('checkout', [CheckoutController::class, 'checkout'])->middleware('throttle:checkout-submit');
         Route::get('orders/{id}', [CheckoutController::class, 'order'])->whereUuid('id');
         Route::get('checkout/requests/{key}', [CheckoutController::class, 'checkoutResult'])->whereUuid('key');
-        Route::post('contact', [StorefrontContactController::class, 'contact'])->middleware('throttle:storefront-contact');
         Route::get('customer/me', [CustomerAuthController::class, 'me']);
         Route::patch('customer/me', [CustomerAuthController::class, 'updateProfile']);
         Route::post('customer/logout', [CustomerAuthController::class, 'logout']);
@@ -49,8 +46,6 @@ Route::prefix('v1')->group(function () {
         ->whereUuid('review')->whereNumber('index')->middleware('throttle:review-image')
         ->withoutMiddleware(\Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class);
     Route::middleware('throttle:catalog')->group(function () {
-        Route::get('posts', [StorefrontPostController::class, 'posts']);
-        Route::get('posts/{slug}', [StorefrontPostController::class, 'postDetail']);
         Route::get('products/{slug}/reviews', [StorefrontReviewController::class, 'reviews']);
     });
     Route::middleware('throttle:catalog')->group(function () {
