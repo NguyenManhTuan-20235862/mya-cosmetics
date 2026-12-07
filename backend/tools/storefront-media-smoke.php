@@ -53,7 +53,7 @@ config(['session.driver' => 'array']);
 
 try {
     $catalog = Storage::disk('s3');
-    foreach (['products' => 200, 'banners' => 200, 'posts' => 200, 'categories' => 200, 'reviews' => 403] as $prefix => $expected) {
+    foreach (['products' => 200, 'banners' => 200, 'posts' => 403, 'categories' => 200, 'reviews' => 403] as $prefix => $expected) {
         $path = $prefix.'/storefront-probe-'.$id.'.txt';
         $put($catalog, $path, 'temporary storefront probe');
         mediaCheck($anonymous('s3', $path) === $expected, 'Unexpected anonymous access for '.$prefix.'.');

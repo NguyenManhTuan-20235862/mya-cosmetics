@@ -2,7 +2,7 @@
 require __DIR__.'/../vendor/autoload.php'; $app=require __DIR__.'/../bootstrap/app.php'; $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 if (!app()->environment('local')) { throw new RuntimeException('Local only.'); }
 use App\Models as M;
-use App\Services\{CouponService, OrderService, OrderStatusService, InventoryService, ConsultationService, ReviewService};
+use App\Services\{CouponService, OrderService, OrderStatusService, InventoryService, ReviewService};
 use Illuminate\Support\Facades\{DB, Auth};
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -16,7 +16,7 @@ $suffix=bin2hex(random_bytes(5)); DB::beginTransaction();
 try{
     $admin=M\User::where('role','admin')->where('is_active',true)->firstOrFail();
     $makeUser=function($role,$label)use($suffix){$u=(new M\User())->forceFill(['name'=>$label,'email'=>"$label-$suffix@example.test",'password'=>bin2hex(random_bytes(16)),'role'=>$role,'is_active'=>true]);$u->save();return $u;};
-    $staff=$makeUser('staff','staff'); $other=$makeUser('staff','other'); $buyer=$makeUser('customer','buyer');
+    $staff=$makeUser('staff','staff'); $buyer=$makeUser('customer','buyer');
     Livewire::actingAs($admin); $coupons=app(CouponService::class);
     $couponData=['code'=>"SAVE-$suffix",'type'=>'percent','value'=>'12.50','min_order'=>0,'max_discount'=>null,'usage_limit'=>1,'per_user_limit'=>1,'starts_at'=>null,'ends_at'=>null,'is_active'=>true];
     $couponPage=Livewire::test(\App\Filament\Resources\CouponResource\Pages\ManageCoupons::class);
@@ -85,26 +85,6 @@ try{
     promotionDeny(fn()=>app(ReviewService::class)->moderate($buyer,$review->id,['is_approved'=>true]));
     echo "PASS: staff review moderation, immutable buyer/rating/content, derived rating view, returned reviews retained, no rewards\n";
 
-    $message=M\ContactMessage::create(['name'=>'Customer','phone'=>'0901234567','email'=>'private@example.test','message'=>'Private consultation','status'=>'new']);
-    $owned=M\ContactMessage::create(['name'=>'Other request','phone'=>'0909999999','message'=>'Other private consultation','status'=>'in_progress','assigned_to'=>$other->id]);
-    $contacts=Livewire::test(\App\Filament\Resources\ContactMessageResource\Pages\ManageContactMessage::class);
-    promotionCheck(!str_contains($contacts->html(),'0901234567') && !str_contains($contacts->html(),'Other request'),'Staff list PII/scope leak.');
-    $contacts->call('mountAction','claim',[],['table'=>true,'recordKey'=>$message->id])->call('callMountedAction');
-    promotionCheck($message->refresh()->assigned_to===$staff->id && $message->status==='in_progress','Claim failed.');
-    promotionReject(fn()=>app(ConsultationService::class)->claim($other,$message->id));
-    promotionDeny(fn()=>app(ConsultationService::class)->details($other,$message->id));
-    $contacts->call('mountAction','edit',[],['table'=>true,'recordKey'=>$message->id]);
-    promotionCheck($contacts->instance()->mountedActions[0]['data']['phone']==='0901234567','Owned contact detail not full.');
-    $contacts->call('$refresh');
-    promotionCheck(M\AuditLog::where('entity','contact_messages')->where('entity_id',(string)$message->id)->where('action','contact.contact_viewed')->count()===1,'Duplicate contact read audit.');
-    $contacts->set('mountedActions.0.data.status','resolved')->set('mountedActions.0.data.internal_note','Handled')->call('callMountedAction');
-    promotionCheck($contacts->instance()->getErrorBag()->isEmpty() && $message->refresh()->handled_at!==null,'Resolve failed.');
-    $data=['expected_status'=>'resolved','expected_assignee'=>$staff->id,'status'=>'in_progress','internal_note'=>'Reopen'];
-    promotionReject(fn()=>app(ConsultationService::class)->update($staff,$message->id,$data));
-    app(ConsultationService::class)->update($admin,$message->id,$data+['assigned_to'=>$other->id]);
-    promotionCheck($message->refresh()->handled_at===null && $message->assigned_to===$other->id,'Admin reopen/reassignment failed.');
-    promotionDeny(fn()=>app(ConsultationService::class)->details($staff,$message->id));
-    echo "PASS: scoped staff consultation list, claim race rejection, full owned PII/audit, resolution and admin reassignment/reopen\n";
 }catch(Throwable$e){$failure=$e;fwrite(STDERR,get_class($e).': '.$e->getMessage()."\n".$e->getTraceAsString()."\n");}
 finally{DB::rollBack();Auth::forgetGuards();}
-if(isset($failure)){exit(1);}echo "PASS: all promotion/review/consultation fixtures rolled back\n";
+if(isset($failure)){exit(1);}echo "PASS: all promotion/review fixtures rolled back\n";

@@ -1,4 +1,4 @@
 import { PolicyPage } from '@/components/features/content/content-ui';
-import { shippingSections } from '@/data/content-preview';
+import { shippingSections } from '@/data/store-policies';
 export const metadata = { title: 'Chính sách giao hàng — Mya Cosmetics' };
 export default function ShippingPage() { return <PolicyPage type="shipping" sections={shippingSections} />; }

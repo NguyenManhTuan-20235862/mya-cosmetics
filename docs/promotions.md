@@ -1,13 +1,12 @@
-# Coupon, đánh giá và tư vấn — giai đoạn 4
+# Coupon và đánh giá — giai đoạn 4
 
-Cập nhật hướng dẫn 14/10/2026. Coupon bật, điểm/thưởng review tắt. Customer đặt đơn, gửi review và form tư vấn qua API website; admin/staff xử lý theo quyền. Cấu trúc hiện hành: [database](database-complete.md); không coi số liệu giai đoạn 4 là tổng DB mới.
+Cập nhật hướng dẫn 14/10/2026. Coupon bật, điểm/thưởng review tắt. Customer đặt đơn, gửi review qua API website; admin/staff xử lý theo quyền. Cấu trúc hiện hành: [database](database-complete.md); không coi số liệu giai đoạn 4 là tổng DB mới.
 
 | Trang | URL | Quyền |
 |---|---|---|
 | Coupon | http://localhost:8080/admin/coupons | Admin tạo/sửa/ngừng |
 | Lượt coupon | http://localhost:8080/admin/coupon-usages | Admin, chỉ đọc |
 | Đánh giá | http://localhost:8080/admin/reviews | Staff/admin duyệt/ẩn/phản hồi |
-| Tư vấn | http://localhost:8080/admin/contact-messages | Staff nhận/xử lý của mình; admin toàn bộ |
 
 ## Coupon trong đơn
 
@@ -88,15 +87,6 @@ Kiểm chứng local ngày 20/11/2026:
 - Năm yêu cầu không hợp lệ bị từ chối: hai đánh giá trùng 422, hai yêu cầu đánh giá đơn khách khác 404 và một đơn chưa giao 422. Các phản hồi đều có `X-Request-ID`; kiểm thêm danh sách đủ điều kiện sau khi đã gửi đạt tổng **13/13**. Năm yêu cầu này không kèm ảnh, không tạo review/object mới; chưa kiểm rollback ảnh khi upload hoặc lưu DB lỗi trong đợt này.
 - Audit DB đạt **14/14** nhóm. Không chạy lại lint/type/build/CI vì chỉ thay đổi dữ liệu local và tài liệu, không có migration hoặc mã ứng dụng mới. Chưa kiểm browser admin khi duyệt/phản hồi (đã dùng service quản trị), Safari iOS, tải đồng thời, email hoặc việc duyệt/ẩn lại ảnh sau khi trình duyệt/CDN đã cache.
 
-## Tư vấn
-
-- Tab **Chưa phân công / Của tôi / Chưa xử lý / Đã xong**. Staff chỉ thấy yêu cầu Mới chưa phân công hoặc yêu cầu mình phụ trách; người khác không nằm trong query. Danh sách che SĐT/email, không trả message/internal_note hoặc số liên hệ đầy đủ trong projection staff.
-- Bấm **Nhận tư vấn** để nhận một yêu cầu mới; row lock đảm bảo chỉ một người nhận. Sau nhận thành Đang xử lý, phụ trách là actor phía server.
-- Mở Sửa của yêu cầu mình: liên hệ/nội dung đầy đủ, tự ghi audit lần mở; không hỏi lý do/TTL, hydrate không log lặp. Tên/liên hệ/nội dung khách gửi chỉ đọc.
-- Staff xử lý sang Đã giải quyết/Đã đóng và ghi chú của mình; không đổi phụ trách hoặc mở lại. Admin phân công/reassign/mở lại/xử lý toàn bộ; người được chọn mới phải staff/admin hoạt động. Đang xử lý cần phụ trách.
-- Service kiểm expectedStatus + expectedAssignee, khóa record, ghi status/note/assignee/audit cùng transaction. Thay người/trạng thái trong lúc form mở thì từ chối lưu. Hoàn tất đặt handled_at; mở lại xóa mốc. Staff cũ mất quyền mở chi tiết sau reassign.
-- Audit không ghi raw nội dung liên hệ/ghi chú. Không xóa/bulk phân công tùy ý. Chưa có form tư vấn public Next.js; không tạo yêu cầu giả từ admin.
-
 ## Kiểm chứng
 
 **Kiểm tra phản hồi shop ngày 18/10/2026:** mã cũ tái hiện thiếu phản hồi ở cả API và component. Sau sửa, PHP syntax, `tools/storefront-smoke.php`, `tools/promotions-smoke.php`, `frontend/tools/check-api-client.mjs`, ESLint và TypeScript đều đạt. Đã thử phản hồi null/trống/xuống dòng/chứa HTML, cập nhật/ẩn đánh giá, DTO chỉ chứa field công khai, phân trang và lỗi/thử lại. Kiểm tra riêng bằng dữ liệu đã commit xác nhận approve/reply/edit/hide làm mới cache; đọc cache nóng không truy vấn DB.
@@ -112,4 +102,4 @@ docker compose exec php php tools/database-audit.php
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-database.ps1 -CouponOnly
 ```
 
-Smoke Livewire và services: coupon create/order, precision/CITEXT, guest/staff policy, quota global/từng khách, new chưa tiêu, thiếu hàng rollback usage/counter, thay quote chặn xác nhận, hủy giữ lượt, giữ coupon cũ khi flag tắt; review bất biến/duyệt/ẩn/returned/rating view; tư vấn scope/nhận/xử lý/reassign/PII audit. Fixtures SQL rollback. Kiểm tra lượt coupon cuối dùng DB tạm: hai process thật cùng chờ lock, chỉ một thành công; audit 14 nhóm đều 0, DB tạm tự xóa. Build PHP production và các resource cũ đã PASS, chưa deploy VPS.
+Smoke Livewire và services: coupon create/order, precision/CITEXT, guest/staff policy, quota global/từng khách, new chưa tiêu, thiếu hàng rollback usage/counter, thay quote chặn xác nhận, hủy giữ lượt, giữ coupon cũ khi flag tắt; review bất biến/duyệt/ẩn/returned/rating view. Fixtures SQL rollback. Kiểm tra lượt coupon cuối dùng DB tạm: hai process thật cùng chờ lock, chỉ một thành công; audit 14 nhóm đều 0, DB tạm tự xóa. Build PHP production và các resource cũ đã PASS, chưa deploy VPS.

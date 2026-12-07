@@ -12,7 +12,7 @@ Cập nhật 17/11/2026. Đây là mục lục hướng dẫn hiện hành. Kế
 | Sản phẩm, lô, cảnh báo tồn/hạn và nhập CSV | [Catalog và kho](catalog.md) |
 | Danh mục cha/con và ảnh | [Danh mục](category-management.md) |
 | Banner tại trang chủ, danh sách, danh mục | [Banner](banner-management.md) |
-| Mã giảm giá, đánh giá và xử lý tư vấn | [Khuyến mãi và hỗ trợ](promotions.md) |
+| Mã giảm giá và đánh giá | [Khuyến mãi và hỗ trợ](promotions.md) |
 | Chỉ số vận hành và tải CSV | [Báo cáo](reports.md) |
 
 ## Phát triển và vận hành

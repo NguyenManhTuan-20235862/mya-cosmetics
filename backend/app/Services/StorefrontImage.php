@@ -11,7 +11,7 @@ class StorefrontImage
 {
     public function store(UploadedFile $file,string $directory):string
     {
-        if(!in_array($directory,['products','banners','posts','brands','categories'],true))throw new \LogicException('Invalid image directory.');
+        if(!in_array($directory,['products','banners','brands','categories'],true))throw new \LogicException('Invalid image directory.');
         $bytes=method_exists($file,'get') ? $file->get() : file_get_contents($file->getRealPath());
         $result=$this->optimize($bytes);
         $path=$directory.'/'.Str::uuid().'.'.$result['extension'];

@@ -4,7 +4,6 @@
         $report = $this->report();
         $orderUrl = \App\Filament\Resources\OrderResource::getUrl();
         $stockUrl = \App\Filament\Pages\StockAlerts::getUrl();
-        $contactUrl = \App\Filament\Resources\ContactMessageResource::getUrl();
     @endphp
     <div class="mya-reports">
         <header class="mya-reports__hero">
@@ -62,7 +61,7 @@
     <x-filament::button type="button" color="gray" wire:click="dateRange('month')" wire:loading.attr="disabled">Tháng này</x-filament::button>
 </div>
             <form wire:submit="apply" class="mya-reports__filter" aria-describedby="mya-date-scope">
-                <p id="mya-date-scope" class="mya-reports__hint mya-reports__filter-scope">Khoảng ngày áp dụng cho diễn biến đơn hàng và giá trị đơn đã giao. Số đơn theo trạng thái, kho và tư vấn luôn phản ánh hiện tại.</p>
+                <p id="mya-date-scope" class="mya-reports__hint mya-reports__filter-scope">Khoảng ngày áp dụng cho diễn biến đơn hàng và giá trị đơn đã giao. Số đơn theo trạng thái và số liệu kho luôn phản ánh hiện tại.</p>
                 <label class="mya-reports__field mya-reports__field--date">Từ ngày<input type="date" wire:model="from" required></label>
                 <label class="mya-reports__field mya-reports__field--date">Đến ngày<input type="date" wire:model="to" required></label>
                 <x-filament::button type="submit" wire:loading.attr="disabled" wire:target="apply">Xem biểu đồ</x-filament::button>
@@ -95,11 +94,10 @@
         </section>
 
         <section class="mya-reports__section" aria-labelledby="mya-ops-heading">
-            <div class="mya-reports__section-heading"><h2 id="mya-ops-heading">Kho &amp; tư vấn</h2><p>Cảnh báo vận hành trong quyền của bạn</p></div>
+            <div class="mya-reports__section-heading"><h2 id="mya-ops-heading">Cảnh báo kho</h2><p>Cảnh báo vận hành trong quyền của bạn</p></div>
             <div class="mya-reports__grid mya-reports__grid--three">
                 <a class="mya-reports__stat" href="{{ $stockUrl }}"><span class="mya-reports__stat-top"><span class="mya-reports__stat-label">SKU tồn thấp</span><span class="mya-reports__dot mya-reports__dot--amber" aria-hidden="true"></span></span><strong class="mya-reports__stat-value">{{ $report['low_stock'] }}</strong><span class="mya-reports__stat-foot">Xem cảnh báo kho ↗</span></a>
                 <a class="mya-reports__stat" href="{{ $stockUrl }}"><span class="mya-reports__stat-top"><span class="mya-reports__stat-label">Lô gần / đã hết hạn</span><span class="mya-reports__dot mya-reports__dot--rose" aria-hidden="true"></span></span><strong class="mya-reports__stat-value">{{ $report['expiry'] }}</strong><span class="mya-reports__stat-foot">Kiểm tra hạn dùng ↗</span></a>
-                <a class="mya-reports__stat" href="{{ $contactUrl }}?activeTab=pending"><span class="mya-reports__stat-top"><span class="mya-reports__stat-label">Tư vấn đang chờ</span><span class="mya-reports__dot mya-reports__dot--green" aria-hidden="true"></span></span><strong class="mya-reports__stat-value">{{ $report['contacts'] }}</strong><span class="mya-reports__stat-foot">Xem yêu cầu trong quyền ↗</span></a>
             </div>
             @php
                 $stockChart = $report['stock_chart'];

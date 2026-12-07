@@ -14,15 +14,6 @@ function load(file, dependencies = {}) {
   return exports;
 }
 const catalog = load('lib/catalog.ts');
-const contact = load('lib/contact-preview.ts');
-const contactSample = { name: 'Khách mẫu', phone: '', email: 'demo@example.test', message: 'Nội dung mẫu' };
-assert.equal(Object.keys(contact.validateContact(contactSample).errors).length, 0);
-assert.equal(contact.validateContact({ ...contactSample, email: '', phone: '+84 901 234 567' }).value.phone, '0901234567');
-assert.ok(contact.validateContact({ ...contactSample, email: '', phone: '' }).errors.phone);
-assert.ok(contact.validateContact({ ...contactSample, phone: '123' }).errors.phone);
-assert.ok(contact.validateContact({ ...contactSample, message: '   ' }).errors.message);
-assert.ok(contact.validateContact({ ...contactSample, email: 'invalid' }).errors.email);
-console.log('Contact preview checks passed: reachable contact, phone normalization and invalid fields.');
 const list = load('lib/catalog-list.ts', { './catalog': catalog });
 const { homepagePreview: data } = load('data/homepage-preview.ts');
 const tree = load('lib/category-tree.ts');

@@ -4,7 +4,7 @@ Cập nhật 20/11/2026. Mở http://localhost:8080/admin và đăng nhập bằ
 
 Các bảng đơn hàng, đánh giá, mã giảm giá và lịch sử sử dụng mã hiển thị từng bản ghi có nhãn trên điện thoại. Bấm **Chi tiết**, **Duyệt / phản hồi** hoặc **Sửa** để mở bản ghi; dùng **Quản lý cột** để bật lại các cột phụ. Cột **Được bật** của mã giảm giá chỉ là cờ bật/tắt; mã còn phải thỏa thời hạn, hạn mức và điều kiện đơn hàng.
 
-Các bảng **Yêu cầu tư vấn**, **Banner** và **Bài viết** cũng hiển thị bản ghi có nhãn trên điện thoại. Dùng nút xem/xử lý/sửa tại mỗi bản ghi; cột liên hệ và sản phẩm trong tư vấn, tác giả bài viết có thể bật qua **Quản lý cột**. Bài viết có ba trạng thái: **Bản nháp**, **Hẹn lịch**, **Đang công khai**; bật **Cho phép xuất bản** chỉ công khai bài khi đã đến ngày xuất bản.
+Bảng **Banner** hiển thị bản ghi có nhãn trên điện thoại.
 
 Các bảng **Tài khoản quản trị** và **Nhật ký quản trị** có bố cục riêng trên điện thoại. Dùng **Quản lý cột** để bật ngày đăng nhập/ID bản ghi. Nhật ký có bộ lọc người thao tác, nhóm thao tác và khoảng ngày theo giờ hiển thị; mở **Xem** để đối chiếu thời gian, người thao tác, nhãn và mã thao tác gốc. Hồ sơ hướng dẫn nơi cập nhật tên/email; đổi mật khẩu vẫn yêu cầu xác thực như trước.
 
@@ -53,9 +53,8 @@ Form tạo có phần **Ảnh swatch / khi sử dụng** riêng (không bắt bu
 
 Triển khai cần chạy migration vai trò ảnh **trước** mã mới; bản cũ vẫn đọc được schema có thêm cột. Rollback mã trước rồi mới rollback schema nếu cần; không xóa object để rollback. Regression backend nằm trong `product-creation-smoke.php` (DB cô lập, storage giả lập); frontend nằm trong `tools/check-catalog.mjs`. Ảnh sử dụng và thumbnails dùng tối ưu Next Image, không ưu tiên tải ảnh sử dụng; hộp ảnh lớn tiếp tục tải code khi mở. Chưa có số đo Lighthouse cho thay đổi này.
 
-## Tư vấn, đánh giá, mã giảm giá và nội dung
+## Đánh giá, mã giảm giá và nội dung
 
-- Tư vấn: **Nhận tư vấn**, sau đó **Xem và xử lý** để đọc nội dung, ghi chú và cập nhật trạng thái. Nhân viên chỉ xử lý yêu cầu được giao theo quyền hiện có.
 - Đánh giá: **Duyệt / phản hồi**. Bật hiển thị để khách thấy đánh giá; phản hồi shop xuất hiện cùng đánh giá đã duyệt. Cột **Ảnh** cho biết khách có đính ảnh không; xem ảnh trong form trước khi duyệt vì ảnh hiện công khai ngay khi đánh giá được duyệt. Không sửa sao/nội dung thay khách.
 - **Mã giảm giá**: chọn giảm theo phần trăm hoặc số tiền; đọc ví dụ giảm trên đơn 200.000 đ. Trần giảm, đơn tối thiểu, giới hạn tổng và mỗi khách là các điều kiện khác nhau. Khách chưa đăng nhập không dùng mã.
 - Banner: chọn **Mở một sản phẩm**, **Mở một danh mục**, **Nhập đường dẫn** hoặc **Chỉ xem ảnh**. Chọn bằng tên, hệ thống tự tạo đường dẫn. Banner cũ khi mở sửa vẫn giữ đường dẫn hiện có. Bật banner sẽ thay banner đang hoạt động tại cùng vị trí/danh mục.
@@ -95,6 +94,6 @@ docker compose exec -T php php tools/reports-smoke.php
 docker compose exec -T php php tools/admin-page-smoke.php
 ```
 
-Đã chạy đạt các bộ kiểm tra đơn hàng, catalog/CSV, mã giảm giá/tư vấn/đánh giá, báo cáo và form quản trị. Bộ UX riêng kiểm snapshot phí, phí 0, revision cũ, quyền staff, thao tác trùng, tồn âm, chọn hàng có ký tự HTML, checklist public, banner và lối tắt ngày.
+Đã chạy đạt các bộ kiểm tra đơn hàng, catalog/CSV, mã giảm giá/đánh giá, báo cáo và form quản trị. Bộ UX riêng kiểm snapshot phí, phí 0, revision cũ, quyền staff, thao tác trùng, tồn âm, chọn hàng có ký tự HTML, checklist public, banner và lối tắt ngày.
 
 **Chưa nghiệm thu bằng người dùng thật hoặc bố cục mobile/keyboard.** Trình duyệt tự động bị timeout ở môi trường này. Kiểm tra render/Livewire và HTTP không thay thế kiểm tra trực quan. Dùng các tình huống U5 ở [kế hoạch](admin-usability-plan.md#9-nghiệm-thu-và-kiểm-thử) để chủ shop dùng thử, ghi các điểm phải hỏi hoặc khó tìm.

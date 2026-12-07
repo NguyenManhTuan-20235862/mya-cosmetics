@@ -5,8 +5,8 @@ if(!app()->environment('local'))throw new RuntimeException('Local only; fixtures
 config(['shop.pending_orders_per_phone'=>1000]);
 use App\Models as M;
 use App\Services\{PublicCatalog,PublicCheckout,StorefrontSession,OrderService,OrderStatusService,InventoryService};
-use App\Http\Controllers\{AddressController,CartController,CheckoutController,StorefrontContactController,StorefrontPostController,StorefrontReviewController,WishlistController};
-use App\Http\Requests\{SaveCustomerAddressRequest,StorefrontContactRequest,SubmitStorefrontReviewRequest,UpdateCartItemRequest};
+use App\Http\Controllers\{AddressController,CartController,CheckoutController,StorefrontReviewController,WishlistController};
+use App\Http\Requests\{SaveCustomerAddressRequest,SubmitStorefrontReviewRequest,UpdateCartItemRequest};
 use App\Http\Resources\OrderResource;
 use App\Services\StorefrontOrderLines;
 use Illuminate\Support\Facades\{DB,Auth,Cache};
@@ -120,8 +120,6 @@ try{
     check($hiddenSummary['count']===0 && $hiddenSummary['average']===0.0 && array_sum($hiddenSummary['distribution'])===0,'Hidden review still counted in the summary');
     echo "PASS: approved review reply nullable/update/hide, unchanged customer content, public field allowlist and pagination, review photos (limits, cleanup, pending/hidden 404, approved public cache)\n";
     reject(fn()=>app(StorefrontReviewController::class)->review(form(SubmitStorefrontReviewRequest::class, req(['product_id'=>$p->id,'rating'=>5],$u)),$customerOrder->id));
-    $contact=['request_key'=>(string)Str::uuid(),'name'=>'Test','email'=>'support@example.test','message'=>'Please help with this product.'];app(StorefrontContactController::class)->contact(form(StorefrontContactRequest::class, req($contact)));app(StorefrontContactController::class)->contact(form(StorefrontContactRequest::class, req($contact)));check(M\ContactMessage::where('email','support@example.test')->where('message',$contact['message'])->count()===1,'Duplicate contact');
-    $post=M\Post::create(['title'=>'Published','slug'=>'post-'.$suffix,'content'=>'Body','is_published'=>true,'published_at'=>now()->subMinute()]);check(app(StorefrontPostController::class)->postDetail($post->slug)['data']['content']==='Body','Published post missing');$post->update(['published_at'=>now()->addDay()]);reject(fn()=>app(StorefrontPostController::class)->postDetail($post->slug),404);
     app(StorefrontSession::class)->merge(req([],$u),$u);check(app(CartController::class)->cart(req([],$u))['data']['entries'][0]['quantity']===1,'Guest merge quantity wrong');app(StorefrontSession::class)->merge(req([],$u),$u);check(app(CartController::class)->cart(req([],$u))['data']['entries'][0]['quantity']===1,'Guest merge repeated');
     check(app(CheckoutController::class)->checkoutResult(req(),$key)['data']['id']===$order->id,'Lost response lookup failed');reject(fn()=>app(CheckoutController::class)->checkoutResult(req([],null,str_repeat('b',64)),$key),404);
     // Existing carts/quotes and new orders must obey the same parent/child visibility.
@@ -185,5 +183,5 @@ try{
     $sku->update(['is_active'=>true]);$probe->update(['is_active'=>false]);
     reject(fn()=>$service->quote(req($branchInput)),422,'Inactive product accepted after shared visibility change.');
     echo "PASS: parent/child/root visibility blocks quote, stale checkout, internal create and confirmation; unchanged cart/stock/history; reactivation, snapshots and durable replay preserved\n";
-    echo "PASS: catalog, guest/customer cart+checkout, durable replay+ownership, pending shipping/FEFO, address/wishlist, reviews, contact idempotency, published posts; fixtures rolled back\n";
+    echo "PASS: catalog, guest/customer cart+checkout, durable replay+ownership, pending shipping/FEFO, address/wishlist, reviews; fixtures rolled back\n";
 }finally{DB::rollBack();Auth::logout();(new \Illuminate\Filesystem\Filesystem)->deleteDirectory(storage_path('framework/testing/disks/private_reviews'));foreach($quoteKeys as $id)Cache::forget('checkout:quote:'.$id);}

@@ -19,7 +19,7 @@ Cảnh báo SKU tính tồn của các lô chưa hết hạn theo ngày Việt N
 
 Danh sách lô thêm badge hạn và lọc hết hạn/sắp hết hạn/còn tồn. Danh sách sản phẩm có khoảng giá SKU hoạt động, tồn lô còn hạn, tìm tên/slug/SKU, lọc thương hiệu/danh mục/loại da/nổi bật/còn hàng. Cột tồn catalog là lượng còn hạn của SKU hoạt động; trạng thái ngừng bán của sản phẩm/thương hiệu/danh mục vẫn phải kiểm riêng khi bán. Không đổi order snapshot khi sửa catalog.
 
-Staff mở **Xem** sản phẩm, SKU và ảnh; các action ghi bị chặn server. Endpoint media chỉ cho staff xem logo/ảnh sản phẩm có record tương ứng trong thư mục brands/products; ảnh bài viết/banner vẫn admin. Giá vốn không hiện trong form/data serialization cho staff.
+Staff mở **Xem** sản phẩm, SKU và ảnh; các action ghi bị chặn server. Endpoint media chỉ cho staff xem logo/ảnh sản phẩm có record tương ứng trong thư mục brands/products; ảnh banner vẫn admin. Giá vốn không hiện trong form/data serialization cho staff.
 
 ## Nhập CSV
 
@@ -38,7 +38,7 @@ Khóa phiên chống hai lần xác nhận đồng thời và SKU/slug unique ch
 
 Form tạo mới dùng ProductCreationService điều phối validation qua CatalogService, upload qua StorefrontImage và nhập lô qua InventoryService trong cùng transaction. Form sửa sản phẩm, SKU và CSV tiếp tục dùng CatalogService. Form tạo mới cần thương hiệu/danh mục hoạt động, ảnh và SKU có giá để xuất bản; không siết lại dữ liệu cũ hoặc luồng CSV. Sản phẩm hoạt động cần SKU hoạt động. Tắt SKU cuối tự tắt sản phẩm; bật lại SKU không tự bật sản phẩm, admin kiểm tra rồi bật riêng. SKU đã có lô/đơn không đổi mã/product owner qua service. Không tự bật/tắt sản phẩm khi tắt thương hiệu/danh mục. Staff không tạo brand/category từ picker.
 
-Logo/thương hiệu, cây danh mục/số sản phẩm và nút xem đã bổ sung. Bài viết/banner có nút xem nội dung/ảnh; bài viết lọc tác giả, tác giả mới phải admin/staff hoạt động; tác giả cũ vẫn giữ lịch sử. Nội dung bài viết vẫn văn bản; website storefront đã dùng API; hướng dẫn hoàn thiện sản phẩm ở [admin-usability.md](admin-usability.md). Không bật gallery public hoặc cleanup object cũ tùy ý.
+Logo/thương hiệu, cây danh mục/số sản phẩm và nút xem đã bổ sung. Banner có nút xem ảnh; website storefront dùng API; hướng dẫn hoàn thiện sản phẩm ở [admin-usability.md](admin-usability.md). Không bật gallery public hoặc cleanup object cũ tùy ý.
 
 Lô đã có movement vẫn khóa SKU/mã lô/ngày sản xuất/HSD/ngày nhận. Chỉnh hạn của lô có lịch sử cần thiết kế đối soát riêng; chưa thêm action để gia hạn lô qua CRUD. Admin được bổ sung giá nhập.
 

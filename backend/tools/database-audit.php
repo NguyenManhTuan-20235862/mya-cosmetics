@@ -12,10 +12,7 @@ $checks = [
     'stock_ledger_mismatches' => "SELECT COUNT(*) AS total FROM inventory_batches b LEFT JOIN (SELECT batch_id, SUM(change_qty) AS balance FROM inventory_movements GROUP BY batch_id) m ON m.batch_id=b.id WHERE b.quantity<>COALESCE(m.balance,0)",
     'products_without_sku' => "SELECT COUNT(*) AS total FROM products p WHERE NOT EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id=p.id)",
     'wrong_image_variants' => "SELECT COUNT(*) AS total FROM product_images i LEFT JOIN product_variants v ON v.id=i.variant_id WHERE i.variant_id IS NOT NULL AND (v.id IS NULL OR v.product_id<>i.product_id)",
-    'wrong_contact_variants' => "SELECT COUNT(*) AS total FROM contact_messages c LEFT JOIN product_variants v ON v.id=c.variant_id WHERE c.variant_id IS NOT NULL AND (v.id IS NULL OR c.product_id IS NULL OR v.product_id<>c.product_id)",
     'category_cycles' => "WITH RECURSIVE tree AS (SELECT id AS start_id,id,parent_id,ARRAY[id] AS path,false AS cycle FROM categories UNION ALL SELECT t.start_id,c.id,c.parent_id,t.path||c.id,c.id=ANY(t.path) FROM tree t JOIN categories c ON c.id=t.parent_id WHERE NOT t.cycle) SELECT COUNT(DISTINCT start_id) AS total FROM tree WHERE cycle",
-    'invalid_assignees' => "SELECT COUNT(*) AS total FROM contact_messages c JOIN users u ON u.id=c.assigned_to WHERE c.status IN ('new','in_progress') AND (NOT u.is_active OR u.role NOT IN ('admin','staff'))",
-    'inconsistent_handled_dates' => "SELECT COUNT(*) AS total FROM contact_messages WHERE (status IN ('resolved','closed') AND handled_at IS NULL) OR (status IN ('new','in_progress') AND handled_at IS NOT NULL)",
 ];
 // Older schema remains auditable while the new commerce migrations are rolled back.
 if (\Illuminate\Support\Facades\Schema::hasTable('orders')) {
@@ -39,7 +36,7 @@ try {
         echo ($count === 0 ? 'PASS' : 'ISSUE') . ": $label=$count\n";
     }
     echo "ROWS: products=" . DB::table('products')->count() . ", variants=" . DB::table('product_variants')->count()
-        . ", batches=" . DB::table('inventory_batches')->count() . ", contacts=" . DB::table('contact_messages')->count() . "\n";
+        . ", batches=" . DB::table('inventory_batches')->count() . "\n";
     echo $issues === 0 ? "PASS: read-only audit found no current inconsistencies\n" : "ISSUE: current data needs review\n";
 } catch (Throwable $exception) {
     $failure = $exception;

@@ -7,7 +7,7 @@ use App\Http\Controllers\PublicCatalogController;
 use Illuminate\Support\Facades\{DB,Storage,Http};
 use Illuminate\Http\Request;
 function perfCheck(bool $ok,string $why):void{if(!$ok)throw new RuntimeException($why);}
-$suffix=bin2hex(random_bytes(8));$product=null;$post=null;$object=null;$temporary=null;$queries=0;$metrics=[];
+$suffix=bin2hex(random_bytes(8));$product=null;$object=null;$temporary=null;$queries=0;$metrics=[];
 DB::listen(function()use(&$queries){++$queries;});
 try{
     // Own disposable fixture only; commit is necessary to exercise afterCommit invalidation.
@@ -25,9 +25,6 @@ try{
     perfCheck($read()['variants'][0]['stock_status']!=='out','Receive did not invalidate stock cache.');
     app(\App\Services\InventoryService::class)->move($batch,-5,'export','Performance fixture',$admin->id);
     perfCheck($read()['variants'][0]['stock_status']==='out','Export did not invalidate stock cache.');
-    $post=M\Post::create(['title'=>'Performance fixture','slug'=>'performance-'.$suffix,'content'=>'Public fixture','is_published'=>true,'author_id'=>$admin->id]);
-    $content=app(\App\Http\Controllers\StorefrontPostController::class);$content->postDetail($post->slug);$post->update(['is_published'=>false]);
-    try{$content->postDetail($post->slug);throw new RuntimeException('Unpublished post still cached.');}catch(\Illuminate\Database\Eloquent\ModelNotFoundException){}
     $list=$catalog->products(['q'=>'son do '.$suffix,'sort'=>'price-asc']);perfCheck(count($list['data'])===1,'Indexed accent search/sort failed.');
     perfCheck(!isset($list['data'][0]['description']) && !isset($list['data'][0]['variants'][0]['gallery']),'List contains detail payload.');
     $metrics['card_bytes']=strlen(json_encode($list['data'][0]));$metrics['detail_bytes']=strlen(json_encode($read()));
@@ -61,7 +58,6 @@ try{
     if(DB::transactionLevel())DB::rollBack();
     if($object)Storage::disk('s3')->delete($object);
     if($temporary && is_file($temporary))unlink($temporary);
-    if($post && $post->exists)$post->delete();
     if($product && $product->exists)DB::transaction(function()use($product){
         // Own disposable inventory only; bypass immutable-history model hooks for fixture cleanup.
         $batches=DB::table('inventory_batches')->whereIn('variant_id',$product->variants()->select('id'))->pluck('id');

@@ -22,7 +22,7 @@
   :where(.offers, .catalog-category-links a, .empty-state, .account-empty, .address-form,
     .account-form-section input[readonly]) { background: var(--surface-soft); }
   :where(.preview-notice, .detail-preview-box, .detail-review-empty, .content-disclosure,
-    .contact-preview-form, .success-icon) { background: var(--surface-tint); }
+    .success-icon) { background: var(--surface-tint); }
   :is(.cart-summary, .checkout-summary) {
     background: var(--surface-tint);
     border: 1px solid var(--line);
@@ -49,10 +49,10 @@
   :where(.category-tabs :is(button, a), .catalog-category-links a, .account-nav nav a, .pagination a) { border-radius: var(--radius-control); }
   :where(.product-badge, .filter-chips > a:not(.text-link), .header-cart small) { border-radius: var(--radius-pill); }
 
-  :where(.product-image, .editorial-card-image, .catalog-banner, .gallery-empty,
+  :where(.product-image, .catalog-banner, .gallery-empty,
     .search-results, .category-dropdown, .cart-summary, .checkout-summary, .address-card,
     .address-form, .checkout-preview, .account-empty, .account-shortcuts a, .detail-review-empty,
-    .contact-preview-form, .content-callout, .content-disclosure, .article-hero,
+    .content-callout, .content-disclosure,
     .about-editorial img, .cart-empty, .empty-state) { border-radius: var(--radius-card); }
   .editorial-image { border-radius: var(--radius-card) 0 0 var(--radius-card); }
   .editorial-copy { border-radius: 0 var(--radius-card) var(--radius-card) 0; }

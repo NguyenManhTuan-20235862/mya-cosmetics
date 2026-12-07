@@ -27,7 +27,7 @@ Artisan::command('storage:initialize', function () {
     // Only catalog prefixes receive an anonymous policy; private buckets are never published here.
     $client->putBucketPolicy(['Bucket'=>$bucket,'Policy'=>json_encode([
         'Version'=>'2012-10-17','Statement'=>[['Effect'=>'Allow','Principal'=>'*','Action'=>['s3:GetObject'],
-            'Resource'=>array_map(fn($prefix)=>"arn:aws:s3:::$bucket/$prefix/*",['products','banners','posts','categories'])]],
+            'Resource'=>array_map(fn($prefix)=>"arn:aws:s3:::$bucket/$prefix/*",['products','banners','categories'])]],
     ],JSON_UNESCAPED_SLASHES)]);
     $this->info('Local catalog, private review and private export buckets are ready.');
 })->purpose('Initialize the local MinIO bucket');
