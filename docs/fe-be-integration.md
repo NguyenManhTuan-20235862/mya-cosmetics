@@ -57,6 +57,14 @@ URL: shop `http://localhost:3000`, API health `http://localhost:8080/api/v1/heal
 
 `STOREFRONT_MODE=live` ở env gốc (Compose) và frontend. `preview` là chế độ duyệt fixture tách riêng; không chuyển ID/giỏ/tài khoản DEMO vào DB. Đổi chế độ bằng `docker compose up -d --force-recreate frontend`. Môi trường production cố định live. SSR dùng `API_URL=http://nginx/api/v1`; browser dùng `NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1`.
 
+### Demo Xếp cốp
+
+Trong chế độ `preview`, vào `/xep-cop` hoặc chọn **Xếp cốp** trên thanh điều hướng. Ở bước 1, chọn mẫu S, M hoặc L theo kích thước ngoài và nhóm xe gợi ý, rồi bấm **Tiếp tục xếp cốp**. Trên mobile, các nút S/M/L đổi mẫu đang xem. Nút **Chọn cốp này** xác nhận mẫu và **So sánh cả 3 cốp** mở ảnh cuộn ngang kèm bảng kích thước. Bước 2 có nút **Đổi mẫu cốp**. Bản xếp của mỗi mẫu được giữ riêng khi đổi mẫu. Demo có mẫu 9 ngăn cần xếp đủ và hai mẫu 10, 15 ngăn cho phép xếp nhiều món mỗi ngăn. Giá vỏ, nhóm sản phẩm và tọa độ các ngăn nằm trong [cấu hình mẫu](../frontend/src/data/case-preview.ts). Ảnh WebP nằm trong `frontend/public/images/xep-cop/`. Bản xếp và giỏ demo lưu theo phiên trình duyệt, riêng với giỏ xem trước của catalog. Chế độ live trả 404 cho trang demo.
+
+Với mẫu 10 hoặc 15 ngăn, tích nhiều phiên bản, chỉnh số lượng bằng **− / +** rồi bấm **Thêm sản phẩm vào ngăn** một lần. Chi tiết ngăn cũng cho chỉnh số lượng theo tồn minh họa. Giỏ demo gom các phiên bản của cùng một sản phẩm trong ngăn đó và hiển thị số lượng cùng tiền từng dòng.
+
+Từ thư mục `frontend/`, chạy `node --experimental-strip-types --test tools/check-case-draft.mjs` để kiểm logic. Với preview chạy tại `http://127.0.0.1:3187`, dùng `node tools/check-case-builder.mjs http://127.0.0.1:3187/` để kiểm trên Chromium. Có thể chỉ đường dẫn tới Chromium hoặc Chrome đã cài bằng biến `MYA_PREVIEW_CHROMIUM`.
+
 Admin và customer dùng cookie phiên và CSRF riêng. Có thể kiểm tra hai luồng trong cùng trình duyệt. Endpoint customer không biến admin thành customer hoặc tự logout admin. Không lưu password/token/địa chỉ/order snapshot vào localStorage trong live mode. SessionStorage chỉ giữ request UUID của checkout chưa rõ kết quả; vẫn đọc được bản pending cũ có thêm hash.
 
 Trang tài khoản giữ đích quay lại khi đăng nhập hoặc đăng ký từ Đơn hàng, Sổ địa chỉ và Yêu thích. Chi tiết đơn chỉ nhận ID dạng UUID, checkout tiếp tục dùng `from=checkout`. Các giá trị khác đưa khách về Tổng quan tài khoản. Laravel vẫn kiểm quyền sở hữu khi đọc từng đơn và ghi địa chỉ. Route tài khoản đặt `noindex, nofollow` riêng trong layout.

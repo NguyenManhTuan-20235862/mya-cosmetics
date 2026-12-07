@@ -127,7 +127,10 @@ export function CategoryNavigation() {
   }
 
   return <nav className="container category-navigation" aria-label="Danh mục chính">
-    <CatalogNavigationLink className="category-navigation__edge category-navigation__all" href="/products" onFocus={() => setOpen(null)} aria-current={allActive ? 'page' : undefined}>Tất cả sản phẩm</CatalogNavigationLink>
+    <div className="category-navigation__start">
+      <CatalogNavigationLink className="category-navigation__edge category-navigation__all" href="/products" onFocus={() => setOpen(null)} aria-current={allActive ? 'page' : undefined}>Tất cả sản phẩm</CatalogNavigationLink>
+      {data.source === 'preview' && <Link className="case-nav-link" href="/xep-cop" onFocus={() => setOpen(null)} aria-current={pathname === '/xep-cop' ? 'page' : undefined}>Xếp cốp</Link>}
+    </div>
     <div className="category-navigation__middle">
       <button type="button" className="category-navigation__arrow category-navigation__previous" aria-label="Cuộn danh mục sang trái" aria-controls={scrollId} aria-hidden={!edges.overflow} disabled={!edges.left} onClick={() => move(-1)}><Icon name="chevron" /></button>
       <div className="category-navigation__viewport" ref={viewport} id={scrollId} role="group" aria-label="Danh mục sản phẩm có thể cuộn ngang" tabIndex={categories.length ? 0 : -1} onKeyDown={event => {

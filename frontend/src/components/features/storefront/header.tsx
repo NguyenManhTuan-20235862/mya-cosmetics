@@ -14,7 +14,9 @@ import { useCart } from '../cart/cart-context';
 import { CategoryNavigation } from './category-navigation';
 import { MobileCategories } from './mobile-categories';
 
-export function Header({ compactMobile = false }: { compactMobile?: boolean }) {
+export function Header({ compactMobile = false, onOpenDemoCart, demoCartCount = 0 }: {
+  compactMobile?: boolean; onOpenDemoCart?: () => void; demoCartCount?: number;
+}) {
   const { entries, ready } = useCart();
   const cartCount = entries.reduce((n, row) => n + row.quantity, 0);
   const { data, searchText, setSearchText, submitSearch, clearSearch, openProduct } = useStorefront();
@@ -40,17 +42,23 @@ export function Header({ compactMobile = false }: { compactMobile?: boolean }) {
           {searchLoading && <p role="status">Đang tìm…</p>}{searchError && <p role="alert">{searchError}</p>}{!searchLoading && !searchError && !suggestions.length && <p>Chưa tìm thấy. Thử “son” hoặc “phấn má”.</p>}
           <button className="search-all" type="submit">Xem kết quả trong bộ sưu tập <Icon name="arrow" /></button>
         </div>}
-      </form><Link className="header-account" href="/tai-khoan" aria-label="Tài khoản khách hàng"><Icon name="user" /><span>Tài khoản</span></Link><Link className="header-cart" href="/gio-hang" aria-label={`Giỏ hàng${ready ? `, ${cartCount} sản phẩm` : ''}`}><Icon name="bag" /><span>Giỏ hàng</span>{ready && cartCount > 0 && <small>{cartCount}</small>}</Link>
+      </form><Link className="header-account" href="/tai-khoan" aria-label="Tài khoản khách hàng"><Icon name="user" /><span>Tài khoản</span></Link>
+      {onOpenDemoCart ? <button className="header-cart header-cart--case-demo" type="button" aria-haspopup="dialog" aria-label={`Giỏ demo, ${demoCartCount} cốp`} onClick={onOpenDemoCart}>
+        <Icon name="bag" /><span>Giỏ demo</span>{demoCartCount > 0 && <small>{demoCartCount}</small>}
+      </button> : <Link className="header-cart" href="/gio-hang" aria-label={`Giỏ hàng${ready ? `, ${cartCount} sản phẩm` : ''}`}><Icon name="bag" /><span>Giỏ hàng</span>{ready && cartCount > 0 && <small>{cartCount}</small>}</Link>}
     </div>
     <CategoryNavigation />
-    {compactMobile && <nav className="container home-mobile-nav" aria-label="Danh mục chính">
+    {compactMobile && <nav className={`container home-mobile-nav${data.source === 'preview' ? ' home-mobile-nav--preview' : ''}`} aria-label="Danh mục chính">
       <button type="button" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(true)}>
         <Icon name="menu" /> Danh mục
       </button>
       <CatalogNavigationLink href="/products">Tất cả sản phẩm</CatalogNavigationLink>
+      {data.source === 'preview' && <Link className="case-nav-link" href="/xep-cop" aria-current={onOpenDemoCart ? 'page' : undefined}>Xếp cốp</Link>}
       <CatalogNavigationLink href="/products?sale=1">Ưu đãi</CatalogNavigationLink>
     </nav>}
     </header>
-    {menu && <Modal titleId="menu-title" onClose={() => setMenu(false)} className="mobile-menu"><h2 id="menu-title">Khám phá Mya</h2><nav aria-label="Danh mục trên điện thoại"><CatalogNavigationLink href="/products" onClick={() => setMenu(false)}>Tất cả sản phẩm <Icon name="arrow" /></CatalogNavigationLink><MobileCategories categories={data.categories} onNavigate={() => setMenu(false)} /><CatalogNavigationLink href="/products?sale=1" onClick={() => setMenu(false)}>Giá ưu đãi <Icon name="arrow" /></CatalogNavigationLink></nav></Modal>}
+    {menu && <Modal titleId="menu-title" onClose={() => setMenu(false)} className="mobile-menu"><h2 id="menu-title">Khám phá Mya</h2><nav aria-label="Danh mục trên điện thoại"><CatalogNavigationLink href="/products" onClick={() => setMenu(false)}>Tất cả sản phẩm <Icon name="arrow" /></CatalogNavigationLink>
+      {data.source === 'preview' && <Link className="case-nav-link" href="/xep-cop" aria-current={onOpenDemoCart ? 'page' : undefined} onClick={() => setMenu(false)}>Xếp cốp <Icon name="arrow" /></Link>}
+      <MobileCategories categories={data.categories} onNavigate={() => setMenu(false)} /><CatalogNavigationLink href="/products?sale=1" onClick={() => setMenu(false)}>Giá ưu đãi <Icon name="arrow" /></CatalogNavigationLink></nav></Modal>}
   </>;
 }
