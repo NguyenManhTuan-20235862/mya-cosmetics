@@ -1,7 +1,7 @@
 <?php
 namespace App\Services;
 use App\Models\{Coupon, CouponUsage, Order, User};
-use Illuminate\Support\Facades\{DB, Validator};
+use Illuminate\Support\Facades\{DB, Validator, Schema};
 use Illuminate\Validation\{Rule, ValidationException};
 class CouponService
 {
@@ -21,7 +21,7 @@ class CouponService
             if (filled($data['starts_at'] ?? null) && filled($data['ends_at'] ?? null) && \Carbon\Carbon::parse($data['ends_at'])->lt(\Carbon\Carbon::parse($data['starts_at']))) { $this->fail('Kết thúc không được trước bắt đầu.'); }
             if (($data['type'] === 'percent' && (float) $data['value'] > 100) ||
                 ($data['type'] === 'fixed' && !preg_match('/^\d+(?:\.0{1,2})?$/D', (string) $data['value']))) { $this->fail('Phần trăm tối đa 100; giảm cố định phải là VND nguyên.'); }
-            if ($row->exists && ($row->used_count > 0 || $row->usages()->exists())) {
+            if ($row->exists && ($row->used_count > 0 || $row->usages()->exists() || (Schema::hasTable('store_coupon_holds') && DB::table('store_coupon_holds')->where('coupon_id',$row->id)->where('state','HELD')->exists()))) {
                 $candidate = clone $row; $candidate->fill($data);
                 foreach (['code', 'type', 'value', 'max_discount', 'min_order', 'per_user_limit', 'starts_at', 'ends_at'] as $field) {
                     if ($candidate->isDirty($field)) { $this->fail('Mã đã dùng: khóa điều kiện tính giá, chỉ ngừng dùng hoặc tăng hạn mức.'); }
@@ -42,8 +42,12 @@ class CouponService
         $coupon = $query->first();
         if (!$coupon || !$coupon->is_active || ($coupon->starts_at && now()->lt($coupon->starts_at)) ||
             ($coupon->ends_at && now()->gt($coupon->ends_at)) || $subtotal < (int) $coupon->min_order) { $this->fail('Mã không hợp lệ, hết hạn hoặc đơn chưa đủ điều kiện.'); }
-        if (($coupon->usage_limit !== null && $coupon->used_count >= $coupon->usage_limit) ||
-            $coupon->usages()->where('user_id', $userId)->count() >= $coupon->per_user_limit) { $this->fail('Mã đã hết lượt tổng hoặc lượt của khách.'); }
+        $held=0;$storeUser=0;if(Schema::hasTable('store_coupon_holds')){
+            $held=DB::table('store_coupon_holds')->where('coupon_id',$coupon->id)->where('state','HELD')->count();
+            $storeUser=DB::table('store_coupon_holds')->where('coupon_id',$coupon->id)->where('user_id',$userId)->whereIn('state',['HELD','CONSUMED'])->count();
+        }
+        if (($coupon->usage_limit !== null && $coupon->used_count+$held >= $coupon->usage_limit) ||
+            $coupon->usages()->where('user_id', $userId)->count()+$storeUser >= $coupon->per_user_limit) { $this->fail('Mã đã hết lượt tổng hoặc lượt của khách.'); }
         // NUMERIC(12,0) × basis points remains within 64-bit integer range; no money floats.
         $discount = $coupon->type === 'percent' ? intdiv($subtotal * (int) str_replace('.', '', $coupon->value), 10000) : (int) $coupon->value;
         $discount = min($discount, $subtotal, $coupon->max_discount === null ? $subtotal : (int) $coupon->max_discount);
