@@ -26,7 +26,7 @@ export function WishlistProduct({ product }: { product: Product }) {
       <p className="product-brand">{product.brand.name}</p>
       <h3><Link href={productUrl(product, displayed)}>{product.name}</Link></h3>
       <p className="wishlist-product-price"><strong>{formatPrice(displayed.price)}</strong>{comparePrice !== null && <del>{formatPrice(comparePrice)}</del>}</p>
-      <p className="wishlist-product-stock">{stockLabel(displayed.stock_status)}</p>
+      <p className="wishlist-product-stock">{displayed.price_stale ? 'Giá lần cập nhật trước · Chưa xác định tồn kho' : stockLabel(displayed.stock_status)}</p>
       <label htmlFor={`wish-${product.id}`}>Chọn phiên bản</label>
       <select id={`wish-${product.id}`} value={selectedId} onChange={event => setSelectedId(event.target.value)}>
         <option value="">Chọn màu / quy cách</option>

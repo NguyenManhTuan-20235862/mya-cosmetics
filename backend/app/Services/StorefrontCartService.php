@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Cart;
+use App\Services\StoreIntegration\StoreClient;
 use App\Models\CartItem;
 use App\Models\ProductVariant;
 use Illuminate\Http\Request;
@@ -49,12 +50,19 @@ class StorefrontCartService
             $c = Cart::whereKey($c->id)->lockForUpdate()->firstOrFail();
             $old = $c->items()->where('variant_id', $variant)->first();
             if (! $old || $quantity > $old->quantity) {
-                $sku = ProductVariant::whereKey($variant)->where('is_active', true)
-                    ->whereHas('product', fn ($product) => $product->availableForSale())
-                    ->withSum(['batches' => fn ($batches) => InventoryAlerts::available($batches)], 'quantity')
-                    ->first();
-                if (! $sku || (int) $sku->batches_sum_quantity < $quantity) {
-                    throw ValidationException::withMessages(['quantity' => 'SKU ngừng bán hoặc không đủ tồn hiện tại.']);
+                if (StoreClient::enabled()) {
+                    if (!$this->catalog->available()->whereHas('variants',fn($v)=>$v->where('product_variants.id',$variant))->exists()) {
+                        throw ValidationException::withMessages(['quantity'=>'Sản phẩm không còn khả dụng.']);
+                    }
+                    StorefrontCatalogProjection::validateQuantity($variant,$quantity);
+                } else {
+                    $sku = ProductVariant::whereKey($variant)->where('is_active', true)
+                        ->whereHas('product', fn ($product) => $product->availableForSale())
+                        ->withSum(['batches' => fn ($batches) => InventoryAlerts::available($batches)], 'quantity')
+                        ->first();
+                    if (! $sku || (int) $sku->batches_sum_quantity < $quantity) {
+                        throw ValidationException::withMessages(['quantity' => 'SKU ngừng bán hoặc không đủ tồn hiện tại.']);
+                    }
                 }
             }
             if (! $old && $c->items()->count() >= 100) {

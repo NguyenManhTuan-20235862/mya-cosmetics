@@ -25,7 +25,7 @@ class WishlistController extends Controller
         }
         $p = $this->catalog->load($this->catalog->available()->whereIn('id', $ids), false)->orderBy('id')->paginate(12);
 
-        return ['data' => ['ids' => $ids, 'products' => $p->getCollection()->map(fn ($p) => $this->catalog->product($p, false))->all()],
+        return ['data' => ['ids' => $ids, 'products' => $p->getCollection()->filter(fn ($p) => $p->variants->isNotEmpty())->map(fn ($p) => $this->catalog->product($p, false))->values()->all()],
             'meta' => ['page' => $p->currentPage(), 'last_page' => $p->lastPage(), 'total' => $p->total(), 'per_page' => 12]];
     }
 
