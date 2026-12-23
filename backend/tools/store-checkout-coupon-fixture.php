@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\{DB,Http};
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+try {
 if(!app()->environment('local','testing')||getenv('ORIGIN_FIXTURE')!=='1'||!str_ends_with(DB::connection()->getDatabaseName(),'_test'))throw new RuntimeException('Dedicated Origin fixture only');
 function check158(bool $pass,string $label):void{if(!$pass)throw new RuntimeException($label);}
 function req158(array $body,M\User $user):Request{$r=Request::create('/api/v1/storefront/checkout','POST',$body);$r->setUserResolver(fn()=>$user);app()->instance('request',$r);return $r;}
@@ -26,3 +27,8 @@ try{app(CouponService::class)->quote($coupon->code,$user->id,100000);throw new R
 $outage=false;$order=$checkout->result(req158([],$user),$key);check158($order['status']==='PENDING_CONFIRMATION'&&$order['id']===$row->origin_order_id&&$cart->items()->first()->quantity===1&&$coupon->refresh()->used_count===1,'Recovery failed to consume once');$again=$checkout->result(req158([],$user),$key);check158($again['id']===$order['id']&&$cart->items()->first()->quantity===1&&$coupon->refresh()->used_count===1,'Replay duplicated effects');
 $cancelKey=(string)Str::uuid();$cancelRequest=req158(['expected_version'=>'1','request_key'=>$cancelKey],$user);$cancel=$checkout->cancel($cancelRequest,$order['id']);check158($cancelled&&$cancel['status']==='CANCELLED'&&$coupon->refresh()->used_count===0&&$cart->items()->first()->quantity===1,'Verified cancellation release failed');$checkout->cancel($cancelRequest,$order['id']);check158($coupon->refresh()->used_count===0&&DB::table('store_coupon_holds')->where('origin_order_id',$order['id'])->value('state')==='RELEASED','Coupon cancellation replay duplicated');
 echo "PASS durable checkout lost response, coupon hold/consume/release, cart exactly once and cancel replay\n";
+
+} catch (\Throwable $e) {
+ $detail=$e instanceof ValidationException?implode(',',array_keys($e->errors())):($e instanceof \Illuminate\Database\QueryException?'SQLSTATE '.$e->getCode():($e instanceof \RuntimeException?$e->getMessage():''));
+ fwrite(STDERR,'FAIL coupon fixture: '.get_class($e).' '.basename($e->getFile()).':'.$e->getLine().' '.$detail."\n");exit(1);
+}
