@@ -83,7 +83,11 @@ try{
  $admin->saveAppAuthenticationSecret(\Filament\Auth\MultiFactor\App\AppAuthentication::make()->generateSecret());
  Livewire::actingAs($admin);
  checkGuard(!OrderResource::canCreate()&&!InventoryBatchResource::canCreate()&&!InventoryBatchResource::canEdit($batch)&&!ProductResource::canCreate()&&!BrandResource::canCreate()&&!CategoryResource::canCreate()&&ProductResource::canEdit($product),'Wrong Filament authorization');
- Livewire::test(ManageOrders::class)->assertDontSee('Tạo đơn nội bộ');
+ $mappedId='mapped-guard-'.$suffix;$unverifiedId='unverified-guard-'.$suffix;
+ foreach([$mappedId=>true,$unverifiedId=>false] as $id=>$verified) DB::table('store_order_projections')->insert(['origin_order_id'=>$id,'web_status'=>'DELIVERED','version'=>'7','projection'=>json_encode(['bookingCode'=>'FIXTURE-BK','storeBookingId'=>(string)Str::uuid(),'totalVnd'=>'123000','receiver'=>'PRIVATE_FIXTURE_DO_NOT_SHOW']), 'refreshed_at'=>now(),'verified'=>$verified]);
+ $page=Livewire::test(ManageOrders::class)->assertDontSee('Tạo đơn nội bộ')->assertSee($mappedId)->assertDontSee('PRIVATE_FIXTURE_DO_NOT_SHOW');
+ $mapped=collect($page->instance()->mappedStoreOrders())->keyBy('id');
+ checkGuard($mapped[$mappedId]['total_vnd']==='123000'&&$mapped[$mappedId]['status']==='DELIVERED'&&$mapped[$unverifiedId]['total_vnd']===null&&$mapped[$unverifiedId]['status']===null&&!str_contains(json_encode($mapped),'PRIVATE_FIXTURE_DO_NOT_SHOW'),'Mapped order read-only projection incorrect');
  Livewire::test(ManageInventoryBatch::class)->assertDontSee('Nhập lô mới');
  config(['store-integration.enabled'=>false]);
  $inventory->move($batch->fresh(),1,'adjust','Legacy still enabled off',$admin->id);
