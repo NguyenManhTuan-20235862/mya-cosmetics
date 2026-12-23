@@ -9,6 +9,7 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\{DB,Schema};
 use RuntimeException;
 
 class SendNewWebsiteOrderEmail implements ShouldQueue
@@ -34,8 +35,12 @@ class SendNewWebsiteOrderEmail implements ShouldQueue
                 return;
             }
 
-            $order = Order::query()->select(['id', 'order_code'])->findOrFail($this->orderId);
-            $url = OrderResource::getUrl('view', ['record' => $order->id], panel: 'admin');
+            $order = Order::query()->select(['id', 'order_code'])->find($this->orderId);
+            if($order){$url=OrderResource::getUrl('view',['record'=>$order->id],panel:'admin');}
+            else {
+                $record=Schema::hasTable('store_checkout_requests')?DB::table('store_checkout_requests')->where('origin_order_id',$this->orderId)->where('state','CONFIRMED')->first():null;
+                if(!$record)throw new RuntimeException('Order confirmation missing');$snapshot=json_decode($record->local_snapshot,true,512,JSON_THROW_ON_ERROR);$order=(object)['order_code'=>$snapshot['order_code']];$url='Mya Store (Phiếu đặt theo mã web)';
+            }
             $subject = 'Đơn mới từ website: ' . $order->order_code;
             $body = "Shop đã nhận yêu cầu đặt hàng {$order->order_code}.\n\nXem đơn trong trang quản trị: {$url}";
 

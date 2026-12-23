@@ -1,4 +1,5 @@
 <x-filament-panels::page>
+    @if(\App\Services\StoreOwnedWrites::enabled())<x-filament::section>Báo cáo lịch sử Origin, không phải doanh thu hoặc tồn hiện hành. Báo cáo vận hành nằm trong Store.</x-filament::section>@endif
     @include('filament.reports.styles')
     <div class="mya-reports">
         <header class="mya-reports__hero">

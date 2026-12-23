@@ -2,9 +2,10 @@
 namespace App\Http\Controllers;
 use App\Services\{PublicCatalog,PublicContentCache};
 use Illuminate\Http\Request;
+use App\Services\StoreIntegration\StoreClient;
 use Illuminate\Validation\ValidationException;
 class PublicCatalogController {
-    private function cached(string $key,array $params,callable $read){return app(PublicContentCache::class)->remember('catalog',['endpoint'=>$key,'schema'=>2]+$params,$read);}
+    private function cached(string $key,array $params,callable $read){if(StoreClient::enabled())return $read();return app(PublicContentCache::class)->remember('catalog',['endpoint'=>$key,'schema'=>2]+$params,$read);}
     public function storefront(PublicCatalog $s){return response()->json(['data'=>$this->cached('storefront',[],fn()=>$s->storefront())]);}
     public function navigation(PublicCatalog $s){return response()->json(['data'=>$this->cached('navigation',[],fn()=>$s->navigation())]);}
     public function categories(PublicCatalog $s){return response()->json(['data'=>$this->cached('categories',[],fn()=>$s->categories())]);}

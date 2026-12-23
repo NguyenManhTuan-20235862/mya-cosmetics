@@ -1,5 +1,6 @@
 <?php
 require __DIR__.'/../vendor/autoload.php';$app=require __DIR__.'/../bootstrap/app.php';$app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+\App\Services\StoreOwnedWrites::assertLocal('legacy data tool');
 if(!app()->environment('local'))throw new RuntimeException('Local only.');
 use App\Models\{Category,Product,User};
 use Illuminate\Support\Facades\{DB,Storage,Gate};

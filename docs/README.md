@@ -39,3 +39,5 @@ Cập nhật 17/11/2026. Đây là mục lục hướng dẫn hiện hành. Kế
 [Kế hoạch audit trước deploy](ke-hoach-audit-truoc-deploy.md) còn mở G2–G5: domain/HTTPS/proxy, MFA thật, đo trên staging và quyết định mở public; kết quả local không thay thế các bước này. [Kế hoạch sửa lỗi review main](ke-hoach-sua-loi-review-main.md) chưa triển khai.
 
 [Kế hoạch cải thiện trải nghiệm admin](admin-usability-plan.md) còn giữ ở đây vì U5 cần chủ shop dùng thử và kiểm tra trực quan trên mobile/keyboard. U0–U4 đã triển khai; kiểm tra tự động không thay thế nghiệm thu người dùng. Trước public vẫn cần xác nhận chính sách shop và cấu hình VPS/domain/HTTPS/SMTP/R2 thực tế.
+
+- [Store integration (158, default off)](store-integration.md)

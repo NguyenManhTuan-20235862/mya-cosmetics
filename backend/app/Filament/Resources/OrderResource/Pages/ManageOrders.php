@@ -23,9 +23,32 @@ class ManageOrders extends \App\Filament\Pages\ManageAdminRecords
 
     protected function getHeaderActions(): array
     {
+        if (\App\Services\StoreOwnedWrites::enabled()) return [];
         return [CreateAction::make()->label('Tạo đơn nội bộ')->using(fn (array $data, $livewire) =>
             \App\Filament\Support\ActionValidation::run($livewire, fn () => app(OrderService::class)->create(auth()->user(), $data)))
             ->successNotificationTitle('Đã tạo đơn mới — chưa giữ hàng')];
+    }
+
+    /** Safe projection only; do not expose customer or checkout payload data. */
+    public function mappedStoreOrders(): array
+    {
+        abort_unless(auth()->user()?->isBackoffice() && OrderResource::canViewAny(), 403);
+        if (!\App\Services\StoreOwnedWrites::enabled()) return [];
+        if (!\Illuminate\Support\Facades\Schema::hasTable('store_order_projections')) return [];
+        return DB::table('store_order_projections')
+            ->select(['origin_order_id', 'web_status', 'version', 'verified', 'refreshed_at'])
+            ->selectRaw("projection->>'bookingCode' as booking_code, projection->>'storeBookingId' as store_booking_id, projection->>'invoiceId' as invoice_id, projection->>'shipmentId' as shipment_id, projection->>'totalVnd' as total_vnd")
+            ->orderByDesc('refreshed_at')->orderBy('origin_order_id')->limit(50)->get()
+            ->map(function($row){
+                $verified=in_array($row->verified,[true,1,'1','t','true'],true);
+                return [
+                    'id'=>$row->origin_order_id,'verified'=>$verified,'status'=>$verified?$row->web_status:null,
+                    'version'=>(string)$row->version,'refreshed_at'=>(string)$row->refreshed_at,
+                    'booking_code'=>$row->booking_code,'store_booking_id'=>$row->store_booking_id,
+                    'invoice_id'=>$row->invoice_id,'shipment_id'=>$row->shipment_id,
+                    'total_vnd'=>$verified && is_string($row->total_vnd) && preg_match('/^(0|[1-9][0-9]{0,17})$/D',$row->total_vnd) ? $row->total_vnd : null,
+                ];
+            })->all();
     }
 
     public function getTabs(): array

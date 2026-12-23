@@ -23,8 +23,8 @@ class CategoryResource extends AdminResource
     public static function form(Schema $form): Schema
     {
         return $form->components([
-            Fields::name(), Fields::slug(),
-            F\Select::make('parent_id')->label('Danh mục cha')->relationship('parent', 'name',
+            Fields::name()->disabled(fn()=>\App\Services\StoreOwnedWrites::enabled()), Fields::slug(),
+            F\Select::make('parent_id')->disabled(fn()=>\App\Services\StoreOwnedWrites::enabled())->label('Danh mục cha')->relationship('parent', 'name',
                 modifyQueryUsing: fn (Builder $query, ?Model $record) => $query->whereNull('parent_id')->when($record, fn (Builder $q) => $q->whereKeyNot($record->getKey())))
                 ->visible(fn (?Model $record, $livewire) => $record ? $record->parent_id !== null : $livewire->activeTab === 'children')
                 ->required()->default(fn ($livewire) => $livewire->tableFilters['parent_id']['value'] ?? null)
@@ -41,7 +41,7 @@ class CategoryResource extends AdminResource
             Fields::image('image_path','Ảnh đại diện danh mục','categories')->helperText('Một ảnh riêng cho danh mục này. Tối đa 5 MB; nên dùng ảnh vuông khoảng 800 × 800px.'),
             F\TextInput::make('image_alt')->label('Mô tả ảnh')->maxLength(255)->placeholder('Ví dụ: Các dòng son môi của Mya')->helperText('Để trống sẽ dùng tên danh mục làm mô tả ảnh.'),
             F\TextInput::make('sort_order')->label('Thứ tự')->integer()->minValue(0)->maxValue(2147483647)->default(0)->required(),
-            F\Toggle::make('is_active')->label('Đang hoạt động')->default(true)->helperText('Tắt danh mục cha sẽ ẩn cả nhánh danh mục và sản phẩm thuộc nhánh đó trên website.'),
+            F\Toggle::make('is_active')->disabled(fn()=>\App\Services\StoreOwnedWrites::enabled())->label('Đang hoạt động')->default(true)->helperText('Tắt danh mục cha sẽ ẩn cả nhánh danh mục và sản phẩm thuộc nhánh đó trên website.'),
         ])->columns(2);
     }
 

@@ -44,7 +44,7 @@ function ProductDetails({ product }: { product: Product }) {
             {item.stock_status === 'out' && <small>Hết hàng</small>}
           </button>)}
         </fieldset> : <p className="quick-variant-name">Phiên bản <strong>{variant.name}</strong></p>}
-        <p className={`stock${stockClass}`} aria-live="polite">{stockLabel(variant.stock_status)}</p>
+        <p className={`stock${stockClass}`} aria-live="polite">{variant.price_stale ? 'Giá lần cập nhật trước · Chưa xác định tồn kho' : stockLabel(variant.stock_status)}</p>
         {data.source === 'preview' && <p className="preview-detail">Sản phẩm, giá và tồn kho minh họa.</p>}
         <div className="quick-purchase">
           <div className="product-price" aria-live="polite">

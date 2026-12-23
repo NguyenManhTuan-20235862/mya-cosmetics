@@ -13,6 +13,7 @@ class ManageInventoryBatch extends ManageAdminRecords
 
     protected function getHeaderActions(): array
     {
+        if (\App\Services\StoreOwnedWrites::enabled()) return [];
         return [\Filament\Actions\CreateAction::make()->label('Nhập lô mới')->databaseTransaction()
             ->using(function (array $data): \Illuminate\Database\Eloquent\Model {
                 $quantity = (int) $data['initial_quantity'];

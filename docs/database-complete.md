@@ -850,6 +850,8 @@ CREATE INDEX loyalty_transactions_user_id_created_at_index ON public.loyalty_tra
 
 Đánh giá của tài khoản đã mua đúng sản phẩm và đã nhận hàng.
 
+Từ migration `2026_12_23_000300`: đơn do Store xử lý dùng `store_order_id` (tham chiếu `store_checkout_requests`), khi đó `order_id` và `order_item_id` để trống. Mỗi đánh giá có đúng một nguồn mua.
+
 | Cột | Định nghĩa PostgreSQL | Ý nghĩa |
 |---|---|---|
 | `id` | `uuid DEFAULT gen_random_uuid() NOT NULL` | Định danh dòng. |
@@ -1215,3 +1217,21 @@ Migration `2026_12_07_000100_remove_consultation_and_posts` xóa ba bảng `cont
 2. Áp dụng migration bằng role migration, sau đó chạy bản PHP/Next/Nginx cùng phiên bản. Kiểm tra đơn hàng, giao hàng, Filament và trang chính sách. URL bài viết và tư vấn cũ trả 404.
 3. Với bucket đã tồn tại, cập nhật policy/CDN để dừng phục vụ `posts/` và xóa cache tương ứng. Sau khi loại các ảnh còn được dùng chung, xóa từng object từ danh sách đã sao lưu. Migration chỉ xử lý PostgreSQL. Kiểm tra banner đang trỏ đến URL đã gỡ và đổi đích trong Filament.
 4. Nếu quay lại ngay trong khoảng bảo trì, khôi phục bản sao đã xác minh vào DB trống, trỏ ứng dụng cũ sang DB đó và phục hồi ảnh/policy đã lưu. Dữ liệu không tự phục hồi bằng `migrate:rollback`. Nếu đã nhận đơn mới, giữ DB hiện hành và phục hồi có chọn lọc ba bảng cùng nhật ký liên quan từ bản sao. Xác minh khóa ngoại và trạng thái migration trước khi bật bản cũ. Không ghi đè đơn mới bằng bản sao cũ.
+## Store–Origin integration (158, mặc định tắt)
+
+Các migration `2026_12_23_000100_create_store_integration_projections`, `000150_store_reconciliation_on_demand` và `000200_create_store_checkout_requests` bổ sung bảng tách biệt, không cập nhật/xóa lô kho hay đơn legacy. Xem [hợp đồng tích hợp](store-integration.md).
+
+| Bảng | Ràng buộc và mục đích |
+|---|---|
+| store_variant_mappings | UUID SKU Origin tham chiếu product_variants, UUID SKU Store unique; mapping xác minh, không fuzzy-match theo mã/tên. |
+| store_catalog_projections | UUID Store PK, giá VND numeric(18,0), version numeric(19,0), trạng thái in/low/out/unknown; snapshot JSON an toàn không số tồn/giá vốn/PII. |
+| store_order_projections | origin_order_id PK, sáu trạng thái Store, version, verified, projection tổng tiền/ID an toàn; không đè bảng orders legacy. |
+| store_event_inbox, store_integration_state | event ID/sequence unique, fingerprint, opaque cursor và watermark, freshness và retry; ghi cùng transaction với projection. |
+| store_catalog_snapshot_rows | Staging theo run + Store UUID; chỉ công bố snapshot hoàn chỉnh; không dùng dữ liệu dở. |
+| store_reconciliation_runs | Báo cáo immutable, một NIGHTLY mỗi ngày VN; ON_DEMAND riêng không thay lịch; cùng watermark mới so sánh, không tự sửa. |
+| store_checkout_requests | ID web, khóa Store unique, principal/key unique, tối đa 1 PENDING_RESULT/principal; payload và local snapshot riêng tư cần cho phục hồi; CONFIRMED chỉ khi Store chứng minh, không tạo đơn legacy chờ sync. |
+| store_coupon_holds | FK checkout/coupon, HELD/CONSUMED/RELEASED, xử lý một lần theo xác nhận/hủy được Store chứng minh. |
+
+Flag `STORE_INTEGRATION_ENABLED` mặc định false. Chỉ bật ở fixture hoặc khi chủ dự án cho phép cutover. Không ghi số lượng tồn hoặc tiền hàng local khi flag-on; không tự tạo mapping từ mã SKU. DATA-02 cần kiểm mapping product/variant và metadata brand/category: Store giữ ID/tên authoritative, Origin vẫn giữ cây điều hướng/slug/nội dung trình bày hiện có cho đến khi mapping được xác minh. Phí giao phải cấu hình tường minh theo phương thức; thiếu dữ liệu không giả 0. Giá vượt ngưỡng format cũ an toàn thì không cho mua, không làm tròn ngầm. Runtime role DB cần hạn chế raw SQL ở 160/162; model/service/Filament guards không thay thế quyền DB.
+
+Rollback không được xóa evidence checkout, mapping, projections/inbox hay báo cáo; disable flag, freeze và đối soát trước mọi thay đổi dữ liệu. Migration down chỉ cho fixture rỗng. Không dùng lệnh rollback trên DB đang vận hành.

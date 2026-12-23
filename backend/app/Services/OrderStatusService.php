@@ -12,6 +12,7 @@ class OrderStatusService
 
     public function transition(User $actor, string $id, string $expectedStatus, string $next, array $input = []): Order
     {
+        StoreOwnedWrites::assertLocal('OrderStatusService.transition');
         $service = app(OrderService::class); $actor = $service->actor($actor);
         return DB::transaction(function () use ($service, $actor, $id, $expectedStatus, $next, $input) {
             $order = $service->locked($id, $expectedStatus);

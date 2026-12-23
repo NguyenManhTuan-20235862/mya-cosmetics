@@ -91,6 +91,9 @@ export function CheckoutForm() {
   const { demo, addresses, ready: accountReady, user } = useAccountPreview();
   const canUseSavedAddresses = live ? Boolean(user) : demo;
   const router = useRouter();
+  const [storeAreas, setStoreAreas] = useState<{enabled:boolean;provinces?:[string,string][];wards?:[string,string,string][]}>();
+  useEffect(()=>{if(!live)return;let active=true;api<{data:{enabled:boolean;provinces?:[string,string][];wards?:[string,string,string][]}}>('checkout/areas').then(r=>{if(active)setStoreAreas(r.data);}).catch(()=>{if(active)setError('Chưa đọc được danh mục địa chỉ. Vui lòng tải lại.');});return()=>{active=false;};},[live]);
+  const provinceNames=storeAreas?.enabled?(storeAreas.provinces??[]).map(row=>row[1]):vietnamProvinces;
   const [receiver, setReceiver] = useState<Receiver>(emptyReceiver);
   const [errors, setErrors] = useState<CheckoutErrors>({});
   const [error, setError] = useState('');
@@ -149,8 +152,9 @@ export function CheckoutForm() {
               finishCheckout(order);
             }
           })
-          .catch(() => {
-            /* Preserve the key and offer an explicit lookup below. */
+          .catch((failure:unknown) => {
+            if(active&&failure instanceof ApiError&&failure.code==='STORE_CHECKOUT_REJECTED'){sessionStorage.removeItem(CHECKOUT_PENDING_KEY);setHasPending(false);setQuote(null);setError(failure.message);}
+            /* Preserve the key unless Store explicitly rejected the durable intent. */
           })
           .finally(() => {
             if (active && !recovered) {
@@ -185,7 +189,8 @@ export function CheckoutForm() {
         setError(
           'Chưa tìm thấy kết quả đơn trước; yêu cầu có thể vẫn đang xử lý. Khóa khôi phục vẫn được giữ.',
         );
-    } catch {
+    } catch (failure) {
+      if(failure instanceof ApiError&&failure.code==='STORE_CHECKOUT_REJECTED'){sessionStorage.removeItem(CHECKOUT_PENDING_KEY);setHasPending(false);setQuote(null);setError(failure.message);return;}
       setError(
         'Chưa kiểm tra được đơn trước. Vui lòng thử lại; không đặt lại ở tab hoặc thiết bị khác.',
       );
@@ -216,7 +221,7 @@ export function CheckoutForm() {
   );
   const total = rows.reduce((sum, row) => sum + row.amount, 0);
   const discount = quote?.discount_amount ?? 0;
-  const priceLabel = discount > 0 ? 'Sau giảm giá, chưa gồm phí giao hàng' : 'Tạm tính chưa gồm phí giao hàng';
+  const priceLabel = quote?.shipping_fee_status==='final'?'Tổng tiền đã gồm phí giao hàng':discount > 0 ? 'Sau giảm giá, chưa gồm phí giao hàng' : 'Tạm tính chưa gồm phí giao hàng';
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (locked.current) return;
@@ -286,6 +291,7 @@ export function CheckoutForm() {
       router.replace('/dat-hang-thanh-cong');
     } catch (failure) {
       if (failure instanceof ApiError) {
+        if(failure.code==='STORE_CHECKOUT_REJECTED'){sessionStorage.removeItem(CHECKOUT_PENDING_KEY);setHasPending(false);setQuote(null);}
         setErrors(
           Object.fromEntries(
             Object.entries(failure.errors).map(([k, v]) => [k, v[0]]),
@@ -435,12 +441,17 @@ export function CheckoutForm() {
                       }}
                     >
                       <option value="">Chọn tỉnh hoặc thành phố</option>
-                      {receiver.province && !vietnamProvinces.includes(receiver.province) && (
+                      {receiver.province && !provinceNames.includes(receiver.province) && (
                         <option value={receiver.province}>{receiver.province} (địa chỉ đã lưu)</option>
                       )}
-                      {vietnamProvinces.map((province) => (
+                      {provinceNames.map((province) => (
                         <option key={province} value={province}>{province}</option>
                       ))}
+                    </select>
+                  ) : field.key==='ward' && storeAreas?.enabled ? (
+                    <select id={field.key} name={field.key} required value={receiver.ward} disabled={busy||!receiver.province} aria-invalid={!!errors.ward} onChange={e=>{setReceiver({...receiver,ward:e.target.value});setErrors({...errors,ward:undefined});}}>
+                      <option value="">Chọn phường/xã</option>
+                      {(storeAreas.wards??[]).filter(w=>w[1]===storeAreas.provinces?.find(p=>p[1]===receiver.province)?.[0]).map(w=><option key={w[0]} value={w[2]}>{w[2]}</option>)}
                     </select>
                   ) : (
                   <input
@@ -573,7 +584,7 @@ export function CheckoutForm() {
               </div>}
               <div>
                 <dt>Phí giao hàng</dt>
-                <dd>Shop sẽ liên hệ chốt phí giao</dd>
+                <dd>{quote?.shipping_fee_status==='final'&&quote.shipping_fee!==null?formatPrice(quote.shipping_fee):storeAreas?.enabled?'Chờ kiểm tra phí giao':'Shop sẽ liên hệ chốt phí giao'}</dd>
               </div>
               {discount > 0 && <div>
                 <dt>Giảm giá</dt>
@@ -632,7 +643,7 @@ export function CheckoutForm() {
             <button
               className="button checkout-submit"
               type="submit"
-              disabled={busy || blocked}
+              disabled={busy || blocked || (live&&!storeAreas)}
             >
               {busy
                 ? 'Đang xử lý…'

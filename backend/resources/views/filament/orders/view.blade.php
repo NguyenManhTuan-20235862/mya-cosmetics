@@ -1,4 +1,5 @@
 <x-filament-panels::page>
+    @if(\App\Services\StoreOwnedWrites::enabled())<x-filament::section>Chứng từ lịch sử Origin (chỉ đọc). Vận hành đơn tại Store.</x-filament::section>@endif
     @php
         $order = $this->getRecord();
         $groups = app(\App\Services\OrderService::class)->groupedItems($order);
@@ -33,7 +34,9 @@
     <div class="order-detail-overview">
     <x-filament::section heading="Việc cần làm tiếp theo">
         <div class="order-detail-status"><x-filament::badge color="gray">{{ $status }}</x-filament::badge></div>
-        @if($order->status==='new' && $shippingPending)
+        @if(\App\Services\StoreOwnedWrites::enabled())
+            <p>Trạng thái được lưu trước tích hợp Store, không dùng làm trạng thái vận hành hiện hành.</p>
+        @elseif($order->status==='new' && $shippingPending)
             <p>Đơn này chưa chốt phí giao. {{ auth()->user()->isAdmin() ? 'Chọn “Chốt phí giao hàng” ở phía trên trước khi xác nhận đơn.' : 'Cần chủ shop chốt phí giao trước khi bạn xác nhận đơn.' }}</p>
         @else
             <p>{{ ['new'=>'Chọn “Xác nhận đơn” để kiểm tra và trừ kho.', 'confirmed'=>'Chọn “Bắt đầu đóng gói” để chuẩn bị hàng.', 'packing'=>'Chọn “Đã gửi hàng” khi bàn giao cho đơn vị vận chuyển.', 'shipping'=>'Chọn “Đã giao thành công” sau khi xác minh khách đã nhận.', 'delivered'=>'Đơn đã giao. Chỉ nhận hoàn khi hàng thực tế về shop.', 'cancelled'=>'Đơn đã hủy.', 'returned'=>'Đơn đã nhận hoàn.'][$order->status] }}</p>

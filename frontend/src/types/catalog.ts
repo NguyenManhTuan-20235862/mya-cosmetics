@@ -5,6 +5,8 @@ export type ProductVariant = {
   id: string; sku: string; name: string; option_values: Record<string, string>;
   price: number; compare_price: number | null; stock_status: 'in' | 'low' | 'out' | null; previewStock?: number; is_active: boolean;
   image: CatalogImage; gallery?: CatalogImage[];
+  store_product_id?: string; store_category_id?: string | null; store_category_name?: string | null;
+  store_brand_id?: string | null; store_brand_name?: string | null; store_base_unit_name?: string; price_stale?: boolean;
 };
 export type Product = {
   id: string; slug: string; name: string; short_desc: string;
@@ -16,5 +18,5 @@ export type Product = {
 };
 export type HomepageData = {
   source: 'preview' | 'live'; categories: Category[]; products: Product[];
-  low_stock_threshold: number; hero: StoreBanner;
+  low_stock_threshold: number | null; hero: StoreBanner;
 };

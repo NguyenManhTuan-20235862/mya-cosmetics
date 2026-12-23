@@ -15,6 +15,8 @@ Route::prefix('v1')->group(function () {
         Route::get('cart', [CartController::class, 'cart']);
         Route::put('cart/items/{variant}', [CartController::class, 'putCart'])->whereUuid('variant');
         Route::delete('cart/items/{variant}', [CartController::class, 'deleteCart'])->whereUuid('variant');
+        Route::get('checkout/areas', [CheckoutController::class, 'areas']);
+        Route::post('orders/{id}/cancel', [CheckoutController::class, 'cancel'])->whereUuid('id')->middleware('throttle:checkout-submit');
         Route::post('checkout/quote', [CheckoutController::class, 'quote'])->middleware('throttle:checkout-quote');
         Route::post('checkout', [CheckoutController::class, 'checkout'])->middleware('throttle:checkout-submit');
         Route::get('orders/{id}', [CheckoutController::class, 'order'])->whereUuid('id');

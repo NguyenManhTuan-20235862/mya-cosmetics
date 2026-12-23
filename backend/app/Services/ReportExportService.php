@@ -84,7 +84,7 @@ class ReportExportService
             if ($f['sku']) { $q->where('v.sku',$f['sku']); }
             yield ['SKU','Lô','Thay đổi số lượng','Lý do','ID đơn','Thời điểm'];
         } elseif ($type==='reviews') {
-            $q=DB::table('reviews')->select(['id','product_id','order_id','rating','content','admin_reply','is_approved','created_at']);$date='created_at';
+            $q=DB::table('reviews')->select(['id','product_id',DB::raw('coalesce(order_id,store_order_id) as order_id'),'rating','content','admin_reply','is_approved','created_at']);$date='created_at';
             yield ['ID','ID sản phẩm','ID đơn','Số sao','Nội dung','Phản hồi','Đã duyệt','Thời điểm'];
         } elseif ($type==='coupons') {
             $q=DB::table('coupon_usages as u')->join('orders as o','o.id','=','u.order_id')

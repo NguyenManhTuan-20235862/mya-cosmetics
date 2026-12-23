@@ -46,3 +46,37 @@ Artisan::command('shop:mail-test {to : Recipient address}', function (string $to
     });
     $this->info("Sent test email to $to synchronously (not through the queue).");
 })->purpose('Send one test email to check the SMTP settings');
+
+// Origin integration is contract-only until switched on explicitly, server-side.
+Artisan::command('store:poll', function () {
+    if (!\App\Services\StoreIntegration\StoreClient::enabled()) return 0;
+    $polled = app(\App\Services\StoreIntegration\StoreSynchronizer::class)->poll();
+    app(\App\Services\StoreIntegration\StoreCheckout::class)->settlePending();
+    return $polled ? 0 : 1;
+})->purpose('Poll Store events with durable projections');
+Artisan::command('store:reconcile {--on-demand : Create a separate immutable diagnostic run}', function () {
+    if (!\App\Services\StoreIntegration\StoreClient::enabled()) return 0;
+    return app(\App\Services\StoreIntegration\StoreSynchronizer::class)->reconcile((bool)$this->option('on-demand')) ? 0 : 1;
+})->purpose('Compare Store and Origin manifest without repairs');
+Artisan::command('store:unmapped', function () {
+    $rows = app(\App\Services\StoreIntegration\StoreMappings::class)->unmapped();
+    $this->table(['Mã hàng Store', 'SKU', 'Tên', 'Biến thể web cùng SKU (chỉ gợi ý)'], $rows);
+    $this->info(count($rows).' hàng Store đang bán chưa có trên web.');
+})->purpose('List active Store products without a website variant');
+Artisan::command('store:map {store_product : Store product UUID} {variant? : Website variant UUID} {--create : Create a new website product from the Store data}', function () {
+    $mappings = app(\App\Services\StoreIntegration\StoreMappings::class);
+    try {
+        $variant = $this->option('create')
+            ? $mappings->create($this->argument('store_product'))
+            : $mappings->map($this->argument('store_product'), (string) $this->argument('variant'));
+    } catch (DomainException $error) {
+        $this->error($error->getMessage());
+        return 1;
+    }
+    $this->info("Đã ghép với biến thể $variant.");
+    return 0;
+})->purpose('Pair one Store product with one website variant after checking both');
+if (\App\Services\StoreIntegration\StoreClient::enabled()) {
+    Schedule::command('store:poll')->everyTwentySeconds()->withoutOverlapping(5);
+    Schedule::command('store:reconcile')->dailyAt('02:00')->timezone('Asia/Ho_Chi_Minh')->withoutOverlapping(60);
+}

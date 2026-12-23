@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class InventoryMovement extends Model
 {
+    use \App\Models\Concerns\StoreOwnedModel;
     protected $fillable = [];
     protected function casts(): array
     {

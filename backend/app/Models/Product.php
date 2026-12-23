@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 
 class Product extends Model
 {
+    use \App\Models\Concerns\StoreOwnedModel;
+    public function storeWebContentFields(): array { return ['slug', 'short_desc', 'description', 'how_to_use', 'ingredients_raw', 'attributes', 'skin_types', 'is_featured', 'origin_country', 'cosmetic_reg_no']; }
     use HasUuids;
     protected $fillable = ['brand_id', 'category_id', 'name', 'slug', 'short_desc', 'description', 'how_to_use', 'ingredients_raw', 'attributes', 'skin_types', 'origin_country', 'cosmetic_reg_no', 'is_active', 'is_featured'];
     protected function casts(): array

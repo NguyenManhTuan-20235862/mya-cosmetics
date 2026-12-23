@@ -58,6 +58,7 @@ export function ProductDetailInfo({ product, requestedVariant, showReviews }: {
             </button>)}
           </fieldset> : <p className="detail-variant-summary">Phiên bản <strong>{variant.name}</strong></p>}
           <p className="sr-only" role="status">{notice}</p>
+          {variant.price_stale && <p className="stock unavailable detail-stock" role="status">Giá lần cập nhật trước · Chưa xác định tồn kho.</p>}
           {soldOut && <p className="stock unavailable detail-stock" role="status">
             Phiên bản này tạm hết hàng.
             {hasVariantChoices && ' Bạn vẫn có thể xem thông tin hoặc chọn phiên bản khác.'}
@@ -65,7 +66,7 @@ export function ProductDetailInfo({ product, requestedVariant, showReviews }: {
           {!soldOut && variant.stock_status !== null && <p className={`stock detail-stock${variant.stock_status === 'low' ? ' low' : ''}`} role="status">
             {stockLabel(variant.stock_status)}
           </p>}
-          <AddToCart key={variant.id} variant={variant} stockMessageShown={soldOut} />
+          <AddToCart key={variant.id} variant={variant} stockMessageShown={soldOut || variant.price_stale} />
           <p className="detail-hold-note">Thêm vào giỏ chưa giữ hàng. Shop kiểm tra tồn sau khi nhận đơn.</p>
         </div>
         <div className="detail-links">

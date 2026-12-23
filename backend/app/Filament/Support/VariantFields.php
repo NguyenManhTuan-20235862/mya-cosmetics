@@ -7,6 +7,7 @@ class VariantFields
 {
     public static function schema(): array
     {
+        if (\App\Services\StoreOwnedWrites::enabled()) return [Fields::money('compare_price', 'Giá gạch trên website')];
         return [
             F\TextInput::make('sku')->label('Mã hàng (SKU)')->helperText('Mỗi màu/phiên bản có mã riêng, ví dụ SON-DO-01.')->required()->maxLength(80)
                 ->unique('product_variants', 'sku', ignoreRecord: true),

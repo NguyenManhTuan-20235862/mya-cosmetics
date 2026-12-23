@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 
 class Order extends Model
 {
+    use \App\Models\Concerns\StoreOwnedModel;
     use HasUuids;
     protected $fillable = [];
     protected function casts(): array

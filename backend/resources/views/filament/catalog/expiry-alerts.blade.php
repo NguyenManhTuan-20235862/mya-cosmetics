@@ -1,4 +1,7 @@
 <x-filament-panels::page>
+    @if(\App\Services\StoreOwnedWrites::enabled())
+        <x-filament::section><p>Hạn dùng trên Origin là dữ liệu lịch sử, không phải cảnh báo vận hành sau tích hợp Store.</p></x-filament::section>
+    @else
     @php
         $expiry = $this->expiryBatches();
         $today = \App\Services\InventoryAlerts::today();
@@ -36,4 +39,5 @@
         </ul>
         @include('filament.catalog.inventory-pagination', ['paginator' => $expiry, 'label' => 'Phân trang cảnh báo hạn dùng'])
     </x-filament::section>
+    @endif
 </x-filament-panels::page>

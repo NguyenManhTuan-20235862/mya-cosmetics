@@ -53,6 +53,7 @@ class OrderService
 
     public function quote(?User $actor, array $input, ?Order $existing = null): array
     {
+        StoreOwnedWrites::assertLocal('OrderService.quote');
         $this->assertNoPromotions($input, $existing);
         if (!$actor?->isAdmin() && array_key_exists('discount_amount', $input)) {
             $this->invalid('Chỉ chủ shop được nhập giảm giá tay.', 'discount_amount');
@@ -109,6 +110,7 @@ class OrderService
 
     public function create(User $actor, array $input): Order
     {
+        StoreOwnedWrites::assertLocal('OrderService.create');
         $actor = $this->actor($actor);
         Validator::make($input, ['idempotency_key' => 'required|uuid'])->validate();
         return DB::transaction(function () use ($actor, $input) {
@@ -132,6 +134,7 @@ class OrderService
     /** Internal persistence core. Call only after actor/ownership validation, inside a transaction. */
     public function createQuoted(?User $actor,array $contact,array $quote,?int $userId,string $shippingStatus,string $key,string $note): Order
     {
+        StoreOwnedWrites::assertLocal('OrderService.createQuoted');
         if (DB::transactionLevel()===0) throw new \LogicException('Order creation requires a transaction.');
         $order=(new Order())->forceFill($contact+collect($quote)->except('rows')->all()+[
             'user_id'=>$userId,'status'=>'new','points_used'=>0,'shipping_fee_status'=>$shippingStatus,
@@ -143,6 +146,7 @@ class OrderService
 
     public function history(Order $order, ?User $actor, ?string $note): void
     {
+        StoreOwnedWrites::assertLocal('OrderService.history');
         (new OrderStatusHistory())->forceFill(['order_id' => $order->id, 'status' => $order->status,
             'changed_by' => $actor?->id, 'note' => $note])->save();
     }
@@ -156,6 +160,7 @@ class OrderService
 
     public function updateContact(User $actor, string $id, array $input): Order
     {
+        StoreOwnedWrites::assertLocal('OrderService.updateContact');
         $actor = $this->actor($actor);
         return DB::transaction(function () use ($actor, $id, $input) {
             $order = $this->locked($id, 'new'); $data = $this->contact($input);
@@ -168,6 +173,7 @@ class OrderService
 
     public function previewAdjustment(User $actor, string $id, array $input): array
     {
+        StoreOwnedWrites::assertLocal('OrderService.previewAdjustment');
         $actor = $this->actor($actor, true);
         $order = Order::findOrFail($id);
         if ($order->status !== 'new') { $this->invalid('Chỉ điều chỉnh đơn mới.', 'status'); }
@@ -176,6 +182,7 @@ class OrderService
 
     public function adjust(User $actor, string $id, array $input): Order
     {
+        StoreOwnedWrites::assertLocal('OrderService.adjust');
         $actor = $this->actor($actor, true);
         return DB::transaction(function () use ($actor, $id, $input) {
             $order = $this->locked($id, 'new');
@@ -199,6 +206,7 @@ class OrderService
 
     public function settleShipping(User $actor, string $id, array $input): Order
     {
+        StoreOwnedWrites::assertLocal('OrderService.settleShipping');
         $actor = $this->actor($actor, true);
         Validator::make($input, ['shipping_fee'=>'required|integer|min:0|max:'.self::MAX_MONEY,
             'reason'=>'required|string|max:2000'])->validate();
@@ -222,6 +230,7 @@ class OrderService
 
     public function note(User $actor, string $id, ?string $note): void
     {
+        StoreOwnedWrites::assertLocal('OrderService.note');
         $actor = $this->actor($actor);
         Validator::make(['note' => $note], ['note' => 'nullable|string|max:2000'])->validate();
         DB::transaction(function () use ($actor, $id, $note) {
