@@ -80,6 +80,13 @@ return new class extends Migration {
     }
     public function down(): void
     {
+        DB::statement('lock table store_reconciliation_runs,store_catalog_snapshot_rows,store_integration_state,store_event_inbox,store_order_projections,store_catalog_projections,store_variant_mappings in access exclusive mode');
+        foreach (['store_reconciliation_runs','store_catalog_snapshot_rows','store_event_inbox','store_order_projections','store_catalog_projections','store_variant_mappings'] as $table) {
+            if (DB::table($table)->exists()) throw new RuntimeException('Cannot discard retained Store integration evidence');
+        }
+        if (DB::table('store_integration_state')->whereNotNull('event_cursor')->orWhereNotNull('last_success_at')->exists()) {
+            throw new RuntimeException('Cannot discard durable integration cursor');
+        }
         foreach (['store_reconciliation_runs','store_catalog_snapshot_rows','store_integration_state','store_event_inbox','store_order_projections','store_catalog_projections','store_variant_mappings'] as $table) Schema::dropIfExists($table);
         DB::statement('drop function if exists store_reconciliation_immutable()');
     }
