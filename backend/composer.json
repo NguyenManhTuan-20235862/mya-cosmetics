@@ -29,6 +29,13 @@
     "sort-packages": true,
     "allow-plugins": {
       "php-http/discovery": true
+    },
+    "policy": {
+      "advisories": {
+        "ignore-id": {
+          "PKSA-fzw3-cjhk-3239": "openspout 4.x readers DoS: no 4.x fix, Filament 5.12 requires ^4.23, app never reads spreadsheets. Remove when Filament allows 5.16.1+."
+        }
+      }
     }
   },
   "minimum-stability": "stable",

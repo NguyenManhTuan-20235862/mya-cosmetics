@@ -1,5 +1,9 @@
 name: Security and build checks
-on: [push, pull_request]
+# Branch pushes are covered by their pull request; running both doubled the minutes.
+on:
+  pull_request:
+  push:
+    branches: [main]
 permissions:
   contents: read
 jobs:
