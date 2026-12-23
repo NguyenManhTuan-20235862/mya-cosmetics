@@ -1,5 +1,4 @@
 <?php
-require __DIR__.'/../vendor/autoload.php';$app=require __DIR__.'/../bootstrap/app.php';$app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 use App\Models as M;
 use App\Services\StoreIntegration\{StoreCheckout,StoreProjection};
 use App\Services\CouponService;
@@ -8,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 try {
+require __DIR__.'/../vendor/autoload.php';$app=require __DIR__.'/../bootstrap/app.php';$app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 if(!app()->environment('local','testing')||getenv('ORIGIN_FIXTURE')!=='1'||!str_ends_with(DB::connection()->getDatabaseName(),'_test'))throw new RuntimeException('Dedicated Origin fixture only');
 function check158(bool $pass,string $label):void{if(!$pass)throw new RuntimeException($label);}
 function req158(array $body,M\User $user):Request{$r=Request::create('/api/v1/storefront/checkout','POST',$body);$r->setUserResolver(fn()=>$user);app()->instance('request',$r);return $r;}
