@@ -32,8 +32,26 @@ class ReviewService
                 ->whereColumn('reviews.order_id', 'orders.id')->where('reviews.user_id', $u->id)->where('reviews.product_id', $productId))
             ->orderByDesc('delivered_at')->orderBy('id')->limit(20)->get(['id', 'order_code', 'delivered_at']);
 
-        return ['orders' => $orders->map(fn (Order $o) => ['id' => $o->id, 'order_code' => $o->order_code,
-            'delivered_at' => $o->delivered_at?->toIso8601String()])->all(), 'purchased' => $purchased];
+        $store = $this->storeDelivered($u, $productId);
+        $purchased += (clone $store)->count();
+        $storeOrders = $store->whereNotExists(fn ($q) => $q->selectRaw('1')->from('reviews')
+                ->whereColumn('reviews.store_order_id', 'c.origin_order_id')->where('reviews.user_id', $u->id)->where('reviews.product_id', $productId))
+            ->orderByDesc('c.confirmed_at')->orderBy('c.origin_order_id')->limit(20)
+            ->get(['c.origin_order_id as id', DB::raw("c.local_snapshot->>'order_code' as order_code")]);
+
+        // Store chưa gửi giờ giao nên delivered_at để trống, không lấy tạm giờ khác.
+        return ['orders' => [...$storeOrders->map(fn ($o) => ['id' => $o->id, 'order_code' => $o->order_code, 'delivered_at' => null])->all(),
+            ...$orders->map(fn (Order $o) => ['id' => $o->id, 'order_code' => $o->order_code,
+                'delivered_at' => $o->delivered_at?->toIso8601String()])->all()], 'purchased' => $purchased];
+    }
+
+    /** Đơn do Store xử lý: thuộc đúng tài khoản, có sản phẩm này và Store báo đã giao. */
+    private function storeDelivered(User $u, string $productId): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('store_checkout_requests as c')
+            ->join('store_order_projections as p', fn ($join) => $join->on('p.origin_order_id', '=', DB::raw('c.origin_order_id::text')))
+            ->where('c.user_id', $u->id)->where('c.state', 'CONFIRMED')->where('p.web_status', 'DELIVERED')->where('p.verified', true)
+            ->whereRaw("c.local_snapshot->'items' @> ?::jsonb", [json_encode([['product_id' => $productId]])]);
     }
 
     /** @param list<UploadedFile> $images */
@@ -47,8 +65,9 @@ class ReviewService
             foreach ($images as $image) { $paths[] = app(StorefrontImage::class)->storeReview($image); }
             DB::transaction(function () use ($u, $v, $id, $paths) {
                 $o = $this->assertEligible($u, $id, $v['product_id'], true);
-                $review = (new Review)->forceFill($v + ['user_id' => $u->id, 'order_id' => $id, 'image_paths' => $paths,
-                    'order_item_id' => $o->items()->where('product_id', $v['product_id'])->orderBy('id')->firstOrFail()->id, 'is_approved' => false]);
+                $source = $o ? ['order_id' => $id, 'order_item_id' => $o->items()->where('product_id', $v['product_id'])->orderBy('id')->firstOrFail()->id]
+                    : ['store_order_id' => $id];
+                $review = (new Review)->forceFill($v + $source + ['user_id' => $u->id, 'image_paths' => $paths, 'is_approved' => false]);
                 $review->save();
             }, 3);
         } catch (\Throwable $error) {
@@ -58,15 +77,28 @@ class ReviewService
         }
     }
 
-    private function assertEligible(User $u, string $id, string $productId, bool $lock): Order
+    /** @return Order|null null khi đơn do Store xử lý */
+    private function assertEligible(User $u, string $id, string $productId, bool $lock): ?Order
     {
+        $request = DB::table('store_checkout_requests')->where('origin_order_id', $id)->where('user_id', $u->id)->where('state', 'CONFIRMED');
+        if (($lock ? $request->lockForUpdate() : $request)->first()) {
+            abort_unless(DB::table('store_order_projections')->where('origin_order_id', $id)->where('verified', true)->value('web_status') === 'DELIVERED', 422, 'Chỉ đánh giá đơn đã giao.');
+            abort_unless($this->storeDelivered($u, $productId)->where('c.origin_order_id', $id)->exists(), 404);
+            $this->assertNotReviewed($u, 'store_order_id', $id, $productId);
+            return null;
+        }
         $query = $u->orders()->whereKey($id);
         $o = ($lock ? $query->lockForUpdate() : $query)->firstOrFail();
         abort_unless($o->status === 'delivered', 422, 'Chỉ đánh giá đơn đã giao.');
         abort_unless($o->items()->where('product_id', $productId)->exists(), 404);
-        if (Review::where('user_id', $u->id)->where('order_id', $id)->where('product_id', $productId)->exists()) {
+        $this->assertNotReviewed($u, 'order_id', $id, $productId);
+        return $o;
+    }
+
+    private function assertNotReviewed(User $u, string $column, string $id, string $productId): void
+    {
+        if (Review::where('user_id', $u->id)->where($column, $id)->where('product_id', $productId)->exists()) {
             throw ValidationException::withMessages(['product_id' => 'Bạn đã đánh giá sản phẩm trong đơn này.']);
         }
-        return $o;
     }
 }

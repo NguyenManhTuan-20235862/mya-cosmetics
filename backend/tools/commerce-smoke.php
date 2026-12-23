@@ -155,7 +155,7 @@ try {
     deny('invalid review rating',fn()=>DB::table('reviews')->where('id',$review->id)->update(['rating'=>6]),'23514');
     deny('wrong review buyer',fn()=>DB::table('reviews')->insert([...$reviewData,'user_id'=>$otherUser->id]),'23503');
     deny('wrong review product',fn()=>DB::table('reviews')->insert([...$reviewData,'product_id'=>$otherProduct->id]),'23503');
-    deny('review without purchase',fn()=>DB::table('reviews')->insert([...$reviewData,'order_item_id'=>null]),'23502');
+    deny('review without purchase',fn()=>DB::table('reviews')->insert([...$reviewData,'order_item_id'=>null]),'23514');
     deny('delete reviewed purchase line',fn()=>DB::table('order_items')->where('id',$line->id)->delete(),'23503');
     echo "PASS: $rejected commerce invalid writes rejected; reviews require delivered orders, correct buyer and purchased product; approved ratings derived correctly\n";
 

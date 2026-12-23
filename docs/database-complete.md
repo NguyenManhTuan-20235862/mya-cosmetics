@@ -850,6 +850,8 @@ CREATE INDEX loyalty_transactions_user_id_created_at_index ON public.loyalty_tra
 
 Đánh giá của tài khoản đã mua đúng sản phẩm và đã nhận hàng.
 
+Từ migration `2026_12_23_000300`: đơn do Store xử lý dùng `store_order_id` (tham chiếu `store_checkout_requests`), khi đó `order_id` và `order_item_id` để trống. Mỗi đánh giá có đúng một nguồn mua.
+
 | Cột | Định nghĩa PostgreSQL | Ý nghĩa |
 |---|---|---|
 | `id` | `uuid DEFAULT gen_random_uuid() NOT NULL` | Định danh dòng. |

@@ -4,12 +4,14 @@ use App\Models\{Cart,Order};
 use App\Services\{PublicCheckout,StorefrontSession,StorefrontOrderLines,CouponService};
 use App\Support\ShippingMethod;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\{Cache,DB,RateLimiter};
+use Illuminate\Support\Facades\{Cache,DB,Log,RateLimiter};
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 class StoreCheckout {
  private const CAP=999999999999;
+ /** Dài hơn thời gian tối đa của một lượt gửi (3 lần thử × 15 giây, cộng lấy token). */
+ private const NOT_RECEIVED_SECONDS=180;
  private const GUEST_KEY='guest-checkout-global';
  public function __construct(private readonly StorefrontSession $session,private readonly PublicCheckout $legacy,private readonly StoreClient $client,private readonly CouponService $coupons,private readonly StorefrontOrderLines $formatter){}
  private function hash(array $value):string{return hash('sha256',json_encode($value,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR));}
@@ -61,17 +63,27 @@ class StoreCheckout {
    $snapshot=['id'=>$id,'order_code'=>$orderCode,'receiver_name'=>$data['receiver_name'],'receiver_phone'=>$data['receiver_phone'],'receiver_email'=>$data['receiver_email']??null,'shipping_address'=>['province'=>$data['province'],'ward'=>$data['ward'],'street'=>$data['street']],'customer_note'=>$data['customer_note']??null,'coupon_code'=>$quote['coupon_code'],'shipping_fee_status'=>'final','shipping_method'=>$data['shipping_method'],'shipping_method_label'=>ShippingMethod::from($data['shipping_method'])->label(),'items'=>$quote['items']];
    DB::table('store_checkout_requests')->insert(['origin_order_id'=>$id,'principal_hash'=>$principal,'request_key'=>$key,'store_request_key'=>(string)Str::uuid(),'fingerprint'=>$fingerprint,'state'=>'PENDING_RESULT','user_id'=>$user?->id,'cart_id'=>$cart->id,'payload'=>$this->encode($body),'local_snapshot'=>$this->encode($snapshot),'receiver_phone_hash'=>$phoneHash,'created_at'=>now(),'updated_at'=>now()]);if($quote['coupon_id'])DB::table('store_coupon_holds')->insert(['origin_order_id'=>$id,'coupon_id'=>$quote['coupon_id'],'user_id'=>$user->id,'state'=>'HELD','created_at'=>now(),'updated_at'=>now()]);return DB::table('store_checkout_requests')->where('origin_order_id',$id)->first();
   },3);
-  return $this->recover($row);
+  return $this->recover($row,true)??$this->unavailable();
  }
- private function recover(object $row):array{
+ /** Chỉ create() được gửi đơn; tra cứu ($send=false) trả null khi Store chưa có đơn. */
+ private function recover(object $row,bool $send):?array{
   if($row->state==='REJECTED')$this->rejected();if($row->state==='CONFIRMED')return $this->resource($row);if(!StoreClient::enabled())$this->unavailable();
   $body=$this->json($row->payload);$result=null;
   try{$result=$this->client->getOrder($row->origin_order_id);}catch(StoreRequestException $e){if($e->status!==404)$this->unavailable();}
-  if($result===null){try{$result=$this->client->createOrder($body,$row->store_request_key);}catch(StoreRequestException $e){
+  if($result===null&&!$send)return null;
+  if($result===null){
+   // Đóng dấu ngay trước khi gửi để việc nền không từ chối một đơn đang được gửi.
+   if(!DB::table('store_checkout_requests')->where('origin_order_id',$row->origin_order_id)->where('state','PENDING_RESULT')->update(['updated_at'=>now()]))return $this->recover(DB::table('store_checkout_requests')->where('origin_order_id',$row->origin_order_id)->first(),false);
+   try{$result=$this->client->createOrder($body,$row->store_request_key);}catch(StoreRequestException $e){
    // Only a definitive Store rejection (not auth/timeout/rate/idempotency conflict) releases the durable hold.
    if(in_array($e->problemCode,['INVALID_REQUEST','UNKNOWN_SCHEMA_VERSION','SKU_NOT_FOUND','PRICE_CHANGED','STOCK_INSUFFICIENT','SKU_NOT_SELLABLE','PHONE_INVALID','CUSTOMER_FIELDS_REQUIRED','ADDRESS_INVALID','AMOUNT_INVALID','COUPON_INVALID','SHIPPING_FEE_REQUIRED','PREPAYMENT_UNVERIFIED'],true)&&in_array($e->status,[400,404,409,422],true)){
-    DB::transaction(function()use($row,$e){$current=DB::table('store_checkout_requests')->where('origin_order_id',$row->origin_order_id)->lockForUpdate()->first();if($current->state==='PENDING_RESULT'){DB::table('store_checkout_requests')->where('origin_order_id',$row->origin_order_id)->update(['state'=>'REJECTED','rejection_code'=>$e->problemCode,'updated_at'=>now()]);StoreCouponLifecycle::reject($row->origin_order_id);}});$this->rejected();}
+    $this->reject($row->origin_order_id,$e->problemCode);$this->rejected();}
    $this->unavailable();}}
+  return $this->confirm($row,$result);
+ }
+ private function reject(string $id,string $code,?\DateTimeInterface $idleSince=null):bool{return DB::transaction(function()use($id,$code,$idleSince){$query=DB::table('store_checkout_requests')->where('origin_order_id',$id)->where('state','PENDING_RESULT');if($idleSince)$query->where('updated_at','<',$idleSince);if(!$query->update(['state'=>'REJECTED','rejection_code'=>$code,'updated_at'=>now()]))return false;StoreCouponLifecycle::reject($id);return true;});}
+ private function confirm(object $row,array $result):array{
+  $body=$this->json($row->payload);
   $subtotal=array_sum(array_map(fn($l)=>(int)$l['expectedUnitPriceVnd']*$l['quantity'],$body['lines']));
   if(($result['subtotalVnd']??null)!==(string)$subtotal||($result['originOrderId']??null)!==$row->origin_order_id||($result['totalVnd']??null)!==$body['expectedTotalVnd']||($result['prepaidVnd']??null)!=='0'||($result['shippingFeeVnd']??null)!==$body['shippingFeeVnd']||($result['discountVnd']??null)!==$body['discountVnd'])$this->unavailable();
   DB::transaction(function()use($row,$result){$current=DB::table('store_checkout_requests')->where('origin_order_id',$row->origin_order_id)->lockForUpdate()->first();if($current->state==='CONFIRMED')return;if($current->state!=='PENDING_RESULT')throw new \LogicException('Checkout result reconciliation required');StoreProjection::applyOrder($result);StoreCouponLifecycle::consume($row->origin_order_id);$latest=DB::table('store_order_projections')->where('origin_order_id',$row->origin_order_id)->first();StoreCouponLifecycle::applyProjection($this->json($latest->projection));
@@ -80,7 +92,22 @@ class StoreCheckout {
    if(config('order-notifications.shop_email'))DB::afterCommit(static fn()=>\App\Jobs\SendNewWebsiteOrderEmail::dispatch($row->origin_order_id));
   },3);return $this->resource(DB::table('store_checkout_requests')->where('origin_order_id',$row->origin_order_id)->first());
  }
- public function result(Request $r,string $key):?array{$row=DB::table('store_checkout_requests')->where('principal_hash',$this->session->principal($r))->where('request_key',$key)->first();return $row?$this->recover($row):null;}
+ public function result(Request $r,string $key):?array{$row=DB::table('store_checkout_requests')->where('principal_hash',$this->session->principal($r))->where('request_key',$key)->first();return $row?$this->recover($row,false):null;}
+ /**
+  * Việc nền: khách đóng trang sau khi mất phản hồi thì đơn vẫn phải có kết quả. Store có đơn thì chốt;
+  * Store không có đơn và không còn lượt gửi nào thì từ chối, để khách đặt lại được và nhả lượt coupon.
+  */
+ public function settlePending():void{
+  if(!StoreClient::enabled())return;
+  $rows=DB::table('store_checkout_requests')->where('state','PENDING_RESULT')->where('updated_at','<',now()->subSeconds(20))->orderBy('updated_at')->limit(200)->get();if($rows->isEmpty())return;
+  $idleSince=now()->subSeconds(self::NOT_RECEIVED_SECONDS);
+  try{$found=$this->client->lookupOrders($rows->pluck('origin_order_id')->all());}catch(StoreRequestException $e){Log::warning('Store pending checkout lookup unavailable',['code'=>$e->problemCode]);return;}
+  foreach($rows as $row){try{
+   $result=$found[$row->origin_order_id]??null;
+   if($result!==null){$this->confirm($row,$result);Log::info('Store pending checkout confirmed',['order'=>$row->origin_order_id]);}
+   elseif($this->reject($row->origin_order_id,'STORE_NOT_RECEIVED',$idleSince))Log::info('Store pending checkout released',['order'=>$row->origin_order_id]);
+  }catch(\Throwable $e){Log::warning('Store pending checkout unresolved',['order'=>$row->origin_order_id,'error'=>class_basename($e)]);}}
+ }
  private function ownedRow(Request $r,string $id):?object{$query=DB::table('store_checkout_requests')->where('principal_hash',$this->session->principal($r))->where('origin_order_id',$id)->where('state','CONFIRMED');if(!$this->session->customer($r))$query->where('confirmed_at','>',now()->subDays(7));return $query->first();}
  public function owned(Request $r,string $id):?array{$row=$this->ownedRow($r,$id);return $row?$this->resource($row):null;}
  public function resource(object $row):array{
@@ -88,7 +115,9 @@ class StoreCheckout {
  }
  public function cancel(Request $r,string $id):array{
   $data=$r->validate(['request_key'=>'required|uuid','expected_version'=>'required|string|regex:/^[1-9][0-9]{0,18}$/D']);$row=$this->ownedRow($r,$id);abort_unless($row,404);
-  $row=DB::transaction(function()use($row,$data){$locked=DB::table('store_checkout_requests')->where('origin_order_id',$row->origin_order_id)->lockForUpdate()->first();if($locked->cancel_key){abort_unless($locked->cancel_key===$data['request_key']&&$locked->cancel_version===$data['expected_version'],409,'Đã có yêu cầu hủy; hãy kiểm tra trước.');return $locked;}$current=$this->resource($locked);abort_unless($current['can_cancel']&&$current['version']===$data['expected_version'],409,'Đơn không còn được hủy.');DB::table('store_checkout_requests')->where('origin_order_id',$row->origin_order_id)->update(['cancel_key'=>$data['request_key'],'store_cancel_key'=>(string)Str::uuid(),'cancel_version'=>$data['expected_version'],'updated_at'=>now()]);return DB::table('store_checkout_requests')->where('origin_order_id',$row->origin_order_id)->first();});
+  $row=DB::transaction(function()use($row,$data){$locked=DB::table('store_checkout_requests')->where('origin_order_id',$row->origin_order_id)->lockForUpdate()->first();$sameVersion=$locked->cancel_key&&$locked->cancel_version===$data['expected_version'];if($sameVersion&&$locked->cancel_key===$data['request_key'])return $locked;$current=$this->resource($locked);if($current['status']==='CANCELLED')return $locked;
+   // Khách mở lại trang thì khóa mới; cùng phiên bản đơn thì dùng lại khóa đã gửi Store để không hủy hai lần.
+   abort_unless($current['can_cancel']&&$current['version']===$data['expected_version'],409,'Đơn không còn được hủy.');DB::table('store_checkout_requests')->where('origin_order_id',$row->origin_order_id)->update(['cancel_key'=>$data['request_key'],'store_cancel_key'=>$sameVersion?$locked->store_cancel_key:(string)Str::uuid(),'cancel_version'=>$data['expected_version'],'updated_at'=>now()]);return DB::table('store_checkout_requests')->where('origin_order_id',$row->origin_order_id)->first();});
   try{$current=$this->client->getOrder($id);if(($current['webStatus']??null)!=='CANCELLED'){$this->client->cancelOrder($id,['expectedVersion'=>$row->cancel_version,'reason'=>'CUSTOMER_CANCELLED'],$row->store_cancel_key);$current=$this->client->getOrder($id);}DB::transaction(function()use($current){StoreProjection::applyOrder($current);},3);}catch(StoreRequestException $e){if(in_array($e->problemCode,['ORDER_VERSION_CHANGED','ORDER_CANCEL_BLOCKED'],true))abort(409,'Đơn đã thay đổi, vui lòng liên hệ shop.');$this->unavailable();}return $this->resource($row);
  }
 }

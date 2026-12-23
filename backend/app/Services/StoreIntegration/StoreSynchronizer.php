@@ -63,23 +63,19 @@ final class StoreSynchronizer
             if (\Illuminate\Support\Facades\Schema::hasTable('store_checkout_requests')) {
                 $orders=array_unique(array_merge($orders,DB::table('store_checkout_requests')->where('state','CONFIRMED')->pluck('origin_order_id')->all()));
             }
-            foreach ($orders as $id) {
-                try { $order=$this->client->getOrder($id); }
-                catch (StoreRequestException $e) {
-                    if ($e->status===404) {
-                        DB::table('store_order_projections')->where('origin_order_id',$id)->update(['verified'=>false]);
-                        throw new StoreRequestException(503,'STORE_ORDER_RECOVERY_MISSING');
-                    }
-                    throw $e;
+            foreach (array_chunk($orders,200) as $chunk) { $found=$this->client->lookupOrders($chunk); foreach ($chunk as $id) {
+                $order=$found[$id]??null;
+                if ($order===null) {
+                    DB::table('store_order_projections')->where('origin_order_id',$id)->update(['verified'=>false]);
+                    throw new StoreRequestException(503,'STORE_ORDER_RECOVERY_MISSING');
                 }
-                if (($order['originOrderId']??null)!==$id) StoreProjection::invalid();
                 $old=DB::table('store_order_projections')->where('origin_order_id',$id)->first();
                 if ($old && StoreProjection::compare(StoreProjection::decimal($order['version']??null,19),(string)$old->version)<0) {
                     DB::table('store_order_projections')->where('origin_order_id',$id)->update(['verified'=>false]);
                     throw new StoreRequestException(503,'STORE_ORDER_RECOVERY_REGRESSED');
                 }
                 StoreProjection::applyOrder($order);
-            }
+            } }
             DB::transaction(function () use ($run,$eventCursor,$deltaCursor,$watermark) {
                 foreach (DB::table('store_catalog_snapshot_rows')->where('run_id',$run)->orderBy('store_product_id')->cursor() as $row) {
                     StoreProjection::applyCatalog(json_decode($row->projection,true,512,JSON_THROW_ON_ERROR),true);

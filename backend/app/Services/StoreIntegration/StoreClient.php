@@ -104,5 +104,18 @@ final class StoreClient
     public function validateCheckout(array $lines): array { return $this->request('POST', '/checkout/validate', ['lines'=>$lines]); }
     public function createOrder(array $body, string $key): array { return $this->request('POST', '/orders', $body, $key); }
     public function getOrder(string $id): array { return $this->request('GET', '/orders/'.rawurlencode($id)); }
+    /** Tối đa 200 đơn mỗi lượt; đơn Store không có thì vắng trong kết quả. @return array<string,array> theo originOrderId */
+    public function lookupOrders(array $ids): array
+    {
+        $items = $this->request('POST', '/orders/lookup', ['originOrderIds'=>array_values($ids)])['items'] ?? null;
+        if (!is_array($items) || !array_is_list($items)) StoreProjection::invalid();
+        $found = [];
+        foreach ($items as $item) {
+            $id = is_array($item) ? ($item['originOrderId'] ?? null) : null;
+            if (!is_string($id) || !in_array($id, $ids, true) || isset($found[$id])) StoreProjection::invalid();
+            $found[$id] = $item;
+        }
+        return $found;
+    }
     public function cancelOrder(string $id, array $body, string $key): array { return $this->request('POST', '/orders/'.rawurlencode($id).'/cancel', $body, $key); }
 }

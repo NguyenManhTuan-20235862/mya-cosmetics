@@ -14,3 +14,12 @@ A complete snapshot temporarily clears freshness while staging. Same-version his
 Local actual PHP Origin + Store API/worker + disposable PostgreSQL/Redis/MinIO/Keycloak proof on Origin ced12a9 (subsequent changes test harness only) and Store scenario 988684c: seven coherent HTTP phases PASS, including stable UUID rename/price/tombstone, concurrent final item, guest isolation, dropped accepted response with same-key replay, persistent outage no accepted order, cancellation, delivered COD and return, and immutable reconciliation drift without repair. Guard smoke denies 33 legacy write paths, preserves flag-off and web content/history; catalog/projection smoke passed. Separate coupon fixture (f64f71f test-only resolver correction) PASS exit 0: held/consumed/released once and cart after Store proof. Exact locked Next dependencies lint/typecheck/build passed. No actual production or real data, browser checkout UAT, external CI or owner acceptance verified.
 
 Two private repositories require scoped cross-repo read-only checkout access plus verified CI image/vendor/network before full TEST-07 can be automated there. User owns review/merge. DATA-02 provides verified mappings, PM19 real data policy, 160/161 runtime role/staging securities and UAT; do not enable integration before 162 owner Go.
+
+## Sau review 158
+
+- **Tra cứu không đặt đơn.** `GET checkout/requests/{key}` chỉ hỏi Store. Chỉ `POST checkout` cùng khóa mới gửi lại đơn.
+- **Đơn chờ kết quả.** Sau mỗi lượt `store:poll`, việc nền hỏi Store theo lô về các đơn `PENDING_RESULT` quá 20 giây. Store có đơn thì chốt như bình thường. Store không có đơn và đã 3 phút không gửi thì chuyển `REJECTED` với mã `STORE_NOT_RECEIVED`, nhả lượt coupon và để khách đặt lại.
+- **Hủy lại.** Khách mở lại trang có khóa mới vẫn hủy được. Cùng phiên bản đơn thì dùng lại khóa đã gửi Store.
+- **Đồng bộ lại** tra 200 đơn mỗi lượt (`POST /orders/lookup`), cần Store từ bản sửa review 157.
+- **Ghép hàng.** `php artisan store:unmapped` liệt kê hàng Store đang bán chưa có trên web. `php artisan store:map <mã hàng Store> <mã biến thể web>` ghép với biến thể có sẵn; thêm `--create` và bỏ mã biến thể để tạo sản phẩm web mới. Sản phẩm mới hiện ngay trên web khi Store còn bán, nên bổ sung ảnh và mô tả liền sau đó. Không tự ghép theo SKU hay tên.
+- **Đánh giá.** Đơn do Store xử lý được đánh giá khi Store báo đã giao; đơn đã hoàn trả thì không.
