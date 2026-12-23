@@ -11,7 +11,7 @@ use App\Filament\Resources\OrderResource\Pages\ManageOrders;
 use App\Filament\Resources\InventoryBatchResource\Pages\ManageInventoryBatch;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Livewire\Livewire;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 if(config('app.env')!=='local'||!str_ends_with(DB::connection()->getDatabaseName(),'_test')) throw new RuntimeException('Isolated local _test database required.');
@@ -21,7 +21,7 @@ function rejectedGuard(callable $op):void{
  throw new RuntimeException('Store-owned write unexpectedly accepted');
 }
 $prior=config('store-integration.enabled',false);
-$suffix=bin2hex(random_bytes(6));$denied=0;
+$suffix=bin2hex(random_bytes(6));$denied=0;$exit=0;
 DB::beginTransaction();
 try{
  config(['store-integration.enabled'=>false]);
@@ -81,19 +81,23 @@ try{
  checkGuard($before===$after,'Legacy write altered row counts');
  $panel=\Filament\Facades\Filament::getPanel('admin');\Filament\Facades\Filament::setCurrentPanel($panel);\Filament\Facades\Filament::bootCurrentPanel();
  $admin->saveAppAuthenticationSecret(\Filament\Auth\MultiFactor\App\AppAuthentication::make()->generateSecret());
- Livewire::actingAs($admin);
+ Auth::login($admin);
  checkGuard(!OrderResource::canCreate()&&!InventoryBatchResource::canCreate()&&!InventoryBatchResource::canEdit($batch)&&!ProductResource::canCreate()&&!BrandResource::canCreate()&&!CategoryResource::canCreate()&&ProductResource::canEdit($product),'Wrong Filament authorization');
  $mappedId='mapped-guard-'.$suffix;$unverifiedId='unverified-guard-'.$suffix;
  foreach([$mappedId=>true,$unverifiedId=>false] as $id=>$verified) DB::table('store_order_projections')->insert(['origin_order_id'=>$id,'web_status'=>'DELIVERED','version'=>'7','projection'=>json_encode(['bookingCode'=>'FIXTURE-BK','storeBookingId'=>(string)Str::uuid(),'totalVnd'=>'123000','receiver'=>'PRIVATE_FIXTURE_DO_NOT_SHOW']), 'refreshed_at'=>now(),'verified'=>$verified]);
- $page=Livewire::test(ManageOrders::class)->assertDontSee('Tạo đơn nội bộ')->assertSee($mappedId)->assertDontSee('PRIVATE_FIXTURE_DO_NOT_SHOW');
- $mapped=collect($page->instance()->mappedStoreOrders())->keyBy('id');
+ // Runtime packages only: directly exercise Filament's resource/page authorization and registered action lists.
+ $page=new ManageOrders();$stockPage=new ManageInventoryBatch();
+ $mapped=collect($page->mappedStoreOrders())->keyBy('id');
  checkGuard($mapped[$mappedId]['total_vnd']==='123000'&&$mapped[$mappedId]['status']==='DELIVERED'&&$mapped[$unverifiedId]['total_vnd']===null&&$mapped[$unverifiedId]['status']===null&&!str_contains(json_encode($mapped),'PRIVATE_FIXTURE_DO_NOT_SHOW'),'Mapped order read-only projection incorrect');
- Livewire::test(ManageInventoryBatch::class)->assertDontSee('Nhập lô mới');
+ checkGuard((new ReflectionMethod($page,'getHeaderActions'))->invoke($page)===[]&&(new ReflectionMethod($stockPage,'getHeaderActions'))->invoke($stockPage)===[],'Legacy Filament write actions remain');
  config(['store-integration.enabled'=>false]);
  $inventory->move($batch->fresh(),1,'adjust','Legacy still enabled off',$admin->id);
  $status->transition($admin,$order->id,'new','confirmed');
  checkGuard($order->fresh()->status==='confirmed'&&$batch->fresh()->quantity===5,'Legacy flag-off transition failed');
  echo json_encode(['ok'=>true,'denied'=>$denied,'legacyOff'=>true,'webContent'=>true,'historyUnchanged'=>true,'filament'=>true],JSON_THROW_ON_ERROR)."\n";
+}catch(Throwable $e){
+ $exit=1;fwrite(STDERR,get_class($e).': '.$e->getMessage().PHP_EOL);
 }finally{
  DB::rollBack();config(['store-integration.enabled'=>$prior]);
 }
+exit($exit);
