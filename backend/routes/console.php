@@ -46,3 +46,17 @@ Artisan::command('shop:mail-test {to : Recipient address}', function (string $to
     });
     $this->info("Sent test email to $to synchronously (not through the queue).");
 })->purpose('Send one test email to check the SMTP settings');
+
+// Origin integration is contract-only until switched on explicitly, server-side.
+Artisan::command('store:poll', function () {
+    if (!\App\Services\StoreIntegration\StoreClient::enabled()) return 0;
+    return app(\App\Services\StoreIntegration\StoreSynchronizer::class)->poll() ? 0 : 1;
+})->purpose('Poll Store events with durable projections');
+Artisan::command('store:reconcile', function () {
+    if (!\App\Services\StoreIntegration\StoreClient::enabled()) return 0;
+    return app(\App\Services\StoreIntegration\StoreSynchronizer::class)->reconcile() ? 0 : 1;
+})->purpose('Compare Store and Origin manifest without repairs');
+if (\App\Services\StoreIntegration\StoreClient::enabled()) {
+    Schedule::command('store:poll')->everyTwentySeconds()->withoutOverlapping(5);
+    Schedule::command('store:reconcile')->dailyAt('02:00')->timezone('Asia/Ho_Chi_Minh')->withoutOverlapping(60);
+}
