@@ -23,11 +23,11 @@ class BrandResource extends AdminResource
     public static function form(Schema $form): Schema
     {
         return $form->components([
-            Fields::name(), Fields::slug(),
+            Fields::name()->disabled(fn()=>\App\Services\StoreOwnedWrites::enabled()), Fields::slug(),
             Fields::image('logo_path', 'Logo', 'brands'),
-            F\TextInput::make('country')->label('Quốc gia')->maxLength(80),
+            F\TextInput::make('country')->disabled(fn()=>\App\Services\StoreOwnedWrites::enabled())->label('Quốc gia')->maxLength(80),
             F\Textarea::make('description')->label('Mô tả')->columnSpanFull(),
-            F\Toggle::make('is_active')->label('Đang hoạt động')->default(true),
+            F\Toggle::make('is_active')->disabled(fn()=>\App\Services\StoreOwnedWrites::enabled())->label('Đang hoạt động')->default(true),
         ])->columns(2);
     }
 

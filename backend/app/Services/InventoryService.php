@@ -12,6 +12,7 @@ class InventoryService
 
     public function receive(array $data, int $quantity, ?int $actorId, ?string $operationKey = null): InventoryBatch
     {
+        StoreOwnedWrites::assertLocal('InventoryService.receive');
         $actor = $this->actor($actorId);
         if ($actor && !$actor->isAdmin()) { $data['import_price'] = 0; }
         $operationKey ??= 'stock:' . \Illuminate\Support\Str::uuid();
@@ -40,6 +41,7 @@ class InventoryService
 
     public function move(InventoryBatch $batch, int $change, string $reason, ?string $note, ?int $actorId, ?string $operationKey = null): InventoryMovement
     {
+        StoreOwnedWrites::assertLocal('InventoryService.move');
         $actor = $this->actor($actorId);
         if (in_array($reason, ['sale', 'return'], true)) { $this->invalid('Bán/hoàn theo đơn chỉ thao tác từ đơn hàng.'); }
         if ($reason === 'adjust' && $actor && !$actor->isAdmin()) { abort(403); }
@@ -50,6 +52,7 @@ class InventoryService
 
     public function moveUnits(InventoryBatch $batch,array $input,int $actorId): InventoryMovement
     {
+        StoreOwnedWrites::assertLocal('InventoryService.moveUnits');
         $actor=$this->actor($actorId);
         $data=\Illuminate\Support\Facades\Validator::make($input,[
             'reason'=>['required',\Illuminate\Validation\Rule::in($actor->isAdmin()?['import','export','damaged','adjust']:['import','export','damaged'])],
@@ -71,6 +74,7 @@ class InventoryService
 
     public function updateMetadata(InventoryBatch $batch, array $input, int $actorId): InventoryBatch
     {
+        StoreOwnedWrites::assertLocal('InventoryService.updateMetadata');
         abort_unless($this->actor($actorId)?->isAdmin(), 403);
         return DB::transaction(function () use ($batch, $input) {
             $locked = InventoryBatch::lockForUpdate()->findOrFail($batch->id);
@@ -94,6 +98,7 @@ class InventoryService
     public function orderMovement(InventoryBatch $batch, int $change, string $reason, \App\Models\Order $order,
         \App\Models\User $actor, string $operationKey): InventoryMovement
     {
+        StoreOwnedWrites::assertLocal('InventoryService.orderMovement');
         $this->actor($actor->id);
         if (!in_array($reason, ['sale', 'return', 'damaged'], true) || DB::transactionLevel() < 1) {
             throw new \LogicException('Order movements require the order transaction.');

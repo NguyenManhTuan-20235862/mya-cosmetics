@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Category extends Model
 {
+    use \App\Models\Concerns\StoreOwnedModel;
+    public function storeWebContentFields(): array { return ['slug', 'sort_order', 'image_path', 'image_alt']; }
     protected $fillable = ['parent_id', 'name', 'slug', 'sort_order', 'is_active', 'image_path', 'image_alt'];
     protected function casts(): array
     {

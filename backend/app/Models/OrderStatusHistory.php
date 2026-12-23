@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class OrderStatusHistory extends Model
 {
+    use \App\Models\Concerns\StoreOwnedModel;
     protected $fillable = [];
     protected function casts(): array
     {

@@ -10,7 +10,7 @@ class ImportProducts extends \Filament\Pages\Page
     protected static ?string $title = 'Nhập sản phẩm CSV'; protected static ?string $slug = 'import-products';
     protected string $view = 'filament.catalog.import'; public $csv;
     #[Locked] public ?string $draftToken = null;
-    public static function canAccess(): bool { return auth()->user()?->isAdmin() ?? false; }
+    public static function canAccess(): bool { return !\App\Services\StoreOwnedWrites::enabled() && (auth()->user()?->isAdmin() ?? false); }
     public function preview(): void {
         abort_unless(self::canAccess(), 403);
         $this->validate(['csv' => 'required|file|mimes:csv,txt|max:2048'], [

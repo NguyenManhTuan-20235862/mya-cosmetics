@@ -23,6 +23,7 @@ class ManageOrders extends \App\Filament\Pages\ManageAdminRecords
 
     protected function getHeaderActions(): array
     {
+        if (\App\Services\StoreOwnedWrites::enabled()) return [];
         return [CreateAction::make()->label('Tạo đơn nội bộ')->using(fn (array $data, $livewire) =>
             \App\Filament\Support\ActionValidation::run($livewire, fn () => app(OrderService::class)->create(auth()->user(), $data)))
             ->successNotificationTitle('Đã tạo đơn mới — chưa giữ hàng')];

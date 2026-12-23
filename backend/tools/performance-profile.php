@@ -5,6 +5,7 @@ require __DIR__.'/../vendor/autoload.php';
 $autoloadMs=(microtime(true)-$started)*1000;
 $app=require __DIR__.'/../bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+\App\Services\StoreOwnedWrites::assertLocal('legacy data tool');
 use App\Models as M;
 use App\Services\{InventoryService,OrderService,OrderStatusService,PublicCatalog,ReportService,ReportExportService};
 use Illuminate\Support\Facades\DB;

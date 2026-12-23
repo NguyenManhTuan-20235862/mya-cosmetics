@@ -1,3 +1,6 @@
+@if(\App\Services\StoreOwnedWrites::enabled())
+    <p>Nội dung website, ảnh và cách trình bày có thể chỉnh tại đây; danh mục, giá bán, trạng thái và tồn hiện hành do Store quản lý.</p>
+@else
 <div class="space-y-3">
     <p><strong>{{ \App\Filament\Resources\ProductResource::storefrontStatus($product) }}</strong></p>
     <ul class="space-y-2">
@@ -7,3 +10,4 @@
     </ul>
     <p>Thêm màu/phiên bản và ảnh trong các bảng cuối trang sửa sản phẩm. Checklist dựa trên dữ liệu đã lưu; lưu thay đổi trước khi kiểm tra lại.</p>
 </div>
+@endif

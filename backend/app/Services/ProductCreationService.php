@@ -14,6 +14,7 @@ class ProductCreationService
     /** Creates the complete editor command once, including its optional initial stock. */
     public function create(User $actor, string $id, array $input): Product
     {
+        StoreOwnedWrites::assertLocal('ProductCreationService.create');
         abort_unless(User::find($actor->id)?->isAdmin(), 403);
         Validator::make(['id' => $id], ['id' => 'required|uuid'])->validate();
         $uploaded = [];

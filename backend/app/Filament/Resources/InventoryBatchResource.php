@@ -65,7 +65,7 @@ class InventoryBatchResource extends AdminResource
             T\TextColumn::make('variant.sku')->label('Mã hàng (SKU)')->searchable(),
             T\TextColumn::make('variant.product.name')->label('Sản phẩm')->searchable()->wrap(),
             T\TextColumn::make('batch_code')->label('Mã lô')->searchable(),
-            T\TextColumn::make('quantity')->label('Tồn')->sortable(),
+            T\TextColumn::make('quantity')->label(fn()=>\App\Services\StoreOwnedWrites::enabled()?'Tồn lịch sử Origin':'Tồn')->sortable(),
             T\TextColumn::make('expiry_date')->label('Hạn dùng')->date('d/m/Y')->sortable(),
             T\TextColumn::make('expiry_alert')->label('Cảnh báo')->badge()->getStateUsing(fn (InventoryBatch $record) =>
                 $record->expiry_date->toDateString() < \App\Services\InventoryAlerts::today() ? 'Đã hết hạn' :
@@ -92,7 +92,7 @@ class InventoryBatchResource extends AdminResource
 
     public static function movementAction(): \Filament\Actions\Action
     {
-        return \Filament\Actions\Action::make('move')->label('Nhập / xuất')->icon('heroicon-o-arrows-right-left')
+        return \Filament\Actions\Action::make('move')->visible(fn()=>!\App\Services\StoreOwnedWrites::enabled())->label('Nhập / xuất')->icon('heroicon-o-arrows-right-left')
             ->button()->extraAttributes(['style' => 'min-height:44px'])
             ->authorize(fn () => auth()->user()?->isBackoffice() ?? false)->schema([
                 F\Hidden::make('operation_key')->default(fn () => 'stock:' . \Illuminate\Support\Str::uuid()),

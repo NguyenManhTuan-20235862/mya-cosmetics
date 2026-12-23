@@ -10,6 +10,7 @@ class ProductCsvService
     private function actor(User $actor): void { abort_unless(User::find($actor->id)?->isAdmin(), 403); }
     private function fail(string $message): never { throw ValidationException::withMessages(['csv' => $message]); }
     public function preview(User $actor, string $path): string {
+        StoreOwnedWrites::assertLocal('ProductCsvService.preview');
         $this->actor($actor);
         if (!is_file($path) || filesize($path) > 2 * 1024 * 1024) { $this->fail('CSV tối đa 2 MB.'); }
         $handle = fopen($path, 'rb'); $groups = []; $seen = []; $number = 1;
@@ -85,6 +86,7 @@ class ProductCsvService
         ])->values()->all();
     }
     public function confirm(User $actor, string $token): void {
+        StoreOwnedWrites::assertLocal('ProductCsvService.confirm');
         $this->actor($actor);
         Cache::lock('catalog:csv:lock:' . $token, 120)->block(10, function () use ($actor, $token) {
             $draft = $this->draft($actor, $token);

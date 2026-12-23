@@ -22,6 +22,7 @@ class ViewOrder extends \Filament\Resources\Pages\ViewRecord
 
     protected function getHeaderActions(): array
     {
+        if (\App\Services\StoreOwnedWrites::enabled()) return [Action::make('print')->label('In chứng từ lịch sử')->url(fn () => route('admin.orders.print', $this->getRecord()))->openUrlInNewTab()];
         $actions = [$this->shippingAction()];
         $secondaryActions = [Action::make('print')->label('In phiếu giao')->color('gray')->url(fn () => route('admin.orders.print', $this->getRecord()))->openUrlInNewTab(),
             Action::make('contact')->label('Sửa liên hệ')->color('gray')->visible(fn () => $this->getRecord()->status === 'new')

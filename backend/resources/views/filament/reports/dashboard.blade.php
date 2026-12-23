@@ -1,4 +1,7 @@
 <x-filament-panels::page>
+    @if(\App\Services\StoreOwnedWrites::enabled())
+        <x-filament::section><p>Số liệu vận hành hiện hành thuộc Store; dashboard Origin không còn tính tồn và doanh thu hiện hành. Xem lịch sử đơn và kho qua các trang chỉ đọc.</p></x-filament::section>
+    @else
     @include('filament.reports.styles')
     @php
         $report = $this->report();
@@ -225,4 +228,5 @@
             </section>
         @endif
     </div>
+    @endif
 </x-filament-panels::page>

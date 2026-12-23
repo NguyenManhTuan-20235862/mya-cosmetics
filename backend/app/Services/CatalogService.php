@@ -26,6 +26,7 @@ class CatalogService
         ])->validate();
     }
     public function create(User $actor, array $productData, array $variants): Product {
+        StoreOwnedWrites::assertLocal('CatalogService.create');
         $this->actor($actor);
         return DB::transaction(function () use ($productData, $variants) {
             if (!$variants || count($variants) > 1000) { throw ValidationException::withMessages(['variants' => 'Cần ít nhất một SKU, tối đa 1000.']); }
@@ -42,7 +43,14 @@ class CatalogService
     public function update(User $actor, Product $product, array $input): Product {
         $this->actor($actor);
         return DB::transaction(function () use ($product, $input) {
-            $locked = Product::lockForUpdate()->findOrFail($product->id); $data = $this->validateProduct($input, $locked);
+            $locked = Product::lockForUpdate()->findOrFail($product->id);
+            if (StoreOwnedWrites::enabled()) {
+                // Disabled fields are omitted by the editor; compare any supplied owned fields against the locked row.
+                $data = $this->validateProduct(array_replace($locked->only($locked->getFillable()), $input), $locked);
+                $locked->fill($data)->save();
+                return $locked;
+            }
+            $data = $this->validateProduct($input, $locked);
             if (($data['is_active'] ?? $locked->is_active) && !$locked->variants()->where('is_active', true)->exists()) {
                 throw ValidationException::withMessages(['is_active' => 'Cần SKU hoạt động trước khi bật sản phẩm.']);
             }
@@ -54,6 +62,15 @@ class CatalogService
         return DB::transaction(function () use ($product, $input, $variant) {
             $owner = Product::lockForUpdate()->findOrFail($product->id);
             $row = $variant ? ProductVariant::where('product_id', $owner->id)->lockForUpdate()->findOrFail($variant->id) : new ProductVariant();
+            if (StoreOwnedWrites::enabled()) {
+                if (!$row->exists) StoreOwnedWrites::assertLocal('variant creation');
+                $data = Validator::make($input, ['compare_price' => 'nullable|integer|min:0|max:999999999999'])->validate();
+                // Verify submitted owned fields have not been altered; do not compare web strike-through price against stale legacy price.
+                $row->fill(array_intersect_key($input, array_flip($row->getFillable())));
+                StoreOwnedWrites::assertFields(array_keys($row->getDirty()), $row->storeWebContentFields());
+                $row->fill($data)->save();
+                return $row;
+            }
             $data = $this->validateVariant($input, $row->exists ? $row : null);
             if ($row->exists && $data['sku'] !== $row->sku && ($row->batches()->exists() || $row->orderItems()->exists())) {
                 throw ValidationException::withMessages(['sku' => 'SKU đã phát sinh kho/đơn; không được đổi mã.']);

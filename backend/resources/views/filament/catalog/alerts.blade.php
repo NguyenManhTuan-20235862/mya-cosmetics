@@ -1,4 +1,7 @@
 <x-filament-panels::page>
+    @if(\App\Services\StoreOwnedWrites::enabled())
+        <x-filament::section><p>Kho hiện hành và cảnh báo nhập hàng được quản lý trong Store. Tab Lô hàng và Lịch sử kho chỉ chứa chứng từ Origin cũ.</p></x-filament::section>
+    @else
     @php
         $alerts = $this->alerts();
         $category = $alerts['selectedCategory']?->slug ?? '';
@@ -151,4 +154,5 @@
         </div>
         @include('filament.catalog.inventory-pagination', ['paginator' => $alerts['stock'], 'label' => 'Phân trang tồn kho theo SKU'])
     </x-filament::section>
+    @endif
 </x-filament-panels::page>

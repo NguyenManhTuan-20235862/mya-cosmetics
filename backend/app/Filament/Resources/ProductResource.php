@@ -35,13 +35,13 @@ class ProductResource extends AdminResource
             \Filament\Schemas\Components\Section::make('Hoàn tất sản phẩm')->description('1. Thông tin → 2. Giá/màu → 3. Ảnh → 4. Nhập hàng → 5. Xem website')
                 ->schema([F\Placeholder::make('completion')->hiddenLabel()->content(fn(?Product $record)=>$record ? view('filament.catalog.product-completion',['product'=>self::getEloquentQuery()->findOrFail($record->id)]) : 'Lưu thông tin và phiên bản đầu tiên. Sau đó bạn có thể thêm ảnh, màu khác và nhập hàng.')])->columnSpanFull(),
             \Filament\Schemas\Components\Section::make('Thông tin sản phẩm')->schema([
-                Fields::name(length: 255), Fields::slug(280),
-                F\Select::make('brand_id')->label('Thương hiệu')->relationship('brand', 'name')->searchable()->preload(),
-                F\Select::make('category_id')->label('Danh mục')->relationship('category', 'name',modifyQueryUsing:fn(\Illuminate\Database\Eloquent\Builder $query)=>$query->with('parent'))
+                Fields::name(length: 255)->disabled(fn()=>\App\Services\StoreOwnedWrites::enabled()), Fields::slug(280),
+                F\Select::make('brand_id')->disabled(fn()=>\App\Services\StoreOwnedWrites::enabled())->label('Thương hiệu')->relationship('brand', 'name')->searchable()->preload(),
+                F\Select::make('category_id')->disabled(fn()=>\App\Services\StoreOwnedWrites::enabled())->label('Danh mục')->relationship('category', 'name',modifyQueryUsing:fn(\Illuminate\Database\Eloquent\Builder $query)=>$query->with('parent'))
                     ->getOptionLabelFromRecordUsing(fn($record)=>$record->pathLabel())->searchable()->preload(),
                 F\Textarea::make('short_desc')->label('Mô tả ngắn')->maxLength(500)->columnSpanFull(),
                 F\Textarea::make('description')->label('Mô tả')->rows(6)->columnSpanFull(),
-                F\Toggle::make('is_active')->label('Bật hiển thị sản phẩm')->helperText('Website còn kiểm tra thương hiệu, danh mục và phiên bản. Hết hàng không đồng nghĩa đã tắt hiển thị.')->default(true),
+                F\Toggle::make('is_active')->disabled(fn()=>\App\Services\StoreOwnedWrites::enabled())->label('Bật hiển thị sản phẩm')->helperText('Website còn kiểm tra thương hiệu, danh mục và phiên bản. Hết hàng không đồng nghĩa đã tắt hiển thị.')->default(true),
                 F\Toggle::make('is_featured')->label('Nổi bật')->default(false),
             ])->columns(2),
             ProductHighlightFields::section(),
@@ -67,18 +67,18 @@ class ProductResource extends AdminResource
             T\TextColumn::make('brand.name')->label('Thương hiệu')->searchable()->toggleable(isToggledHiddenByDefault: true),
             T\TextColumn::make('category.name')->label('Danh mục')->toggleable(isToggledHiddenByDefault: true),
             T\TextColumn::make('variants_count')->counts('variants')->label('Phiên bản')->toggleable(isToggledHiddenByDefault: true),
-            T\TextColumn::make('variants_min_price')->label('Giá từ')->money('VND'),
-            T\TextColumn::make('variants_max_price')->label('Giá đến')->money('VND')->toggleable(isToggledHiddenByDefault: true),
-            T\TextColumn::make('sellable_stock')->label('Tồn còn hạn')->sortable(),
+            T\TextColumn::make('variants_min_price')->visible(fn()=>!\App\Services\StoreOwnedWrites::enabled())->label('Giá từ')->money('VND'),
+            T\TextColumn::make('variants_max_price')->visible(fn()=>!\App\Services\StoreOwnedWrites::enabled())->label('Giá đến')->money('VND')->toggleable(isToggledHiddenByDefault: true),
+            T\TextColumn::make('sellable_stock')->visible(fn()=>!\App\Services\StoreOwnedWrites::enabled())->label('Tồn còn hạn')->sortable(),
             T\TextColumn::make('reviewStats.rating_avg')->label('Sao đã duyệt')->placeholder('Chưa có')->toggleable(isToggledHiddenByDefault:true),
             T\TextColumn::make('reviewStats.rating_count')->label('Số đánh giá')->placeholder('0')->toggleable(isToggledHiddenByDefault:true),
-            T\TextColumn::make('storefront_status')->label('Trên website')->wrap()->getStateUsing(fn(Product $record)=>self::storefrontStatus($record)),
-            T\IconColumn::make('is_active')->label('Hoạt động')->boolean()->toggleable(isToggledHiddenByDefault: true),
+            T\TextColumn::make('storefront_status')->visible(fn()=>!\App\Services\StoreOwnedWrites::enabled())->label('Trên website')->wrap()->getStateUsing(fn(Product $record)=>self::storefrontStatus($record)),
+            T\IconColumn::make('is_active')->visible(fn()=>!\App\Services\StoreOwnedWrites::enabled())->label('Hoạt động')->boolean()->toggleable(isToggledHiddenByDefault: true),
             T\IconColumn::make('is_featured')->label('Nổi bật')->boolean()->toggleable(isToggledHiddenByDefault: true),
         ])->filters([
             \Filament\Tables\Filters\SelectFilter::make('brand')->label('Thương hiệu')->relationship('brand', 'name')->searchable()->preload(),
             \Filament\Tables\Filters\SelectFilter::make('category')->label('Danh mục')->relationship('category', 'name')->searchable()->preload(),
-            \Filament\Tables\Filters\TernaryFilter::make('is_active')->label('Hoạt động'),
+            \Filament\Tables\Filters\TernaryFilter::make('is_active')->visible(fn()=>!\App\Services\StoreOwnedWrites::enabled())->label('Hoạt động'),
             \Filament\Tables\Filters\TernaryFilter::make('is_featured')->label('Nổi bật'),
             \Filament\Tables\Filters\SelectFilter::make('skin_type')->label('Loại da')->options(fn () =>
                 Product::selectRaw('DISTINCT unnest(skin_types) AS skin_type')->orderBy('skin_type')->limit(100)->pluck('skin_type', 'skin_type')

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 
 class InventoryBatch extends Model
 {
+    use \App\Models\Concerns\StoreOwnedModel;
     use HasUuids;
     use \App\Models\Concerns\HidesCostAttributes;
     protected $fillable = ['variant_id', 'batch_code', 'mfg_date', 'expiry_date', 'import_price', 'received_at'];
