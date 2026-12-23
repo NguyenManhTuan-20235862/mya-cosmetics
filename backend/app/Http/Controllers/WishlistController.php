@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\PublicCatalog;
 use App\Services\WishlistService;
+use App\Services\StoreIntegration\StoreClient;
 use App\Services\StorefrontSession;
 use Illuminate\Http\Request;
 
@@ -25,7 +26,9 @@ class WishlistController extends Controller
         }
         $p = $this->catalog->load($this->catalog->available()->whereIn('id', $ids), false)->orderBy('id')->paginate(12);
 
-        return ['data' => ['ids' => $ids, 'products' => $p->getCollection()->filter(fn ($p) => $p->variants->isNotEmpty())->map(fn ($p) => $this->catalog->product($p, false))->values()->all()],
+        // Keep saved IDs on tombstone/unmapped and surface them separately, not as fictional products.
+        $unavailable=StoreClient::enabled() ? array_values(array_diff($ids,$this->catalog->available()->whereIn('id',$ids)->pluck('id')->all())) : [];
+        return ['data' => ['ids' => $ids, ... (StoreClient::enabled()?['unavailable_ids'=>$unavailable]:[]), 'products' => $p->getCollection()->filter(fn ($p) => $p->variants->isNotEmpty())->map(fn ($p) => $this->catalog->product($p, false))->values()->all()],
             'meta' => ['page' => $p->currentPage(), 'last_page' => $p->lastPage(), 'total' => $p->total(), 'per_page' => 12]];
     }
 
