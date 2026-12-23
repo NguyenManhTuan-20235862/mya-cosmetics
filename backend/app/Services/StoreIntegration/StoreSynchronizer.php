@@ -25,6 +25,7 @@ final class StoreSynchronizer
 
     private function snapshot(): void
     {
+        DB::table('store_integration_state')->where('id',1)->update(['last_success_at'=>null]);
         $run=(string) Str::uuid();
         $cursor=null;$watermark=null;$count=0;
         // All staging belongs to the exclusive poll lock. A process crash cannot
@@ -149,19 +150,22 @@ final class StoreSynchronizer
         }
     }
 
-    public function reconcile(): bool
+    public function reconcile(bool $onDemand = false): bool
     {
         if (!StoreClient::enabled()) return false;
         $lock=DB::selectOne("select pg_try_advisory_lock(hashtextextended('origin-store-poll',0)) locked");
         if (!$lock->locked) return false;
         try {
             $day=now('Asia/Ho_Chi_Minh')->subHours(2)->toDateString();
-            if (DB::table('store_reconciliation_runs')->where('run_day',$day)->exists()) return true;
+            if (!$onDemand && DB::table('store_reconciliation_runs')->where('run_day',$day)->exists()) return true;
+            if (!StoreProjection::fresh()) throw new StoreRequestException(503,'STORE_RECONCILIATION_NOT_COMPARABLE');
+            $localWatermark=(string) DB::table('store_integration_state')->where('id',1)->value('watermark');
             $cursor=null;$watermark=null;$seen=[];$differences=[];$count=0;
             do {
                 $p=$this->client->reconciliation($cursor);
                 $mark=StoreProjection::decimal($p['snapshotWatermark']??null,19);
                 if ($watermark!==null&&$watermark!==$mark) StoreProjection::invalid();
+                if ($mark!==$localWatermark) throw new StoreRequestException(503,'STORE_RECONCILIATION_NOT_COMPARABLE');
                 $watermark=$mark;
                 foreach (self::page($p) as $item) {
                     if (!is_array($item)) StoreProjection::invalid();
@@ -177,6 +181,7 @@ final class StoreSynchronizer
                     if ($kind==='catalog') {
                         $local=DB::table('store_catalog_projections')->where('store_product_id',$id)->first();
                         $hash=$item['hash']??null;
+                        if ($local && (string)$local->version!==$version) throw new StoreRequestException(503,'STORE_RECONCILIATION_NOT_COMPARABLE');
                         if (!$local) $reason='MISSING_LOCAL';
                         elseif ((bool)$local->active !== ($item['active']??null) || (string)$local->version!==$version
                             || ($local->sale_price_vnd===null?null:(string)$local->sale_price_vnd)!==($item['salePriceVnd']??null)
@@ -186,6 +191,7 @@ final class StoreSynchronizer
                         else $reason=null;
                     } else {
                         $local=DB::table('store_order_projections')->where('origin_order_id',$id)->first();
+                        if ($local && (string)$local->version!==$version) throw new StoreRequestException(503,'STORE_RECONCILIATION_NOT_COMPARABLE');
                         if (!$local) $reason='MISSING_LOCAL';
                         elseif (!$local->verified||(string)$local->version!==$version||$local->web_status!==($item['webStatus']??null)
                             || StoreProjection::totalsHash(json_decode($local->projection,true,512,JSON_THROW_ON_ERROR))!==($item['totalsHash']??null)) $reason='PROJECTION_DIFFERS';
@@ -203,12 +209,13 @@ final class StoreSynchronizer
             foreach (DB::table('store_order_projections')->select('origin_order_id')->cursor() as $row) {
                 if (!isset($seen['order:'.$row->origin_order_id])) $differences[]=['kind'=>'order','id'=>$row->origin_order_id,'reason'=>'MISSING_STORE'];
             }
-            DB::table('store_reconciliation_runs')->insert(['id'=>(string)Str::uuid(),'run_day'=>$day,'captured_at'=>now(),'snapshot_watermark'=>$watermark,
+            if (!StoreProjection::fresh() || (string) DB::table('store_integration_state')->where('id',1)->value('watermark')!==$localWatermark) throw new StoreRequestException(503,'STORE_RECONCILIATION_NOT_COMPARABLE');
+            DB::table('store_reconciliation_runs')->insert(['id'=>(string)Str::uuid(),'run_day'=>$onDemand?null:$day,'kind'=>$onDemand?'ON_DEMAND':'NIGHTLY','captured_at'=>now(),'snapshot_watermark'=>$watermark,
                 'item_count'=>$count,'drift_count'=>count($differences),'differences'=>StoreProjection::json($differences)]);
             if ($differences) Log::warning('Store reconciliation drift',['count'=>count($differences),'day'=>$day]);
             return true;
-        } catch (\Throwable) {
-            Log::warning('Store reconciliation unavailable');
+        } catch (\Throwable $e) {
+            Log::warning('Store reconciliation unavailable',['code'=>$e instanceof StoreRequestException?$e->problemCode:'STORE_RECONCILIATION_FAILED']);
             return false;
         } finally {
             DB::selectOne("select pg_advisory_unlock(hashtextextended('origin-store-poll',0))");

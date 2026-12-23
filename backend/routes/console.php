@@ -52,9 +52,9 @@ Artisan::command('store:poll', function () {
     if (!\App\Services\StoreIntegration\StoreClient::enabled()) return 0;
     return app(\App\Services\StoreIntegration\StoreSynchronizer::class)->poll() ? 0 : 1;
 })->purpose('Poll Store events with durable projections');
-Artisan::command('store:reconcile', function () {
+Artisan::command('store:reconcile {--on-demand : Create a separate immutable diagnostic run}', function () {
     if (!\App\Services\StoreIntegration\StoreClient::enabled()) return 0;
-    return app(\App\Services\StoreIntegration\StoreSynchronizer::class)->reconcile() ? 0 : 1;
+    return app(\App\Services\StoreIntegration\StoreSynchronizer::class)->reconcile((bool)$this->option('on-demand')) ? 0 : 1;
 })->purpose('Compare Store and Origin manifest without repairs');
 if (\App\Services\StoreIntegration\StoreClient::enabled()) {
     Schedule::command('store:poll')->everyTwentySeconds()->withoutOverlapping(5);

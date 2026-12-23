@@ -79,7 +79,14 @@ final class StoreProjection
             if ($cmp<0) { if ($snapshot) self::invalid(); return; }
             // A full snapshot can re-prove an absent previously quarantined row. Equal
             // version of genuine projections must match; never accept conflicting replay.
-            if ($cmp===0 && (bool)$old->active && self::catalogHash(json_decode($old->projection,true,512,JSON_THROW_ON_ERROR))!==self::catalogHash($p)) self::invalid();
+            if ($cmp===0) {
+                $saved=json_decode($old->projection,true,512,JSON_THROW_ON_ERROR);
+                if (self::catalogHash($saved)!==self::catalogHash($p)) self::invalid();
+                // Snapshot absence quarantined this previously active projection. An
+                // old event replay must not reopen it; only a new version or full
+                // authoritative snapshot may prove sellability again.
+                if (!$old->active && $p['active'] && !$snapshot) return;
+            }
         }
         DB::table('store_catalog_projections')->updateOrInsert(['store_product_id'=>$id],[
             'sku'=>$p['sku'],'name'=>$p['name']??null,'base_unit_name'=>$p['baseUnitName']??null,
@@ -139,7 +146,10 @@ final class StoreProjection
         };
         if ($p['version']!==$version || ($p['storeProductId']??$p['storeBookingId']??null)!==$aggregate
             || ($type==='catalog.changed' && !$p['active']) || ($type==='catalog.tombstone' && $p['active'])) self::invalid();
-        $hash=self::catalogHash(['eventId'=>$id,'sequence'=>$sequence,'aggregateId'=>$aggregate,'version'=>$version,'type'=>$type,'projectionHash'=>self::catalogHash($p)]);
+        $reason=self::text($event['reason']??null,80);
+        $occurredAt=self::text($event['occurredAt']??null,80);
+        if (strtotime($occurredAt)===false) self::invalid();
+        $hash=self::catalogHash(['eventId'=>$id,'sequence'=>$sequence,'aggregateId'=>$aggregate,'version'=>$version,'type'=>$type,'reason'=>$reason,'occurredAt'=>$occurredAt,'projectionHash'=>self::catalogHash($p)]);
         $old=DB::table('store_event_inbox')->where('event_id',$id)->first();
         if ($old) { if ($old->fingerprint!==$hash) self::invalid(); return; }
         if ($type==='order.changed') self::applyOrder($p); else self::applyCatalog($p);
