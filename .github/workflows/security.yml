@@ -73,6 +73,20 @@ jobs:
           docker compose exec -T php php tools/admin-page-smoke.php
           docker compose exec -T php php tools/order-smoke.php
           docker compose exec -T php php tools/promotions-smoke.php
+      - name: Check Store-owned database lock and production CORS policy
+        run: |
+          set -euo pipefail
+          # Separate freshly migrated DB: do not touch the general CI fixture.
+          docker compose exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" mya_ci_role_test'
+          docker compose exec -T -e DB_DATABASE=mya_ci_role_test -e CACHE_STORE=array php php artisan migrate --force
+          docker compose exec -T -e DB_DATABASE=mya_ci_role_test -e CACHE_STORE=array -e STORE_DB_ROLE_SMOKE=1 php php tools/store-db-role-smoke.php
+          docker compose exec -T \
+            -e APP_ENV=production -e APP_DEBUG=false -e APP_URL=https://api.example.test \
+            -e FRONTEND_URL=https://shop.example.test \
+            -e 'CORS_ALLOWED_ORIGINS=https://shop.example.test,https://other.example.test,*' \
+            -e SANCTUM_STATEFUL_DOMAINS=shop.example.test -e SESSION_DRIVER=array \
+            -e SESSION_SECURE_COOKIE=true -e SESSION_HTTP_ONLY=true -e SESSION_SAME_SITE=lax \
+            php php tools/store-cors-cookie-smoke.php
       - name: Install Chromium for browser checks
         run: npx playwright install --with-deps chromium
         working-directory: frontend

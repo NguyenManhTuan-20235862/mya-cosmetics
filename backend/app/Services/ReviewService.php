@@ -88,7 +88,16 @@ class ReviewService
             return null;
         }
         $query = $u->orders()->whereKey($id);
-        $o = ($lock ? $query->lockForUpdate() : $query)->firstOrFail();
+        // The locked Store runtime cannot take FOR UPDATE on a read-only legacy order.
+        // Coordinate with the owner-side privilege transition; retain the original row lock
+        // whenever legacy order writes are still possible for this account.
+        if ($lock) {
+            DB::selectOne('SELECT pg_advisory_xact_lock_shared(164, 2)');
+            if (DB::selectOne("SELECT has_table_privilege('public.orders', 'UPDATE') AS permitted")->permitted) {
+                $query->lockForUpdate();
+            }
+        }
+        $o = $query->firstOrFail();
         abort_unless($o->status === 'delivered', 422, 'Chỉ đánh giá đơn đã giao.');
         abort_unless($o->items()->where('product_id', $productId)->exists(), 404);
         $this->assertNotReviewed($u, 'order_id', $id, $productId);

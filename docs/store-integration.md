@@ -21,5 +21,20 @@ Two private repositories require scoped cross-repo read-only checkout access plu
 - **Đơn chờ kết quả.** Sau mỗi lượt `store:poll`, việc nền hỏi Store theo lô về các đơn `PENDING_RESULT` quá 20 giây. Store có đơn thì chốt như bình thường. Store không có đơn và đã 3 phút không gửi thì chuyển `REJECTED` với mã `STORE_NOT_RECEIVED`, nhả lượt coupon và để khách đặt lại.
 - **Hủy lại.** Khách mở lại trang có khóa mới vẫn hủy được. Cùng phiên bản đơn thì dùng lại khóa đã gửi Store.
 - **Đồng bộ lại** tra 200 đơn mỗi lượt (`POST /orders/lookup`), cần Store từ bản sửa review 157.
-- **Ghép hàng.** `php artisan store:unmapped` liệt kê hàng Store đang bán chưa có trên web. `php artisan store:map <mã hàng Store> <mã biến thể web>` ghép với biến thể có sẵn; thêm `--create` và bỏ mã biến thể để tạo sản phẩm web mới. Sản phẩm mới hiện ngay trên web khi Store còn bán, nên bổ sung ảnh và mô tả liền sau đó. Không tự ghép theo SKU hay tên.
+- **Ghép hàng.** `php artisan store:unmapped` liệt kê hàng Store đang bán chưa có trên web. `php artisan store:map <mã hàng Store> <mã biến thể web>` ghép với biến thể có sẵn; thêm `--create` và bỏ mã biến thể để tạo sản phẩm web mới. Sau khóa SQL 164.2, không chạy tạo mới bằng role runtime (xem đối chiếu bên dưới). Sản phẩm mới hiện ngay trên web khi Store còn bán, nên bổ sung ảnh và mô tả liền sau đó. Không tự ghép theo SKU hay tên.
 - **Đánh giá.** Đơn do Store xử lý được đánh giá khi Store báo đã giao; đơn đã hoàn trả thì không.
+
+
+## Đối chiếu SQL khi khóa Store (164.2a)
+
+| Luồng | Bảng ghi thực tế / giới hạn |
+|---|---|
+| Đồng bộ và đối soát | StoreSynchronizer, StoreProjection ghi store_catalog_projections, store_catalog_snapshot_rows, store_integration_state, store_order_projections, store_event_inbox và store_reconciliation_runs; chỉ đọc catalog legacy để render. |
+| Đặt đơn/hủy/khôi phục | StoreCheckout ghi store_checkout_requests, store_order_projections, giỏ; không INSERT orders/order_items. |
+| Mã giảm giá | StoreCouponLifecycle ghi store_coupon_holds, coupons.used_count theo kết quả Store; không ghi lịch sử kho/đơn legacy. |
+| Đánh giá | Store order: đọc projection/request có khóa, INSERT reviews. Đơn legacy: khi runtime có UPDATE orders, giữ FOR UPDATE/FOR SHARE; khi khóa, đọc đơn đóng băng và đồng bộ advisory lock với provision. Trigger vẫn xác minh giao thành công, FK/unique kiểm người mua, mặt hàng và chống trùng. Không nới UPDATE orders. |
+| Đơn cũ / nội dung website | CheckoutController đọc orders, items, history; guard StoreOwnedWrites chặn điều chỉnh, trừ kho, hủy/chuyển trạng thái. Filament sửa đúng cột nội dung; SQL thực thi allowlist storeWebContentFields(). |
+| Ghép biến thể có sẵn | store:map với Store UUID và Origin variant UUID chỉ SELECT/lock biến thể và ghi store_variant_mappings. Biến thể còn quyền UPDATE compare_price/updated_at, đủ cho khóa đọc. |
+| Ghép hàng mới | **Chưa cho runtime:** store:map --create tạo products/product_variants bằng SQL; bị ACL từ chối khi chạy bằng role app đã khóa. Chuẩn bị mapping trước cutover hoặc để owner chạy riêng trong cửa sổ bảo trì sau kiểm tra dữ liệu. Không cấp thêm INSERT cho app, không tự mở khóa; owner không dùng cho web/worker. Đây là bước cần DATA-02/owner duyệt. |
+
+Lệnh khóa/mở/re-provision, bằng chứng và điều kiện staging xem [bảo mật 164.2](security.md#chặng-1642--khóa-quyền-store-ở-postgresql-và-chính-sách-cookie). CI kết hợp Store/Origin là bằng chứng riêng, không coi kiểm role local là toàn bộ TEST-07.

@@ -23,6 +23,11 @@ Tài liệu hợp nhất nội dung cấu trúc, đối chiếu SQL và hướng
 | 2026_11_16_000100_index_pending_orders_by_phone | Index một phần orders(receiver_phone, created_at) WHERE status='new' cho giới hạn đơn chờ xác nhận mỗi SĐT (chặn ở service, không phải ràng buộc SQL) |
 | 2026_12_06_000100_add_order_shipping_method | Thêm hai cột nullable cho lựa chọn giao hàng. Chạy migration trước khi bật checkout mới. Khi quay lui mã, giữ hai cột để bảo toàn lựa chọn đã lưu. |
 
+
+### ACL runtime Store (164.2a)
+
+Sau migrate, công cụ owner [provision-db-role.php](../backend/tools/provision-db-role.php) có --lock-store, --unlock-store. Schema riêng mya_runtime_security.store_lock (singleton boolean PK, enabled boolean) được tạo bởi công cụ khi provision, không thuộc bảng nghiệp vụ public; quyền do owner giữ. Cột cập nhật nội dung theo storeWebContentFields() + updated_at, không cấp INSERT/DELETE catalog khi khóa. ACL cấm ghi kho/đơn legacy cùng sequence thuộc bảng; chặn DELETE users tránh FK SET NULL vào lịch sử. Provision lại áp dụng trạng thái đã lưu. Migration 2026_12_24_000100_allow_readonly_legacy_reviews giữ đánh giá đơn legacy đã giao mà không cấp UPDATE orders: kiểm delivery/unique/FK giữ nguyên, đồng bộ khóa với quy trình provision. Xem [quy trình và kiểm thử](security.md#chặng-1642--khóa-quyền-store-ở-postgresql-và-chính-sách-cookie).
+
 ### Các bảng checkout và chống gửi trùng
 
 Các timestamp không có NOT NULL trong migration được phép NULL. ID bigint do Laravel/PostgreSQL tự sinh; các hash/fingerprint là chuỗi có giới hạn 64 ký tự, không phải raw secret.

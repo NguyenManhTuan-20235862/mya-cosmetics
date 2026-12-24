@@ -18,6 +18,8 @@ services:
       REDIS_USERNAME: app
       REDIS_PREFIX: mya_
       SESSION_SECURE_COOKIE: "true"
+      SESSION_HTTP_ONLY: "true"
+      SESSION_SAME_SITE: lax
       STOREFRONT_INTERNAL_KEY: ${STOREFRONT_INTERNAL_KEY:?Set a random STOREFRONT_INTERNAL_KEY}
     restart: unless-stopped
     depends_on:
