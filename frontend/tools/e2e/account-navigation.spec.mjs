@@ -473,12 +473,13 @@ test('social sign-in precedes email and unavailable providers cannot navigate', 
       expect(socialBox.y + socialBox.height).toBeLessThan(emailBox.y);
       const logo = providers.locator('img');
       for (const image of await logo.all()) {
+        // The first request makes Next optimize the logo, which can outlast the default 5 s on a busy runner.
         // Report what the browser saw: a bare false says nothing about why a logo is missing.
         await expect.poll(async () => {
           const state = await image.evaluate(element => element.complete && element.naturalWidth > 0 ? 'loaded'
             : JSON.stringify({ src: element.currentSrc || element.src, complete: element.complete, width: element.naturalWidth, top: Math.round(element.getBoundingClientRect().top) }));
           return state === 'loaded' ? state : `${state} ${logoRequests.join(', ') || 'no image request'}`;
-        }).toBe('loaded');
+        }, { timeout: 20_000 }).toBe('loaded');
       }
       const google = providers.getByRole('link', { name: 'Tiếp tục với Google', exact: true });
       if (await google.count()) {
