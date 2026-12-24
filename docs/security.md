@@ -37,6 +37,48 @@ Chạy db-provision lại sau khi đổi mật khẩu runtime. Migration dùng o
 
 Không publish PostgreSQL/Redis ra host; frontend/API bind 127.0.0.1, chỉ host proxy mở 80/443. Chỉ mở SSH theo nguồn quản trị cần thiết; SSH key, tắt password/root login sau khi kiểm tra phiên quản trị thay thế hoạt động.
 
+## Chặng 164.2 — khóa quyền Store ở PostgreSQL và chính sách cookie
+
+**Chưa triển khai thật.** Chỉ thực hiện sau backup, migration hiện hành và quyền Go. Dừng nhận đơn/ghi nghiệp vụ, PHP/FPM, Horizon, scheduler trước khi đổi ACL. Giữ owner ở service tools; không đưa owner vào các tiến trình runtime. Xác nhận chỉ một tài khoản ứng dụng đang được sử dụng. Nếu đổi tên role, vô hiệu login role cũ theo quy trình quản trị trước cutover.
+
+Chạy bằng owner từ root repo trên môi trường được duyệt:
+
+~~~sh
+# Migration owner, gồm 2026_12_24_000100_allow_readonly_legacy_reviews
+docker compose -f docker-compose.prod.yml --profile tools run --rm migrate
+docker compose -f docker-compose.prod.yml --profile tools run --rm db-provision php tools/provision-db-role.php --lock-store
+# Sau deploy/migration hoặc đổi mật khẩu app: vẫn giữ lock nếu đã bật.
+docker compose -f docker-compose.prod.yml --profile tools run --rm db-provision
+~~~
+
+Công cụ báo Store lock ACTIVE khi commit thành công. Nếu thất bại, ACL và trạng thái rollback cùng transaction. Metadata một dòng mya_runtime_security.store_lock thuộc owner, không ở schema public và app không có quyền đọc/ghi. Provision lại áp dụng ACL trước khi commit; không dùng cờ tích hợp để tự mở khóa. Backup toàn DB phải giữ schema này. Sau phục hồi owner chạy provision và xác minh ACL, không chỉ dựa vào restore data.
+
+| Dữ liệu | Quyền app khi khóa |
+|---|---|
+| inventory_batches, inventory_movements, orders, order_items, order_status_history | SELECT; không INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER hoặc sử dụng sequence ghi thuộc bảng |
+| products, product_variants, categories, brands | SELECT; UPDATE chỉ cột từ storeWebContentFields() và updated_at. Không INSERT/DELETE. Cột mới mặc định không được UPDATE. |
+| users | Đăng ký, cập nhật, vô hiệu hóa bình thường; không DELETE vì FK ON DELETE SET NULL có thể sửa lịch sử đơn/kho |
+| store_* và các bảng nội dung web khác | Giữ quyền DML hiện có; projection và nội dung web vẫn cập nhật |
+| mya_runtime_security | Chỉ owner; app không thay đổi chế độ khóa được |
+
+Khóa SQL không thay guard ứng dụng: bật cờ tích hợp Origin theo quy trình Store và khởi động tiến trình bằng role app, xác nhận không có quyền owner và phân tách phiên khách/admin. Không thêm quyền tạm để chạy qua lỗi. Kiểm bằng fixture riêng; không chạy thử SQL ghi dữ liệu thật.
+
+**Quay lui:** dừng người ghi và nhận đơn, đối soát đơn đã được Store chấp nhận/cọc/coupon trước; không tự bật lại ghi kho legacy nếu chưa có quyết định chuyển nguồn. Tắt cờ tích hợp theo quy trình đã duyệt, chạy lệnh sau bằng owner và xác nhận Store lock INACTIVE; chỉ bật dịch vụ khi owner xác nhận dữ liệu và phương án quay lui.
+
+~~~sh
+docker compose -f docker-compose.prod.yml --profile tools run --rm db-provision php tools/provision-db-role.php --unlock-store
+~~~
+
+Mở khóa phục hồi DML legacy, không quay ngược nghiệp vụ, không cấp DDL. Migration review tương thích ACL cũ/mới; không rollback migration review khi vẫn khóa vì trigger cũ cần FOR SHARE trên orders. Khi bảo trì owner, không sửa lịch sử đóng băng trong lúc runtime phục vụ đánh giá.
+
+**CORS/cookie:** production ép HttpOnly/Secure/SameSite=Lax trong Compose, CORS giới hạn đúng HTTPS FRONTEND_URL, dù CORS_ALLOWED_ORIGINS nhầm wildcard hoặc chứa domain khác. Không có origin HTTPS hợp lệ thì fail-closed. Local/test vẫn cho danh sách origin HTTP/HTTPS cụ thể. XSRF cookie riêng cần JavaScript đọc, không phải session cookie.
+
+**Bằng chứng local 24/12/2026:** PostgreSQL 16.10 và PHP Docker image đã có, DB mới mya164_origin_perm_test với credentials ngẫu nhiên. Migration chain + migration mới đạt. STORE_DB_ROLE_SMOKE=1 php tools/store-db-role-smoke.php (DB _test đã migrate, chưa có marker provision) PASS 151 kiểm tra: login thật bằng runtime, quyền đọc/ghi, nội dung web Eloquent lưu được, đánh giá đơn legacy đã giao thành công, đơn chưa giao/trùng bị chặn, SQL trigger chặn đánh giá trực tiếp chưa giao, re-provision giữ khóa, mở khóa phục hồi DML và không cấp DDL. tools/store-cors-cookie-smoke.php với Laravel production config giả https://shop.example.test, array session xác nhận cookie HttpOnly/Secure/SameSite=Lax, CORS hợp lệ cho storefront và các origin khác (domain khác, giả suffix, null) không có header cho phép đọc. Đây là kiểm HTTP kernel, không thay HTTPS browser/edge staging. Workflow có bước test DB riêng; CI và TEST-07 hai hệ thống là bằng chứng riêng.
+
+**Phụ thuộc và lịch sử Git (24/12/2026):** lock dùng filament/actions 5.12.4, openspout 4.32.0; metadata [Packagist](https://repo.packagist.org/p2/filament/actions.json) mới nhất filament/actions 5.12.7 vẫn yêu cầu ^4.23. Advisory [PKSA-fzw3-cjhk-3239](https://github.com/openspout/openspout/security/advisories/GHSA-84qc-g7hh-cwgg) ảnh hưởng 3.4.0–5.16.0, bản vá 5.16.1 ngoài dải. composer audit --locked --no-interaction exit 0 nhưng có **1 advisory High đang được bỏ qua** (reader XLSX/ODS DoS), không phải 0 lỗ hổng. Giữ ignore vì ứng dụng không đọc spreadsheet bằng openspout; kiểm lại khi Filament cho 5.16.1+ hoặc khi thêm luồng đọc file. Không ép major upgrade.
+
+python tools/scan-secrets.py --history: 1.983 blob văn bản riêng trên mọi ref Git local, 53 blob nhị phân/quá 2 MB bỏ qua, 0 vị trí nghi ngờ theo mẫu. Không in giá trị, chỉ loại/đường dẫn/blob/line. Quét mẫu có giới hạn, không chứng minh không bao giờ có bí mật trong lịch sử/remote ref chưa có local. Nếu phát hiện credential, thu hồi/rotate và xử lý lịch sử theo quyết định riêng; không tự rewrite Git.
+
 ## Edge Nginx và HTTPS trên VPS
 
 Mẫu [Nginx VPS](../docker/nginx/vps.conf.example) dành cho host chạy Nginx từ 1.25.1 có module SSL và HTTP/2. Hai host dùng cùng parent domain. Shop đi tới Next.js, API và `/admin` đi tới Laravel qua Nginx trong Compose. Nginx VPS là điểm public duy nhất. Cổng upstream 3000 và 8080 của Compose chỉ bind loopback.
@@ -158,7 +200,7 @@ Sao lưu một ảnh catalog và một CSV giả lập vào thư mục tạm, sa
 - TLS, quyền R2 thực tế, SSH/firewall và cảnh báo đăng nhập cần xác minh trên VPS. Từng admin/staff phải tự đăng ký MFA và lưu recovery codes; mã QR/OTP cần nghiệm thu trên trình duyệt thật. Redis ACL dùng prefix cố định `mya_` trong production; không đổi prefix nếu chưa đổi ACL tương ứng.
 - Backup: tạo pg_dump custom-format bằng owner, mã hóa trước lưu ngoài VPS, khóa truy cập và đặt retention; thử pg_restore vào database riêng rồi kiểm tra ứng dụng. Không restore đè DB thật để thử. APP_KEY cần backup riêng có kiểm soát. Chưa có đích backup/khóa mã hóa nên chưa cấu hình lịch sao lưu thật.
 - Docker logs cần rotation (production Compose đã đặt giới hạn); bổ sung cảnh báo dung lượng, lỗi queue, DB và HTTP.
-- Secret scanner chỉ xem file tracked hiện tại. Nếu có secret trong lịch sử, thu hồi/rotate trước rồi xử lý lịch sử có kế hoạch.
+- Secret scanner có chế độ tracked và lịch sử Git hữu hạn theo mục 164.2; quét định kỳ, nếu tìm thấy secret thì thu hồi/rotate trước khi xử lý lịch sử có kế hoạch.
 - Audit 2026-10-13: production npm và Composer không báo advisory; toàn bộ npm còn advisory GHSA-vfj7-8cjw-p6xm (`braces` qua ESLint), chưa có phiên bản vá. Không chạy glob/pattern do khách cung cấp trong công cụ dev, không đưa node_modules dev vào image runtime, CI PR không có deployment secrets. Theo dõi bản vá; không downgrade framework theo đề xuất tự động `npm audit fix --force`.
 - Cần kiểm tra bằng trình duyệt thật sau deploy: CSP không chặn form đăng nhập/upload, nonce khớp script hydration, headers HTTPS/HSTS, cookie Secure và việc chặn truy cập admin trái quyền. Build/HTTP checks không thay thế browser QA hay pentest.
 
