@@ -1,6 +1,6 @@
 # Frontend ↔ backend: triển khai local
 
-Ngày cập nhật: 13/10/2026. Website mặc định đọc và ghi dữ liệu thật. Không thêm dependency, payment, Zalo, điểm thưởng, OAuth hoặc tìm kiếm Meilisearch.
+Ngày cập nhật: 27/12/2026. Website mặc định đọc và ghi dữ liệu thật. Chưa có payment, Zalo, điểm thưởng hoặc tìm kiếm Meilisearch. Đăng nhập Google đã có (mục bên dưới). Khi bật kết nối Store, giá, tồn và đơn do Store quyết định; xem [Kết nối Store](store-integration.md).
 
 ## Những phần đã nối
 

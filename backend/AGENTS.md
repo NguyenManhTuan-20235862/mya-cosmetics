@@ -54,5 +54,5 @@ Backend hiện dùng script standalone trong `tools/`, không có PHPUnit/Pest h
 - Chạy trong container: `docker compose exec -T php php tools/<script>.php`. Script PowerShell trong bảng nằm ở gốc repo, không phải backend; xem [kiểm tra DB](../docs/database-integrity.md).
 - Sửa logic tiền/quyền/kho phải kiểm thành công và bị từ chối; khi liên quan thêm retry, revision cũ, thiếu hàng, dữ liệu người khác và rollback. Không chỉ kiểm HTTP 200.
 - Bổ sung bài mới khi có ranh giới/rủi ro chưa được phủ. Fixture có tên/key riêng, `try/finally` dọn đúng dữ liệu mình tạo. Không sửa fixture chung để che lỗi hoặc để test phụ thuộc thứ tự chạy.
-- Phân biệt check chỉ đọc, check ghi rồi rollback, check seed lưu lại, công cụ provisioning/in credential. Không tự chạy `demo-seed-check.php --repeat`, seeders, `demo-guest-cookie.php` hoặc `provision-db-role.php` chỉ vì đang kiểm tra backend.
+- Phân biệt check chỉ đọc, check ghi rồi rollback, check seed lưu lại, công cụ provisioning/in credential. Không tự chạy seeders hoặc `provision-db-role.php` chỉ vì đang kiểm tra backend.
 - Thay đổi cấu hình/route PHP cần lint các file liên quan. Đổi tài liệu/nhãn nhỏ không tự thêm test chỉ để so chuỗi; sửa UI admin kiểm bằng render và browser khi có thể.

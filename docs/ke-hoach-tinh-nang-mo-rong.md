@@ -1,6 +1,6 @@
 # Kế hoạch 8 tính năng mở rộng
 
-**Ngày lập:** 17/11/2026 · **Trạng thái:** chưa triển khai; phạm vi báo giá riêng (sheet "Ngoài phạm vi và đầu vào" của báo giá) · **Mốc khảo sát:** `main` tại `b0e6eb1`
+**Ngày lập:** 17/11/2026 · **Trạng thái (27/12/2026):** mục 6 Đăng nhập Google đã làm (PR #51, #55); các mục còn lại chưa có commit triển khai; phạm vi báo giá riêng (sheet "Ngoài phạm vi và đầu vào" của báo giá) · **Mốc khảo sát:** `main` tại `b0e6eb1`
 
 ## Context
 
@@ -24,7 +24,7 @@ Quyết định đã chốt với người dùng:
 | 4 | Email đơn hàng cho khách | Không | Không (`receiver_email` đã có) | 2 ngày | `feature/customer-order-emails` |
 | 7 | Tìm kiếm chịu lỗi gõ | Không (`pg_trgm` đã bật) | Không | 1,5–2 ngày | `feature/fuzzy-search` |
 | 8 | Sản phẩm thường mua cùng | Không | Bảng mới `product_recommendations` | 1,5 ngày | `feature/bought-together` |
-| 6 | Đăng nhập Google | **`laravel/socialite`, cần duyệt** | Không (bảng `user_oauth_accounts` đã có) | 2 ngày | `feature/google-login` |
+| 6 | Đăng nhập Google (**đã làm**, PR #51) | **`laravel/socialite`, cần duyệt** | Không (bảng `user_oauth_accounts` đã có) | 2 ngày | `feature/google-login` |
 | 3 | HSTS | Không | Không | 0,5 ngày, làm lúc deploy | `chore/enable-hsts` |
 | 2 | Giám sát lỗi | — | — | Hoãn | — |
 
