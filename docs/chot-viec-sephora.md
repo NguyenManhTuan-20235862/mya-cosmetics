@@ -5,7 +5,8 @@ Cập nhật 27/12/2026. Đây là phạm vi làm việc đã chốt để bắt
 Trạng thái chốt:
 - **Đã chốt:** danh sách module, quy tắc nghiệp vụ, những gì không làm, thứ tự ưu tiên.
 - **Chốt theo đề xuất PM, chủ shop đổi được:** D2 (Ưu đãi chỉ hiện mã đánh dấu công khai) và D4 (thứ tự ưu tiên ở mục 6).
-- **Còn chờ đầu vào:** D1 dữ liệu cốp, D3 nhà cung cấp chatbot, D5 Figma. Task phụ thuộc giữ ⛔ trong lịch.
+- **D1, D3 (chủ shop chốt 27/12/2026):** Xếp cốp và chatbot làm **sau cùng**, khi các module khác đã xong. Đến lúc đó Xếp cốp giữ nguyên giao diện, logic, nghiệp vụ như web hiện tại; chatbot chỉ tách thư mục riêng và dựng khung ban đầu.
+- **D5 (chủ shop chốt 27/12/2026):** Figma gửi theo từng giai đoạn. Task giao diện của màn nào chờ link Figma của màn đó.
 
 ## 1. Nguồn và cách dùng
 
@@ -21,7 +22,8 @@ Vì vậy:
 2. Web chỉ sửa nội dung trong allowlist `storeWebContentFields()`: sản phẩm (slug, mô tả, cách dùng, thành phần, `attributes`, `skin_types`, `is_featured`, xuất xứ, số công bố), biến thể (`compare_price`), thương hiệu, danh mục (ảnh, slug, thứ tự).
 3. Checkout không có thanh toán, điểm thưởng tắt, một mã giảm giá mỗi đơn. Không thêm package hay tích hợp khi chưa duyệt.
 4. **Xếp cốp và chatbot là chức năng cố định.** Giữ route `/xep-cop`; lối vào cả hai luôn có trên header desktop và thanh dưới mobile. Đây là tiêu chí nghiệm thu của mọi task giao diện.
-5. Giao diện làm lại theo Figma của chủ shop; mẫu bố cục Sephora chỉ dùng khi Figma chưa quy định.
+5. Giao diện làm lại theo Figma của chủ shop, gửi theo từng màn khi đến giai đoạn đó; mẫu bố cục Sephora chỉ dùng khi Figma chưa quy định.
+6. Làm lại giao diện chung (header, footer, thanh dưới mobile) không được làm mất hay hỏng Xếp cốp hiện tại.
 
 ## 3. Module áp dụng
 
@@ -102,19 +104,22 @@ Mỗi module ghi: Sephora có gì → Origin làm gì → quy tắc → nguồn 
 
 ## 4. Hai chức năng cố định
 
+Cả hai làm **sau cùng**, khi các module M1–M10 đã xong (D1, D3). Trước đó chỉ cần giữ chúng không bị hỏng.
+
 ### 4.1 Xếp cốp
+- **Đến lúc làm:** giữ nguyên giao diện, logic và nghiệp vụ như web hiện tại. Phần "mục tiêu" bên dưới là hướng nâng cấp, chỉ làm khi chủ shop yêu cầu thêm.
 - **Hiện trạng:** demo ở chế độ preview. Cấu hình mẫu S/M/L, ngăn, giá vỏ, tồn minh họa nằm trong `frontend/src/data/case-preview.ts`; giỏ demo lưu trong phiên trình duyệt.
 - **Mục tiêu:** chạy ở chế độ live.
   - Sản phẩm trong ngăn lấy từ API công khai; giá và tồn là số Store, lấy lại ở server khi thêm giỏ.
   - "Thêm cả bộ vào giỏ" gọi API giỏ có sẵn cho từng biến thể. Không có luồng đơn riêng, trình duyệt không gửi giá.
   - Thiếu hàng ở một món: báo rõ món nào, không thêm nửa bộ khi khách chưa đồng ý.
-- **Chờ D1:** vỏ cốp có là sản phẩm trong Store không. Nếu không, giá vỏ không vào được đơn Store và cần quyết định riêng. Shop gửi kích thước sản phẩm, kích thước cốp, giá vỏ (S1).
+- **Khi nâng cấp mới cần:** biết vỏ cốp có là sản phẩm trong Store không (nếu không, giá vỏ không vào được đơn Store), kích thước sản phẩm, kích thước cốp, giá vỏ (S1).
 - **Giữ nguyên:** route `/xep-cop`, `frontend/tools/check-case-draft.mjs`, `frontend/tools/check-case-builder.mjs`.
-- **Task:** X1, U3.
+- **Task:** X0 trong đợt này; X1, U3 để đợt sau.
 
 ### 4.2 Chatbot tìm kiếm (LLM)
-- **Đã chốt:** dùng LLM. Dữ liệu tư vấn do shop gửi; giai đoạn này chỉ dựng khung.
-- **Làm ngay (không cần dữ liệu shop):**
+- **Đã chốt:** dùng LLM. Dữ liệu tư vấn do shop gửi. Đến lúc làm (sau cùng) chỉ **tách thư mục riêng và dựng khung ban đầu** (task C0). Các bước dưới đây là thiết kế cho đợt làm thật sau đó.
+- **Đợt làm thật (sau C0, khi chủ shop yêu cầu):**
   1. Cờ cấu hình, mặc định tắt. Tắt thì nút vẫn hiện, khung chat báo "Sắp ra mắt".
   2. Endpoint server `POST /api/v1/chat`: giới hạn tần suất, giới hạn độ dài, trần chi phí ngày và phiên.
   3. Công cụ cho mô hình: tìm sản phẩm, đọc chi tiết, đọc giá và tồn từ API công khai. Mô hình không tự nêu giá hay tồn.
@@ -123,7 +128,7 @@ Mỗi module ghi: Sephora có gì → Origin làm gì → quy tắc → nguồn 
   6. Bộ kiểm bằng dữ liệu giả: không bịa sản phẩm, không nêu giá ngoài dữ liệu, từ chối ngoài phạm vi.
 - **Chờ D3:** nhà cung cấp mô hình (PM đề xuất Claude API, gọi từ backend, khóa trong `.env`), cách thêm SDK, trần chi phí.
 - **Chờ dữ liệu shop (S2–S4):** tri thức tư vấn, quy tắc từ chối y tế, giọng điệu, bộ câu hỏi nghiệm thu.
-- **Task:** C1, C2, U3, rồi C3, C4.
+- **Task:** C0 trong đợt này; C1–C4 để đợt sau.
 
 ## 5. Không làm trong đợt này
 
@@ -144,11 +149,10 @@ Mỗi module ghi: Sephora có gì → Origin làm gì → quy tắc → nguồn 
 
 1. M4 Tìm kiếm, M2 Thẻ sản phẩm, M1 Điều hướng (N1).
 2. M8 Khu vực giao (N3).
-3. Khung chatbot (C1, C2) khi có D3.
-4. M6 Ưu đãi (N2), Xếp cốp live (X1) khi có D1, S1.
-5. Giao diện theo Figma (U0–U4) khi có D5, kèm M3, M5, M9, M10.
-6. Chatbot dữ liệu thật (C3, C4) khi shop gửi dữ liệu.
-7. M7 Bộ sản phẩm khi Store sẵn sàng.
+3. M6 Ưu đãi (N2).
+4. Giao diện theo Figma (U0–U4), từng màn khi có link, kèm M3, M5, M9, M10.
+5. Sau cùng: Xếp cốp giữ như hiện tại (X0 kiểm lại sau đổi giao diện), chatbot tách thư mục và dựng khung (C0).
+6. Để đợt sau: Xếp cốp nâng cấp (X1), chatbot làm thật (C1–C4), M7 Bộ sản phẩm khi Store sẵn sàng.
 
 Model cho từng task, trạng thái và ngày xem trong [Lịch làm việc](lich-lam-viec-sephora.md).
 
@@ -166,3 +170,4 @@ Model cho từng task, trạng thái và ngày xem trong [Lịch làm việc](li
 | Ngày | Thay đổi |
 |---|---|
 | 27/12/2026 | Chốt phạm vi lần đầu; gộp từ bản đề xuất cùng ngày. D2, D4 chốt theo đề xuất PM |
+| 27/12/2026 | Chủ shop chốt D1, D3: Xếp cốp và chatbot làm sau cùng, Xếp cốp giữ như hiện tại, chatbot chỉ tách thư mục và dựng khung. D5: Figma gửi theo từng màn |
