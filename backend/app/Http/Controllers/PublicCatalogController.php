@@ -5,9 +5,13 @@ use Illuminate\Http\Request;
 use App\Services\StoreIntegration\StoreClient;
 use Illuminate\Validation\ValidationException;
 class PublicCatalogController {
-    private function cached(string $key,array $params,callable $read){if(StoreClient::enabled())return $read();return app(PublicContentCache::class)->remember('catalog',['endpoint'=>$key,'schema'=>3]+$params,$read);}
+    private function cached(string $key,array $params,callable $read){if(StoreClient::enabled())return $read();return app(PublicContentCache::class)->remember('catalog',['endpoint'=>$key,'schema'=>4]+$params,$read);}
     public function storefront(PublicCatalog $s){return response()->json(['data'=>$this->cached('storefront',[],fn()=>$s->storefront())]);}
-    public function navigation(PublicCatalog $s){return response()->json(['data'=>$this->cached('navigation',[],fn()=>$s->navigation())]);}
+    public function navigation(PublicCatalog $s){return response()->json(['data'=>$this->navigationData($s)]);}
+    private function navigationData(PublicCatalog $catalog): array
+    {
+        return $this->cached('navigation', [], fn () => $catalog->navigation());
+    }
     public function categories(PublicCatalog $s){return response()->json(['data'=>$this->cached('categories',[],fn()=>$s->categories())]);}
     public function brands(PublicCatalog $s){return response()->json(['data'=>$this->cached('brands',[],fn()=>$s->brands())]);}
     public function detail(PublicCatalog $s,string $slug){return response()->json(['data'=>$this->cached('detail',['slug'=>$slug],fn()=>$s->detail($slug))]);}
@@ -39,11 +43,18 @@ class PublicCatalogController {
             if (count($skinTypes) > 5) {
                 throw ValidationException::withMessages(['skin' => 'Chỉ chọn tối đa 5 loại da hợp lệ.']);
             }
-            $matched = $catalog->matchSkinTypes($skinTypes);
-            if (count($matched) !== count($skinTypes)) {
+            $normalize = static fn (?string $label): string => mb_convert_case(
+                preg_replace('/^[[:space:]]+|[[:space:]]+$/u', '', $label ?? ''),
+                MB_CASE_LOWER_SIMPLE,
+                'UTF-8',
+            );
+            $requested = array_map($normalize, $skinTypes);
+            $allowed = array_map($normalize, $this->navigationData($catalog)['skin_types']);
+            if (array_diff($requested, $allowed) !== []) {
                 throw ValidationException::withMessages(['skin' => 'Loại da đã chọn không hợp lệ.']);
             }
-            $filters['skin'] = array_values(array_unique($matched));
+            $filters['skin'] = array_values(array_unique($requested));
+            sort($filters['skin'], SORT_STRING);
         }
 
         $read = fn () => $catalog->products($filters);

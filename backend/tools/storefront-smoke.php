@@ -37,6 +37,7 @@ try{
     config(['shop.catalog_new_badge_days' => 7, 'shop.catalog_budgets' => [150000, 800000]]);
     $oilySkin = 'Da dầu '.$suffix;
     $combinationSkin = 'Da hỗn hợp, thiên dầu '.$suffix;
+    $outOfStockSkin = 'Da thường '.$suffix;
     $hiddenSkin = 'Da ẩn '.$suffix;
     $p->update(['attributes' => [
         'limited_edition' => true, 'online_only' => true, 'other_flag' => false, 'finish' => 'Matte',
@@ -63,7 +64,7 @@ try{
             'slug' => "suggest-product-$index-$suffix",
             'is_active' => $index !== 6,
             'is_featured' => $index === 0,
-            'attributes' => ['limited_edition' => 'true', 'online_only' => 1],
+            'attributes' => ['limited_edition' => 'true', 'online_only' => 'true'],
         ]);
         $createdAt = $index < 2 ? $fixtureTime->copy()->subDays(10 - $index) : $fixtureTime;
         $product->forceFill(['created_at' => $createdAt])->save();
@@ -80,7 +81,8 @@ try{
         $suggestionProducts[] = $product;
     }
     $suggestionProducts[0]->update(['skin_types' => [mb_strtolower($oilySkin), $combinationSkin]]);
-    $suggestionProducts[5]->update(['skin_types' => [$hiddenSkin]]);
+    $suggestionProducts[5]->update(['skin_types' => [$outOfStockSkin]]);
+    $suggestionProducts[6]->update(['skin_types' => [$hiddenSkin]]);
     $expensiveVariant = $suggestionProducts[0]->variants()->create([
         'sku' => "SUGGEST-HIGH-$suffix", 'name' => 'Large', 'is_active' => true, 'price' => 160000,
     ]);
@@ -100,7 +102,7 @@ try{
     check(array_column($newest, 'id') === [...$newestFirst, $suggestionProducts[1]->id, $suggestionProducts[0]->id], 'Newest ordering or ID tie-break failed');
     $featured = $list('featured');
     check($featured[0]['id'] === $suggestionProducts[0]->id && $featured === $list('default'), 'Featured ordering changed the default');
-    check($featured[0]['badges'] === [], 'Old product or non-boolean attributes generated badges');
+    check($featured[0]['badges'] === [], 'Old product or string true generated badges');
 
     $suggest = fn (string $q) => $controller->suggest(req(['q' => $q]), $catalog);
     $response = $suggest($term);
@@ -122,15 +124,18 @@ try{
     check($navigation['budgets'] === [150000, 800000], 'Navigation did not return configured budgets');
     $fixtureSkinTypes = array_values(array_filter($navigation['skin_types'], fn ($label) => str_contains($label, $suffix)));
     sort($fixtureSkinTypes);
-    $expectedSkinTypes = [$oilySkin, $combinationSkin];
+    $expectedSkinTypes = [$oilySkin, $combinationSkin, $outOfStockSkin];
     sort($expectedSkinTypes);
-    check($fixtureSkinTypes === $expectedSkinTypes, 'Navigation did not normalize tags or excluded a sellable tag');
+    check($fixtureSkinTypes === $expectedSkinTypes, 'Navigation did not normalize tags or use public availability');
     $withSkin = fn (string $skin) => $controller->products(req(['skin' => $skin]), $catalog)->getData(true)['data'];
     $oilyIds = array_column($withSkin('  '.mb_strtoupper($oilySkin).'  '), 'id');
     check(count($oilyIds) === 2 && in_array($p->id, $oilyIds, true)
         && in_array($suggestionProducts[0]->id, $oilyIds, true), 'Skin filter did not match both case variants');
     check(array_column($withSkin('"'.$combinationSkin.'"'), 'id') === [$suggestionProducts[0]->id], 'CSV-quoted skin tag did not match');
     check(array_column($withSkin('"'.$combinationSkin.'",'.$oilySkin), 'id') === $oilyIds, 'Skin filter did not match any selected tag');
+    $outOfStock = $withSkin($outOfStockSkin);
+    check(array_column($outOfStock, 'id') === [$suggestionProducts[5]->id]
+        && $outOfStock[0]['variants'][0]['stock_status'] === 'out', 'Skin filter excluded an out-of-stock product');
     reject(fn () => $withSkin('Unknown '.$suffix));
     reject(fn () => $withSkin($hiddenSkin));
     reject(fn () => $withSkin(implode(',', array_fill(0, 6, $oilySkin))));

@@ -177,28 +177,11 @@ class PublicCatalog {
         $threshold=StoreClient::enabled()?0:app(SettingsService::class)->read()['low_stock_threshold'];
         return $this->load($this->available()->whereHas('variants',fn($v)=>$v->whereIn('product_variants.id',$ids)),false)->get()->filter(fn($p)=>$p->variants->isNotEmpty())->map(fn($p)=>$this->product($p,false,$threshold))->values()->all();
     }
-    private function sellableSkinTags(): Builder
-    {
-        $match = $this->variantFilter(['stock' => 'in'], null, StoreClient::enabled());
-
-        return $this->available()->whereHas('variants', $match)
-            ->crossJoin(DB::raw('LATERAL unnest(products.skin_types) AS skin_tag(value)'))
-            ->whereRaw(self::SKIN_LABEL." <> ''");
-    }
-
-    public function matchSkinTypes(array $values): array
-    {
-        $placeholders = implode(', ', array_fill(0, count($values), '?'));
-
-        return DB::query()->fromRaw("unnest(ARRAY[$placeholders]::text[]) AS skin_tag(value)", $values)
-            ->whereIn(DB::raw(self::SKIN_KEY), $this->sellableSkinTags()->selectRaw(self::SKIN_KEY))
-            ->selectRaw(self::SKIN_KEY.' AS normalized')
-            ->orderBy('normalized')->pluck('normalized')->all();
-    }
-
     public function navigation(): array
     {
-        $skinTypes = $this->sellableSkinTags()
+        $skinTypes = $this->available()
+            ->crossJoin(DB::raw('LATERAL unnest(products.skin_types) AS skin_tag(value)'))
+            ->whereRaw(self::SKIN_LABEL." <> ''")
             ->selectRaw(self::SKIN_KEY.' AS normalized, min('.self::SKIN_LABEL.' COLLATE "C") AS label')
             ->groupBy('normalized')->orderBy('normalized')->pluck('label')->all();
 
