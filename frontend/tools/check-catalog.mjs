@@ -72,19 +72,29 @@ assert.equal(list.filterCatalog([{ ...data.products[0], variants: [{ ...data.pro
 console.log('Catalog/detail checks passed: search, same-SKU filters, variant selection, gallery, unknown stock and URL state.');
 
 // Exercise the selection and fetch behavior without browser or backend requests.
-function mountDeliveryArea(source, stored, responses = []) {
+function mountDeliveryArea(source, stored, responses = [], supportsObserver = true) {
   const storage = new Map(stored);
   const state = [];
   const refs = [];
+  const mountEffects = [];
+  const area = { focus() {} };
   let stateIndex = 0;
   let refIndex = 0;
-  let mountEffect;
+  let mounted = false;
   let requests = 0;
+  let onIntersection;
+  let disconnects = 0;
+  class Observer {
+    constructor(callback) { onIntersection = callback; }
+    observe(target) { assert.equal(target, area); }
+    disconnect() { disconnects++; }
+  }
   const element = (type, props) => ({ type, props });
   const { DeliveryArea } = load('components/features/products/delivery-area.tsx', {
     react: {
       useId: () => 'delivery',
-      useEffect: effect => { mountEffect ??= effect; },
+      useCallback: callback => callback,
+      useEffect: effect => { if (!mounted) mountEffects.push(effect); },
       useRef(initial) { return refs[refIndex++] ??= { current: initial }; },
       useState(initial) {
         const index = stateIndex++;
@@ -100,22 +110,36 @@ function mountDeliveryArea(source, stored, responses = []) {
       if (response instanceof Error) throw response;
       return { data: response };
     } },
-  }, { window: { localStorage: {
-    getItem: key => storage.get(key),
-    setItem: (key, value) => storage.set(key, value),
-    removeItem: key => storage.delete(key),
-  } } });
+  }, {
+    IntersectionObserver: supportsObserver ? Observer : undefined,
+    window: { localStorage: {
+      getItem: key => storage.get(key),
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: key => storage.delete(key),
+    } },
+  });
   function render() {
     stateIndex = 0;
     refIndex = 0;
-    const [label, select, result, retry] = DeliveryArea({ source }).props.children;
+    const { props } = DeliveryArea({ source });
+    props.ref.current = area;
+    const [label, select, result, retry] = props.children;
     assert.equal(label.props.htmlFor, select.props.id);
     assert.equal(result.props['aria-live'], 'polite');
     return { select: select.props, result: result.props.children, retry };
   }
   render();
-  mountEffect();
-  return { render, storage, requests: () => requests };
+  assert.equal(requests, 0, 'Render must not start a request');
+  mounted = true;
+  mountEffects.forEach(effect => effect());
+  return {
+    render,
+    storage,
+    requests: () => requests,
+    observing: () => Boolean(onIntersection),
+    intersect: isIntersecting => onIntersection([{ isIntersecting }]),
+    disconnects: () => disconnects,
+  };
 }
 
 const previewAreaKey = 'mya.delivery-area.preview.v1';
@@ -123,25 +147,33 @@ const liveAreaKey = 'mya.delivery-area.live.v1';
 const savedAreas = [[previewAreaKey, 'Hà Nội'], [liveAreaKey, 'Tỉnh cũ']];
 const previewArea = mountDeliveryArea('preview', savedAreas);
 const previewPicker = previewArea.render();
-previewPicker.select.onFocus();
 assert.match(previewPicker.result, /^Giao được tới Hà Nội\./);
+assert.equal(previewPicker.select.disabled, false);
+assert.equal(previewArea.observing(), false);
 assert.equal(previewArea.requests(), 0);
 
 const liveArea = mountDeliveryArea('live', savedAreas, [new Error('Offline'), { enabled: true, provinces: [['test', 'Đà Nẵng']], wards: [['ward', 'test', 'Phường thử']] }]);
 const unopenedPicker = liveArea.render();
 assert.equal(unopenedPicker.select.value, 'Tỉnh cũ');
-assert.equal(unopenedPicker.result, '');
+assert.equal(unopenedPicker.select.disabled, true);
+assert.match(unopenedPicker.result, /Đang tải/);
+liveArea.intersect(false);
 assert.equal(liveArea.requests(), 0);
-unopenedPicker.select.onFocus();
-unopenedPicker.select.onClick();
+liveArea.intersect(true);
 assert.equal(liveArea.requests(), 1);
+assert.equal(liveArea.disconnects(), 1);
+assert.equal(liveArea.render().select.disabled, true);
 assert.match(liveArea.render().result, /Đang tải/);
 await setImmediate();
 const failedPicker = liveArea.render();
 assert.match(failedPicker.result, /Chưa tải được danh sách khu vực/);
+assert.equal(failedPicker.select.disabled, true);
+liveArea.intersect(true);
+assert.equal(liveArea.requests(), 1);
 failedPicker.retry.props.onClick();
 await setImmediate();
 const readyPicker = liveArea.render();
+assert.equal(readyPicker.select.disabled, false);
 assert.match(readyPicker.result, /Chưa giao tới khu vực này/);
 assert.deepEqual(Array.from(readyPicker.select.children[2], option => option.props.value), ['Đà Nẵng']);
 readyPicker.select.onChange({ target: { value: 'Đà Nẵng' } });
@@ -149,11 +181,16 @@ assert.match(liveArea.render().result, /^Giao được tới Đà Nẵng\./);
 assert.equal(liveArea.storage.get(liveAreaKey), 'Đà Nẵng');
 assert.equal(liveArea.storage.get(previewAreaKey), 'Hà Nội');
 
-const fallbackArea = mountDeliveryArea('live', [[liveAreaKey, 'Đà Nẵng']], [{ enabled: false }]);
-fallbackArea.render().select.onClick();
+const returningArea = mountDeliveryArea('live', [[liveAreaKey, 'Đà Nẵng']], [{ enabled: true, provinces: [['test', 'Đà Nẵng']] }]);
+returningArea.intersect(true);
+await setImmediate();
+assert.match(returningArea.render().result, /^Giao được tới Đà Nẵng\./);
+
+const fallbackArea = mountDeliveryArea('live', [[liveAreaKey, 'Đà Nẵng']], [{ enabled: false }], false);
+assert.equal(fallbackArea.requests(), 1);
 await setImmediate();
 assert.match(fallbackArea.render().result, /^Giao được tới Đà Nẵng\./);
-console.log('Delivery area checks passed: preview, deferred live load, retry, obsolete selection, province-only options and mode-specific storage.');
+console.log('Delivery area checks passed: preview, viewport load, disabled picker, retry, saved selection, province-only options and observer fallback.');
 
 // Cart persistence and authoritative preview catalog calculations.
 const cart = load('lib/cart.ts');

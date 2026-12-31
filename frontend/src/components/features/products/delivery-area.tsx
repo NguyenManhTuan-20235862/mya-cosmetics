@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { vietnamProvinces } from '@/data/vietnam-provinces';
 import { api } from '@/lib/api';
 import type { HomepageData } from '@/types/catalog';
@@ -10,7 +10,7 @@ type ProvinceList = { status: 'idle' | 'loading' | 'error' } | { status: 'ready'
 
 export function DeliveryArea({ source }: { source: HomepageData['source'] }) {
   const id = useId();
-  const select = useRef<HTMLSelectElement>(null);
+  const area = useRef<HTMLDivElement>(null);
   const loading = useRef(false);
   const storageKey = `mya.delivery-area.${source}.v1`;
   const [province, setProvince] = useState('');
@@ -26,8 +26,8 @@ export function DeliveryArea({ source }: { source: HomepageData['source'] }) {
     }
   }, [storageKey]);
 
-  async function loadAreas() {
-    if (source !== 'live' || loading.current || areas.status === 'ready') return;
+  const loadAreas = useCallback(async () => {
+    if (loading.current) return;
     loading.current = true;
     setAreas({ status: 'loading' });
     try {
@@ -38,11 +38,28 @@ export function DeliveryArea({ source }: { source: HomepageData['source'] }) {
     } finally {
       loading.current = false;
     }
-  }
+  }, []);
 
-  function openAreas() {
-    if (areas.status === 'idle') void loadAreas();
-  }
+  useEffect(() => {
+    if (source !== 'live' || !area.current) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      void loadAreas();
+      return;
+    }
+
+    let observing = true;
+    const observer = new IntersectionObserver(entries => {
+      if (!observing || !entries.some(entry => entry.isIntersecting)) return;
+      stopObserving();
+      void loadAreas();
+    });
+    function stopObserving() {
+      observing = false;
+      observer.disconnect();
+    }
+    observer.observe(area.current);
+    return () => { if (observing) stopObserving(); };
+  }, [source, loadAreas]);
 
   function saveProvince(value: string) {
     setProvince(value);
@@ -57,22 +74,20 @@ export function DeliveryArea({ source }: { source: HomepageData['source'] }) {
   const names = areas.status === 'ready' ? areas.names : [];
   const available = names.includes(province);
   let message = '';
-  if (areas.status === 'loading') message = 'Đang tải danh sách khu vực…';
+  if (areas.status === 'idle' || areas.status === 'loading') message = 'Đang tải danh sách khu vực…';
   else if (areas.status === 'error') message = 'Chưa tải được danh sách khu vực';
   else if (areas.status === 'ready' && province) message = available
     ? `Giao được tới ${province}. Hình thức và phí giao chọn ở bước đặt hàng.`
     : 'Chưa giao tới khu vực này. Vui lòng chọn lại tỉnh hoặc thành phố.';
   else if (areas.status === 'ready' && names.length === 0) message = 'Danh sách khu vực hiện đang trống.';
 
-  return <div className="detail-delivery-area">
+  return <div ref={area} tabIndex={-1} className="detail-delivery-area">
     <label htmlFor={id}>Khu vực giao hàng</label>
     <select
-      ref={select}
       id={id}
       value={province}
+      disabled={areas.status !== 'ready'}
       aria-describedby={`${id}-result`}
-      onFocus={openAreas}
-      onClick={openAreas}
       onChange={event => saveProvince(event.target.value)}
     >
       <option value="">Chọn tỉnh hoặc thành phố</option>
@@ -81,7 +96,7 @@ export function DeliveryArea({ source }: { source: HomepageData['source'] }) {
     </select>
     <p id={`${id}-result`} aria-live="polite">{message}</p>
     {areas.status === 'error' && <button type="button" className="detail-review-link detail-review-write" onClick={() => {
-      select.current?.focus();
+      area.current?.focus();
       void loadAreas();
     }}>Thử lại</button>}
   </div>;
