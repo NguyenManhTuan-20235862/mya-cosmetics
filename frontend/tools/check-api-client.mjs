@@ -31,10 +31,16 @@ function loadCheckout(file, dependencies, globals={}) {
   return exports;
 }
 function memoryStorage(initial=null) {
-  let value=initial;
-  return {getItem:()=>value,setItem:(_key,next)=>{value=next;},removeItem:()=>{value=null;}};
+  const values = new Map();
+  if (initial !== null) values.set(pendingKey, initial);
+  return {
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: key => values.delete(key),
+  };
 }
 const pendingKey='mya.checkout.pending.v1';
+const loadSavedCoupon = sessionStorage => loadCheckout('src/lib/saved-coupon.ts', {}, { sessionStorage });
 const originalKey='a0000000-0000-4000-8000-000000000001';
 const nextKey='a0000000-0000-4000-8000-000000000002';
 const savedOrder={id:'original-order'};
@@ -93,7 +99,7 @@ const product=homepagePreview.products[0];
 const variant=product.variants.find(row=>row.is_active && ['in','low'].includes(row.stock_status));
 assert(variant);
 const jsx=(type,props)=>({type,props});
-function checkoutHarness(storage,request,{emptyCart=false,refreshFails=false}={}) {
+function checkoutHarness(storage,request,{emptyCart=false,refreshFails=false,account={}}={}) {
   const slots=[];let cursor=0;let effects=[];let dirty=false;let tree;
   const same=(a,b)=>a && b && a.length===b.length && a.every((value,index)=>Object.is(value,b[index]));
   const hooks={
@@ -107,14 +113,69 @@ function checkoutHarness(storage,request,{emptyCart=false,refreshFails=false}={}
   const service=loadCheckout('src/services/checkout.ts',{'@/lib/api':{api:request,ApiError:ApiFailure}},{crypto:{randomUUID:()=>originalKey}});
   const {CheckoutForm}=loadCheckout('src/components/features/checkout/checkout-form.tsx',{
     'react':hooks,'react/jsx-runtime':{jsx,jsxs:jsx},'@/styles/checkout.css':{},'@/data/vietnam-provinces':loadCheckout('src/data/vietnam-provinces.ts',{}),'next/link':{default:'link',__esModule:true},
-    'next/navigation':{useRouter:()=>router},'../cart/cart-context':{useCart:()=>cart},'../account/account-context':{useAccountPreview:()=>({demo:false,addresses:[]})},
+    'next/navigation':{useRouter:()=>router},'../cart/cart-context':{useCart:()=>cart},'../account/account-context':{useAccountPreview:()=>({demo:false,addresses:[],...account})},
     '@/lib/cart':cartModule,'@/lib/checkout':checkoutModule,'@/lib/catalog':{formatPrice:value=>String(value)},'./order-items':{OrderItems:'order-items'},
     '@/lib/api':{api:request,ApiError:ApiFailure},'@/types/storefront':{displayLines:()=>[]},'@/services/checkout':service,
+    '@/lib/saved-coupon':loadSavedCoupon(storage),
   },{sessionStorage:storage});
   function render(){let rounds=0;do{dirty=false;cursor=0;tree=CheckoutForm();const pending=effects;effects=[];pending.forEach(effect=>effect());assert(++rounds<10,'Unstable checkout render');}while(dirty);return tree;}
   function find(predicate,node){if(arguments.length===1)node=tree;if(!node || typeof node!=='object')return null;if(Array.isArray(node))return node.map(item=>find(predicate,item)).find(Boolean);if(predicate(node))return node;return find(predicate,node.props?.children);}
   return {render,find,redirects,async settle(){await new Promise(resolve=>setImmediate(resolve));render();},async submit(){await find(node=>node.type==='form').props.onSubmit({preventDefault(){}});render();},field(name,value){find(node=>node.props?.name===name).props.onChange({target:{value}});render();}};
 }
+
+// Coupon persistence and checkout wait for the authenticated account without requesting a quote.
+const couponStorage = memoryStorage();
+const coupons = loadSavedCoupon(couponStorage);
+assert.equal(coupons.readSavedCoupon(), null);
+assert.equal(coupons.saveCoupon('TEST10'), true);
+assert.equal(coupons.saveCoupon('TEST15'), true);
+const unavailableCoupons = loadCheckout('src/lib/saved-coupon.ts', {});
+assert.equal(unavailableCoupons.readSavedCoupon(), null);
+assert.equal(unavailableCoupons.saveCoupon('TEST10'), false);
+assert.doesNotThrow(() => unavailableCoupons.clearSavedCoupon());
+
+const couponAccount = { ready: false, user: null };
+const couponRequests = [];
+const couponUi = checkoutHarness(couponStorage, async path => {
+  couponRequests.push(path);
+  return { data: { enabled: false } };
+}, { account: couponAccount });
+const couponInput = () => couponUi.find(node => node.props?.id === 'coupon');
+couponUi.render();
+assert.ok(!couponInput());
+couponAccount.ready = true;
+couponUi.render();
+assert.ok(!couponInput());
+couponAccount.user = { id: 'test-customer' };
+couponUi.render();
+assert.equal(couponInput().props.value, 'TEST15');
+couponInput().props.onChange({ target: { value: 'MANUAL' } });
+couponAccount.ready = false;
+couponUi.render();
+couponAccount.ready = true;
+couponUi.render();
+assert.equal(couponInput().props.value, 'MANUAL');
+couponInput().props.onChange({ target: { value: '' } });
+await couponUi.settle();
+assert.equal(couponInput().props.value, '');
+assert.deepEqual(couponRequests, ['checkout/areas']);
+
+const offerRequests = [];
+const offerEnv = { STOREFRONT_MODE: 'preview' };
+const { getPublicOffers } = loadCheckout('src/services/offers.ts', {
+  'server-only': {},
+  react: { cache: fn => fn },
+  '@/lib/server-api': { serverApi: async path => {
+    offerRequests.push(path);
+    return { data: [], meta: { requires_account: true, requires_verified_email: false } };
+  } },
+}, { process: { env: offerEnv } });
+assert.equal(await getPublicOffers(), null);
+assert.deepEqual(offerRequests, []);
+offerEnv.STOREFRONT_MODE = 'live';
+assert.equal((await getPublicOffers()).data.length, 0);
+assert.deepEqual(offerRequests, ['offers']);
+console.log('Đạt kiểm tra lưu một mã, lỗi storage, điền mã sau đăng nhập, giữ mã nhập tay và API ưu đãi theo chế độ.');
 
 // Regression: timeout, edit address, re-quote, POST races old commit => original order.
 const uiStorage=memoryStorage();const uiCalls=[];let uiPosts=0;let uiCommitted=false;
@@ -156,14 +217,18 @@ assert.equal(ui.find(node=>node.type==='form').props['aria-busy'],true,'Keep che
 // keeps the recovery action available even when there is no form to submit.
 let reloadReady=false;
 const reloadStorage=memoryStorage(JSON.stringify({key:originalKey,fingerprint:'legacy'}));
+const reloadedCoupon = loadSavedCoupon(reloadStorage);
+assert.equal(reloadedCoupon.saveCoupon('TEST10'), true);
 const reloadUi=checkoutHarness(reloadStorage,async()=>{if(!reloadReady)throw new ApiFailure(404,'Not committed yet');return {data:savedOrder};},{emptyCart:true});
 reloadUi.render();await reloadUi.settle();
 assert.equal(checkoutService.pendingCheckoutKey(reloadStorage),originalKey);
+assert.equal(reloadedCoupon.readSavedCoupon(), 'TEST10');
 const recoveryButton=reloadUi.find(node=>node.type==='button' && node.props.children==='Kiểm tra kết quả đơn trước');
 assert(recoveryButton && !recoveryButton.props.disabled);
 reloadReady=true;await recoveryButton.props.onClick();await reloadUi.settle();
 assert.equal(reloadUi.redirects.at(-1),'/dat-hang-thanh-cong?order=original-order');
 assert.equal(reloadStorage.getItem(pendingKey),null);
+assert.equal(reloadedCoupon.readSavedCoupon(), null);
 console.log('PASS: checkout timeout + receiver edit preserves key; delayed 404/409 recovers original order; reload/empty cart, legacy key, storage/network and cart-refresh failures are safe');
 
 // Render the real review components with HTTP/hook doubles; React performs text escaping.

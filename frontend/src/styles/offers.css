@@ -1,0 +1,41 @@
+@layer shop-content {
+  .offers-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    gap: 20px;
+  }
+
+  .offer-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 24px;
+    border: 1px solid var(--line);
+    background: #f8f2f1;
+  }
+
+  .offer-code {
+    display: block;
+    max-width: 100%;
+    padding: 5px 10px;
+    background: white;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
+
+  .offer-terms {
+    padding-inline-start: 20px;
+    list-style: disc;
+    line-height: 1.7;
+  }
+
+  .offer-action {
+    margin-top: auto;
+  }
+
+  .offer-notice:not(:empty) {
+    margin-top: 8px;
+  }
+}
