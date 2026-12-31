@@ -5,7 +5,7 @@ use Illuminate\Http\Request;
 use App\Services\StoreIntegration\StoreClient;
 use Illuminate\Validation\ValidationException;
 class PublicCatalogController {
-    private function cached(string $key,array $params,callable $read){if(StoreClient::enabled())return $read();return app(PublicContentCache::class)->remember('catalog',['endpoint'=>$key,'schema'=>2]+$params,$read);}
+    private function cached(string $key,array $params,callable $read){if(StoreClient::enabled())return $read();return app(PublicContentCache::class)->remember('catalog',['endpoint'=>$key,'schema'=>3]+$params,$read);}
     public function storefront(PublicCatalog $s){return response()->json(['data'=>$this->cached('storefront',[],fn()=>$s->storefront())]);}
     public function navigation(PublicCatalog $s){return response()->json(['data'=>$this->cached('navigation',[],fn()=>$s->navigation())]);}
     public function categories(PublicCatalog $s){return response()->json(['data'=>$this->cached('categories',[],fn()=>$s->categories())]);}
@@ -17,11 +17,13 @@ class PublicCatalogController {
             'q' => 'sometimes|string|max:120',
             'category' => 'sometimes|string|max:280',
             'brand' => ['sometimes', 'string', 'regex:/^\d+(,\d+){0,19}$/'],
+            // Five 80-character tags, allowing CSV quotes and doubled quote characters.
+            'skin' => ['sometimes', 'required', 'string', 'max:820', 'regex:/^[^\x00]+$/u'],
             'min' => 'sometimes|integer|min:0|max:999999999999',
             'max' => 'sometimes|integer|min:0|max:999999999999',
             'sale' => 'sometimes|in:0,1',
             'stock' => 'sometimes|in:in,out',
-            'sort' => 'sometimes|in:default,price-asc,price-desc',
+            'sort' => 'sometimes|in:default,price-asc,price-desc,newest,featured',
             'page' => 'sometimes|integer|min:1|max:100000',
             'per_page' => 'sometimes|integer|min:1|max:48',
         ]);
@@ -32,6 +34,18 @@ class PublicCatalogController {
             ]);
         }
 
+        if (isset($filters['skin'])) {
+            $skinTypes = str_getcsv($filters['skin'], ',', '"', '');
+            if (count($skinTypes) > 5) {
+                throw ValidationException::withMessages(['skin' => 'Chỉ chọn tối đa 5 loại da hợp lệ.']);
+            }
+            $matched = $catalog->matchSkinTypes($skinTypes);
+            if (count($matched) !== count($skinTypes)) {
+                throw ValidationException::withMessages(['skin' => 'Loại da đã chọn không hợp lệ.']);
+            }
+            $filters['skin'] = array_values(array_unique($matched));
+        }
+
         $read = fn () => $catalog->products($filters);
         // Free-text searches are rarely repeated within the cache TTL; caching each one only lets
         // arbitrary queries fill Redis. Searches read the trigram-indexed tables directly.
@@ -40,6 +54,13 @@ class PublicCatalogController {
         }
 
         return response()->json($this->cached('products', $filters, $read));
+    }
+    public function suggest(Request $request, PublicCatalog $catalog)
+    {
+        $query = $request->validate(['q' => ['required', 'string', 'min:1', 'max:120', 'regex:/^[^\x00]+$/u']]);
+
+        return response()->json(['data' => $catalog->suggest($query['q'])])
+            ->header('Cache-Control', 'no-store, private');
     }
     public function hydrate(Request $r,PublicCatalog $s){$d=$r->validate(['ids'=>'present|array|max:100','ids.*'=>'required|uuid']);return response()->json(['data'=>$s->hydrate($d['ids'])]);}
 }

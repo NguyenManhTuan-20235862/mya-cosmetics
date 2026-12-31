@@ -55,6 +55,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/navigation', [\App\Http\Controllers\PublicCatalogController::class, 'navigation']);
         Route::get('/categories', [\App\Http\Controllers\PublicCatalogController::class, 'categories']);
         Route::get('/brands', [\App\Http\Controllers\PublicCatalogController::class, 'brands']);
+        Route::get('/search/suggest', [\App\Http\Controllers\PublicCatalogController::class, 'suggest']);
         Route::get('/products', [\App\Http\Controllers\PublicCatalogController::class, 'products']);
         Route::get('/products/{slug}', [\App\Http\Controllers\PublicCatalogController::class, 'detail']);
         Route::post('/catalog/hydrate', [\App\Http\Controllers\PublicCatalogController::class, 'hydrate']);
