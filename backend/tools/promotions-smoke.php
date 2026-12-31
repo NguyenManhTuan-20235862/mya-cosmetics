@@ -82,7 +82,8 @@ try{
     $listed = $fixtures();
     promotionCheck(array_column($listed, 'code') === [$ending->code, $open->code], 'Lọc hoặc sắp xếp mã công khai sai.');
     promotionCheck($listed[0]['value'] === '12.50' && $listed[0]['ends_at'] === $ending->refresh()->ends_at->toISOString() && $listed[1]['ends_at'] === null, 'Sai mức giảm hoặc hạn dùng.');
-    $coupons->save($admin,array_replace($couponData,['usage_limit'=>2, 'is_public'=>true]),$coupon);
+    $coupons->save($admin, array_replace($couponData, ['usage_limit' => 2]), $coupon);
+    promotionCheck($coupon->refresh()->is_public === true && $coupon->usage_limit === 2, 'Tăng hạn mức khi thiếu is_public phải giữ mã công khai.');
     if (\Illuminate\Support\Facades\Schema::hasTable('store_coupon_holds')) {
         $originId = (string) Str::uuid();
         $hash = hash('sha256', "offers-$suffix");

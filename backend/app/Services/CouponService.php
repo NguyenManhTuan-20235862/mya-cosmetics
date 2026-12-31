@@ -18,7 +18,10 @@ class CouponService
                 'usage_limit' => 'nullable|integer|min:1|max:2147483647', 'per_user_limit' => 'required|integer|min:1|max:2147483647',
                 'starts_at' => 'nullable|date', 'ends_at' => 'nullable|date', 'is_active' => 'required|boolean',
                 'is_public' => 'boolean',
-            ])->validate() + ['is_public' => false];
+            ])->validate();
+            if (!$row->exists) {
+                $data['is_public'] ??= false;
+            }
             if (filled($data['starts_at'] ?? null) && filled($data['ends_at'] ?? null) && \Carbon\Carbon::parse($data['ends_at'])->lt(\Carbon\Carbon::parse($data['starts_at']))) { $this->fail('Kết thúc không được trước bắt đầu.'); }
             if (($data['type'] === 'percent' && (float) $data['value'] > 100) ||
                 ($data['type'] === 'fixed' && !preg_match('/^\d+(?:\.0{1,2})?$/D', (string) $data['value']))) { $this->fail('Phần trăm tối đa 100; giảm cố định phải là VND nguyên.'); }
