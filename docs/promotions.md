@@ -8,6 +8,16 @@ Cập nhật hướng dẫn 14/10/2026. Coupon bật, điểm/thưởng review t
 | Lượt coupon | http://localhost:8080/admin/coupon-usages | Admin, chỉ đọc |
 | Đánh giá | http://localhost:8080/admin/reviews | Staff/admin duyệt/ẩn/phản hồi |
 
+## Mã công khai trên trang Ưu đãi
+
+Trong **Mã giảm giá**, admin bật **Hiện trên trang Ưu đãi** để giới thiệu mã. Cột **Công khai** cho biết lựa chọn này. Mã mới và mã có trước migration đều mặc định ẩn. Admin có thể đổi lựa chọn kể cả sau khi mã đã được dùng. Khách vẫn có thể nhập mã riêng tư nếu đủ điều kiện.
+
+`GET /api/v1/offers` không cần phiên, trả tối đa 50 mã công khai đang bật, đã bắt đầu và chưa hết hạn (tính cả hai mốc, bỏ qua mốc trống). Mã có hạn mức tổng chỉ hiện khi số lượt đã dùng cộng số lượt Store đang giữ (`HELD`, nếu có bảng `store_coupon_holds`) còn thấp hơn hạn mức. Mã sắp theo hạn gần nhất, mã không có hạn ở cuối, cùng hạn sắp theo ID tăng dần. Khi `shop.coupons_enabled` tắt, `data` rỗng.
+
+Phản hồi có thể được lưu công khai 30 giây. Danh sách không kiểm lượt riêng của khách hoặc giá trị giỏ. Checkout vẫn gọi `CouponService::quote` để kiểm tra và tính giảm.
+
+Áp dụng migration `2026_12_25_000100_add_is_public_to_coupons` trước khi chạy backend mới. Khi quay lại bản cũ, có thể giữ cột để bảo toàn lựa chọn công khai. Nếu cần chạy `down()`, sao lưu lựa chọn trước vì thao tác này xóa cột.
+
 ## Coupon trong đơn
 
 1. Admin tạo mã ở Coupon: phần trăm (tối đa 100, 2 số lẻ) hoặc VND cố định nguyên, ngưỡng đơn/trần giảm, ngày bắt đầu/kết thúc tùy chọn, hạn mức tổng và từng tài khoản. Mã không phân biệt hoa thường, được chuẩn hóa chữ hoa; không nhập used_count.
@@ -15,7 +25,7 @@ Cập nhật hướng dẫn 14/10/2026. Coupon bật, điểm/thưởng review t
 3. Đơn Mới chỉ kiểm điều kiện và tính giảm, **không giữ lượt hoặc trừ kho**. Không cộng giảm tay với coupon. Tiền giảm tính bằng số nguyên/basis points, làm tròn xuống VND, áp trần và không vượt tiền hàng.
 4. Xác nhận khóa đơn → khóa coupon → kiểm lại khách/lượt/thời gian/ngưỡng/số giảm → usage/counter/kho/history/audit cùng transaction. Hết lượt, giảm thay đổi hoặc thiếu hàng thì rollback toàn bộ; đơn vẫn Mới, không tiêu lượt dở dang.
 5. Mã không còn hợp lệ: staff hủy đơn Mới rồi tạo lại, hoặc admin dùng Điều chỉnh đơn mới để bỏ/đổi mã, xem tổng trước khi lưu. Giá SKU cũ vẫn snapshot; không tự đổi tổng đơn khi xác nhận.
-6. Hủy Mới không hoàn lượt vì chưa tiêu. Hủy/hoàn **sau xác nhận giữ usage/used_count**, kể cả kho được hoàn. Mã đã có usage khóa điều kiện giá và hạn mức từng khách; chỉ ngừng hoặc tăng hạn mức tổng, không giảm/đặt lại counter/xóa usage.
+6. Hủy Mới không hoàn lượt vì chưa tiêu. Hủy/hoàn **sau xác nhận giữ usage/used_count**, kể cả kho được hoàn. Mã đã có usage khóa điều kiện giá và hạn mức từng khách. Admin vẫn có thể đổi trạng thái, bật/tắt công khai hoặc tăng hạn mức tổng, không được giảm hay đặt lại bộ đếm hoặc xóa usage.
 
 Nếu tạm tắt cờ coupon để ngừng áp mới, đơn cũ có coupon vẫn đi qua kiểm/consume khi xác nhận; không tự bỏ coupon hoặc giảm đã báo. Khi điều chỉnh, thiếu field coupon không tự xóa lựa chọn cũ; bỏ mã cần thao tác rõ ràng. Điểm vẫn bị từ chối ở server.
 

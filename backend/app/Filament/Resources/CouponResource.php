@@ -26,7 +26,8 @@ class CouponResource extends AdminResource
         F\TextInput::make('per_user_limit')->label('Hạn mức từng tài khoản')->integer()->minValue(1)->default(1)->required(),
         F\DateTimePicker::make('starts_at')->label('Bắt đầu'), F\DateTimePicker::make('ends_at')->label('Kết thúc'),
         F\Toggle::make('is_active')->label('Được bật')->helperText('Mã còn phải thỏa thời hạn, hạn mức và điều kiện đơn hàng để sử dụng.')->default(true)->required(),
-        F\Placeholder::make('warning')->label('Lưu ý')->content('Đơn mới chưa tiêu lượt. Mã đã dùng khóa điều kiện giá; chỉ ngừng/tăng hạn mức. Đổi mã chưa dùng có thể làm đơn Mới không xác nhận được.'),
+        F\Toggle::make('is_public')->label('Hiện trên trang Ưu đãi')->helperText('Chỉ hiện khi mã đang bật, trong thời hạn và còn lượt.')->default(false),
+        F\Placeholder::make('warning')->label('Lưu ý')->content('Đơn mới chưa tiêu lượt. Mã đã dùng khóa điều kiện giá, vẫn đổi được trạng thái, hiển thị hoặc tăng hạn mức. Đổi mã chưa dùng có thể làm đơn Mới không xác nhận được.'),
     ])->columns(2); }
     public static function table(Table $table): Table { return $table->stackedOnMobile()->columns([
         T\TextColumn::make('code')->label('Mã')->wrap()->searchable(), T\TextColumn::make('type')->label('Loại')->toggleable(isToggledHiddenByDefault: true)->formatStateUsing(fn ($state) => $state === 'percent' ? '%' : 'VND'),
@@ -35,6 +36,7 @@ class CouponResource extends AdminResource
                 ? rtrim(rtrim(number_format((float) $state, 2, ',', '.'), '0'), ',') . '%'
                 : number_format((float) $state, 0, ',', '.') . ' ₫'),
         T\TextColumn::make('used_count')->label('Đã dùng'),
+        T\IconColumn::make('is_public')->label('Công khai')->boolean(),
         T\TextColumn::make('starts_at')->label('Bắt đầu')->dateTime('d/m/Y H:i')->toggleable(isToggledHiddenByDefault: true),
         T\TextColumn::make('usage_limit')->label('Hạn mức')->placeholder('Không giới hạn'), T\TextColumn::make('per_user_limit')->label('Mỗi khách')->toggleable(isToggledHiddenByDefault: true),
         T\TextColumn::make('ends_at')->label('Kết thúc')->wrap()->dateTime('d/m/Y H:i'), T\IconColumn::make('is_active')->label('Được bật')->boolean(),

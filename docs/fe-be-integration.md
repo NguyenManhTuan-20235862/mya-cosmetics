@@ -117,6 +117,7 @@ Tất cả path bên dưới nằm trong `/api/v1`.
 | Method | Path | Quyền |
 |---|---|---|
 | GET | storefront, navigation, categories, brands, products, products/{slug} | Public, DTO cache Redis 30 giây, invalidation sau commit |
+| GET | offers | Công khai, không phiên, throttle catalog, HTTP cache 30 giây. Tối đa 50 [mã đang chạy và còn lượt](promotions.md), không cache Redis. |
 | POST | catalog/hydrate | Chỉ đọc SKU công khai, giới hạn 100 IDs |
 | GET / PUT / DELETE | cart; cart/items/{variant} | Session guest/customer, PUT số lượng tuyệt đối |
 | POST | checkout/quote; checkout | Session, CSRF, rate limit, kiểm tra chủ/giỏ/quote |
@@ -138,6 +139,8 @@ Tất cả path bên dưới nằm trong `/api/v1`.
 | POST | customer/orders/{id}/reviews | Chủ đơn đã giao, sản phẩm thuộc đơn, một review/product/order; multipart tối đa 3 ảnh, 10 lần/phút |
 
 Response single `{data}`; danh sách paginated `{data,meta}`. Tiền VND nguyên; ID JSON là string. Không trả giá vốn/lô hàng, ghi chú nội bộ, identity staff, khóa request hoặc model dump. `401/403/404/409/419/422/429` có ý nghĩa riêng; lỗi 5xx không đưa stack trace ra FE.
+
+`GET /api/v1/offers` trả `data` là mảng các mục gồm `code`, `type` (`percent` hoặc `fixed`), `value` (chuỗi thập phân), `max_discount` (chuỗi VND hoặc null), `min_order` (chuỗi VND), `ends_at` (ISO 8601 hoặc null) và `per_user_limit` (số nguyên). Dùng `meta.requires_account` (luôn true) và `meta.requires_verified_email` (theo cấu hình) để hiển thị điều kiện. Khi tính năng tắt, `data` là `[]`. Checkout kiểm tra lại mã và tính giảm.
 
 Catalog trả HTTP 422 với `errors.min` khi có cả hai cận giá và `min > max`. Storefront hiển thị lỗi cạnh cặp ô giá nếu mở trực tiếp URL có khoảng đảo ngược. Áp dụng, xóa, sắp xếp và phân trang dùng GET toàn trang và trỏ về vùng kết quả. Link Tất cả sản phẩm, Giá ưu đãi và việc đổi từ khóa trên trang tìm kiếm cũng dùng GET toàn trang khi đích nằm trên cùng route. Đây là giải pháp tạm cho lỗi transition RSC không commit, chờ bản Next.js ổn định vượt qua E2E production của các thao tác catalog.
 

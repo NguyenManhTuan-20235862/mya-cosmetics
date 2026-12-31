@@ -17,14 +17,15 @@ class CouponService
                 'max_discount' => 'nullable|integer|min:0|max:999999999999', 'min_order' => 'required|integer|min:0|max:999999999999',
                 'usage_limit' => 'nullable|integer|min:1|max:2147483647', 'per_user_limit' => 'required|integer|min:1|max:2147483647',
                 'starts_at' => 'nullable|date', 'ends_at' => 'nullable|date', 'is_active' => 'required|boolean',
-            ])->validate();
+                'is_public' => 'boolean',
+            ])->validate() + ['is_public' => false];
             if (filled($data['starts_at'] ?? null) && filled($data['ends_at'] ?? null) && \Carbon\Carbon::parse($data['ends_at'])->lt(\Carbon\Carbon::parse($data['starts_at']))) { $this->fail('Kết thúc không được trước bắt đầu.'); }
             if (($data['type'] === 'percent' && (float) $data['value'] > 100) ||
                 ($data['type'] === 'fixed' && !preg_match('/^\d+(?:\.0{1,2})?$/D', (string) $data['value']))) { $this->fail('Phần trăm tối đa 100; giảm cố định phải là VND nguyên.'); }
             if ($row->exists && ($row->used_count > 0 || $row->usages()->exists() || (Schema::hasTable('store_coupon_holds') && DB::table('store_coupon_holds')->where('coupon_id',$row->id)->where('state','HELD')->exists()))) {
                 $candidate = clone $row; $candidate->fill($data);
                 foreach (['code', 'type', 'value', 'max_discount', 'min_order', 'per_user_limit', 'starts_at', 'ends_at'] as $field) {
-                    if ($candidate->isDirty($field)) { $this->fail('Mã đã dùng: khóa điều kiện tính giá, chỉ ngừng dùng hoặc tăng hạn mức.'); }
+                    if ($candidate->isDirty($field)) { $this->fail('Mã đã dùng: khóa điều kiện tính giá, chỉ đổi trạng thái, hiển thị hoặc tăng hạn mức.'); }
                 }
                 $limit = $data['usage_limit'] ?? null;
                 if ($limit !== null && ($row->usage_limit === null || $limit < $row->usage_limit || $limit < $row->used_count)) {
