@@ -5,12 +5,13 @@ import { fileURLToPath } from 'node:url';
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
+import { setImmediate } from 'node:timers/promises';
 import ts from 'typescript';
-function load(file, dependencies = {}) {
+function load(file, dependencies = {}, globals = {}) {
   const source = fs.readFileSync(path.join(scriptDirectory, '../src', file), 'utf8');
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const exports = {};
-  vm.runInNewContext(code, { exports, require: name => { if (!(name in dependencies)) throw new Error(`Unexpected dependency: ${name}`); return dependencies[name]; }, URLSearchParams });
+  vm.runInNewContext(code, { exports, require: name => { if (!(name in dependencies)) throw new Error(`Unexpected dependency: ${name}`); return dependencies[name]; }, URLSearchParams, ...globals });
   return exports;
 }
 const catalog = load('lib/catalog.ts');
@@ -70,6 +71,89 @@ assert.equal(catalog.stockLabel(null), 'Chưa xác định tồn kho');
 assert.equal(list.filterCatalog([{ ...data.products[0], variants: [{ ...data.products[0].variants[0], stock_status: null }] }], data.categories, { ...defaults, stock: 'out' }).length, 0, 'Unknown stock is not out-of-stock');
 console.log('Catalog/detail checks passed: search, same-SKU filters, variant selection, gallery, unknown stock and URL state.');
 
+// Exercise the selection and fetch behavior without browser or backend requests.
+function mountDeliveryArea(source, stored, responses = []) {
+  const storage = new Map(stored);
+  const state = [];
+  const refs = [];
+  let stateIndex = 0;
+  let refIndex = 0;
+  let mountEffect;
+  let requests = 0;
+  const element = (type, props) => ({ type, props });
+  const { DeliveryArea } = load('components/features/products/delivery-area.tsx', {
+    react: {
+      useId: () => 'delivery',
+      useEffect: effect => { mountEffect ??= effect; },
+      useRef(initial) { return refs[refIndex++] ??= { current: initial }; },
+      useState(initial) {
+        const index = stateIndex++;
+        state[index] ??= typeof initial === 'function' ? initial() : initial;
+        return [state[index], value => { state[index] = value; }];
+      },
+    },
+    'react/jsx-runtime': { jsx: element, jsxs: element },
+    '@/data/vietnam-provinces': load('data/vietnam-provinces.ts'),
+    '@/lib/api': { async api(path) {
+      assert.equal(path, 'checkout/areas');
+      const response = responses[requests++];
+      if (response instanceof Error) throw response;
+      return { data: response };
+    } },
+  }, { window: { localStorage: {
+    getItem: key => storage.get(key),
+    setItem: (key, value) => storage.set(key, value),
+    removeItem: key => storage.delete(key),
+  } } });
+  function render() {
+    stateIndex = 0;
+    refIndex = 0;
+    const [label, select, result, retry] = DeliveryArea({ source }).props.children;
+    assert.equal(label.props.htmlFor, select.props.id);
+    assert.equal(result.props['aria-live'], 'polite');
+    return { select: select.props, result: result.props.children, retry };
+  }
+  render();
+  mountEffect();
+  return { render, storage, requests: () => requests };
+}
+
+const previewAreaKey = 'mya.delivery-area.preview.v1';
+const liveAreaKey = 'mya.delivery-area.live.v1';
+const savedAreas = [[previewAreaKey, 'Hà Nội'], [liveAreaKey, 'Tỉnh cũ']];
+const previewArea = mountDeliveryArea('preview', savedAreas);
+const previewPicker = previewArea.render();
+previewPicker.select.onFocus();
+assert.match(previewPicker.result, /^Giao được tới Hà Nội\./);
+assert.equal(previewArea.requests(), 0);
+
+const liveArea = mountDeliveryArea('live', savedAreas, [new Error('Offline'), { enabled: true, provinces: [['test', 'Đà Nẵng']], wards: [['ward', 'test', 'Phường thử']] }]);
+const unopenedPicker = liveArea.render();
+assert.equal(unopenedPicker.select.value, 'Tỉnh cũ');
+assert.equal(unopenedPicker.result, '');
+assert.equal(liveArea.requests(), 0);
+unopenedPicker.select.onFocus();
+unopenedPicker.select.onClick();
+assert.equal(liveArea.requests(), 1);
+assert.match(liveArea.render().result, /Đang tải/);
+await setImmediate();
+const failedPicker = liveArea.render();
+assert.match(failedPicker.result, /Chưa tải được danh sách khu vực/);
+failedPicker.retry.props.onClick();
+await setImmediate();
+const readyPicker = liveArea.render();
+assert.match(readyPicker.result, /Chưa giao tới khu vực này/);
+assert.deepEqual(Array.from(readyPicker.select.children[2], option => option.props.value), ['Đà Nẵng']);
+readyPicker.select.onChange({ target: { value: 'Đà Nẵng' } });
+assert.match(liveArea.render().result, /^Giao được tới Đà Nẵng\./);
+assert.equal(liveArea.storage.get(liveAreaKey), 'Đà Nẵng');
+assert.equal(liveArea.storage.get(previewAreaKey), 'Hà Nội');
+
+const fallbackArea = mountDeliveryArea('live', [[liveAreaKey, 'Đà Nẵng']], [{ enabled: false }]);
+fallbackArea.render().select.onClick();
+await setImmediate();
+assert.match(fallbackArea.render().result, /^Giao được tới Đà Nẵng\./);
+console.log('Delivery area checks passed: preview, deferred live load, retry, obsolete selection, province-only options and mode-specific storage.');
 
 // Cart persistence and authoritative preview catalog calculations.
 const cart = load('lib/cart.ts');
