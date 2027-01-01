@@ -20,7 +20,7 @@ Các seeder này chỉ chạy local. Tạo sản phẩm, khách hàng và dữ l
 
 Kiểm tra seeder danh mục bằng `docker compose exec -T php php tools/category-seed-check.php`. Công cụ dùng bảng PostgreSQL tạm riêng, rollback sau kiểm tra.
 
-Các công cụ `demo-seed-check.php`, `demo-http-check.php` và `demo-guest-cookie.php` còn được giữ như công cụ lịch sử nhưng sẽ dừng với thông báo bộ fixture cũ đã gỡ.
+Các công cụ kiểm tra bộ fixture demo cũ (`demo-seed-check.php`, `demo-http-check.php`, `demo-guest-cookie.php`) đã xóa ngày 27/12/2026 vì bộ fixture không còn. Xem lại trong lịch sử Git nếu cần.
 
 ## Khách hàng và địa chỉ dùng thử local — 20/11/2026
 
