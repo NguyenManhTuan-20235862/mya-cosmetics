@@ -27,7 +27,7 @@ try {
   const serverOnly = await browser.newPage({ javaScriptEnabled: false });
   await serverOnly.goto(url.href);
   await serverOnly.getByRole('heading', { level: 1 }).waitFor();
-  await serverOnly.getByRole('search').getByRole('textbox').waitFor();
+  await serverOnly.getByRole('search').getByRole('combobox', { name: 'Tìm sản phẩm, thương hiệu hoặc mã SKU' }).waitFor();
   console.log('PASS: preview renders with or without JavaScript and reports no script CSP violations.');
 } finally {
   await browser.close();
