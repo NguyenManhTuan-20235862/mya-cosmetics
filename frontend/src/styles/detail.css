@@ -89,6 +89,11 @@ html:has(#product-reviews:target) { scroll-behavior: auto; }
 .detail-purchase .add-cart-controls .button:disabled { background: var(--surface-soft); border-color: var(--line); color: var(--muted); }
 .detail-purchase .cart-help:not(:empty) { margin-top: 6px; }
 .detail-hold-note { color: var(--muted); font-size: .8125rem; line-height: 1.5; margin-top: 8px; }
+.detail-delivery-area { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: .875rem; }
+.detail-delivery-area label { display: block; font-weight: 600; margin-bottom: 6px; }
+.detail-delivery-area select { display: block; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid #9b8992; background: var(--paper); color: var(--ink); font: inherit; }
+.detail-delivery-area select:focus-visible { outline: 2px solid var(--rose); outline-offset: 3px; }
+.detail-delivery-area p:not(:empty) { color: var(--muted); margin-top: 6px; overflow-wrap: anywhere; }
 .detail-specification { font-size: .875rem; margin-block: 0 24px; overflow-wrap: anywhere; }
 .detail-specification dd { text-align: end; }
 .detail-links { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; }
