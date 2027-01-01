@@ -8,14 +8,17 @@ import { WRITE_REVIEW_EVENT } from '@/lib/reviews';
 import { ratingDisplay } from '@/lib/rating';
 import { ProductGallery } from './product-gallery';
 import { ProductDescription } from './product-description';
+import { DeliveryArea } from './delivery-area';
 import { AddToCart } from '../cart/add-to-cart';
 import { FavoriteButton } from '../account/favorite-button';
+import { useStorefront } from '../storefront/storefront-context';
 
 export function ProductDetailInfo({ product, requestedVariant, showReviews }: {
   product: Product;
   requestedVariant?: string;
   showReviews: boolean;
 }) {
+  const { data: { source } } = useStorefront();
   const [variant, setVariant] = useState(() => initialVariant(product, requestedVariant));
   const [notice, setNotice] = useState('');
   const rating = ratingDisplay(product.rating_avg, product.rating_count);
@@ -68,6 +71,7 @@ export function ProductDetailInfo({ product, requestedVariant, showReviews }: {
           </p>}
           <AddToCart key={variant.id} variant={variant} stockMessageShown={soldOut || variant.price_stale} />
           <p className="detail-hold-note">Thêm vào giỏ chưa giữ hàng. Shop kiểm tra tồn sau khi nhận đơn.</p>
+          <DeliveryArea key={source} source={source} />
         </div>
         <div className="detail-links">
           <FavoriteButton id={product.id} name={product.name} />

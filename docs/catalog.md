@@ -21,6 +21,8 @@ Danh sách lô thêm badge hạn và lọc hết hạn/sắp hết hạn/còn t�
 
 Staff mở **Xem** sản phẩm, SKU và ảnh; các action ghi bị chặn server. Endpoint media chỉ cho staff xem logo/ảnh sản phẩm có record tương ứng trong thư mục brands/products; ảnh banner vẫn admin. Giá vốn không hiện trong form/data serialization cho staff.
 
+Khi tạo hoặc sửa sản phẩm, dùng hai công tắc **Phiên bản giới hạn** và **Chỉ bán online** trong mục **Điểm nổi bật** để bật hoặc gỡ nhãn trên website, kể cả khi bật Store.
+
 ## Nhập CSV
 
 1. Vào Nhập sản phẩm CSV, **Tải mẫu CSV**. UTF-8 (có thể BOM), dấu phẩy, tối đa **2 MB / 1000 dòng dữ liệu / 200 sản phẩm**. Số dòng báo lỗi là thứ tự record CSV, gồm header dòng 1; ô nhiều dòng vẫn tính một record.

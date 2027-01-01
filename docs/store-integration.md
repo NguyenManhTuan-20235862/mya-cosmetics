@@ -1,4 +1,8 @@
-# Store integration 158.2
+# Kết nối Store
+
+Khi bật kết nối, giá, tồn và đơn do Store quyết định. Các mục 158.2–158.4 bên dưới giữ nguyên văn bản gốc tiếng Anh vì chứa hợp đồng kỹ thuật; phần sau review và 158.5 viết tiếng Việt.
+
+## Hợp đồng và đồng bộ (158.2)
 
 Store contract baseline 97721b7 (ADR 0016 / OpenAPI / stage-157-handoff). Runtime remains **off by default** in Origin. Never set actual credentials in Git or use a browser token. Use confidential Keycloak client_credentials, separate per environment, TLS only except expressly enabled local/test fixtures. Environment keys are documented in backend/.env.example; shipping fees must be explicitly configured for each method; missing is not free. Keycloak and Store URL must not contain credentials or query strings. Token cached server-side only, refreshed early, one refresh on 401; 429 and transport/5xx retry at most three attempts with identical idempotency key and payload, bounded retry-after handling. Return sanitized status/code to callers, not raw body.
 
@@ -38,3 +42,14 @@ Two private repositories require scoped cross-repo read-only checkout access plu
 | Ghép hàng mới | **Chưa cho runtime:** store:map --create tạo products/product_variants bằng SQL; bị ACL từ chối khi chạy bằng role app đã khóa. Chuẩn bị mapping trước cutover hoặc để owner chạy riêng trong cửa sổ bảo trì sau kiểm tra dữ liệu. Không cấp thêm INSERT cho app, không tự mở khóa; owner không dùng cho web/worker. Đây là bước cần DATA-02/owner duyệt. |
 
 Lệnh khóa/mở/re-provision, bằng chứng và điều kiện staging xem [bảo mật 164.2](security.md#chặng-1642--khóa-quyền-store-ở-postgresql-và-chính-sách-cookie). CI kết hợp Store/Origin là bằng chứng riêng, không coi kiểm role local là toàn bộ TEST-07.
+
+## Chặn ghi legacy khi bật Store (158.5)
+
+Gộp từ `stage-158-5-store-owned-guards.md` ngày 27/12/2026. Khi `config('store-integration.enabled')` bật, Store quyết định các trường thương mại của sản phẩm (tên, mã định danh, thuộc tính sản phẩm/biến thể, danh mục/thương hiệu, giá chung, trạng thái bán), tồn kho và đơn vận hành. Bản ghi Origin cũ giữ làm lịch sử. Mặc định tắt; chưa đổi cờ production.
+
+- **Service:** trả 409 `STORE_OWNED_WRITE_BLOCKED` trước mọi ghi legacy: nhập/chuyển/sửa kho, movement theo đơn; báo giá, tạo, điều chỉnh, chốt phí, liên hệ, ghi chú, trạng thái, FEFO, lịch sử đơn; tạo sản phẩm; xem trước/xác nhận CSV. Checkout Store và projection đồng bộ chỉ ghi bảng riêng.
+- **Model và builder:** chặn cả lưu ngầm, update/delete/insert/upsert/increment hàng loạt, nên ẩn nút hay gọi repository cũ không vượt được. Không tạo/xóa sản phẩm, biến thể, thương hiệu, danh mục. Chỉ cho sửa nội dung website trong allowlist: sản phẩm (slug, mô tả, thông tin da/cách dùng/điểm nổi bật, cờ nổi bật), biến thể (`compare_price`), thương hiệu (logo, mô tả, slug), danh mục (ảnh, alt, slug, thứ tự hiển thị). Không sửa giá, giá vốn, barcode, SKU, trạng thái bán, danh mục cha, tên catalog hay quan hệ.
+- **Filament:** đơn và kho legacy chỉ đọc; form khóa các trường Store quản lý. Đơn, lịch sử, phiếu in cũ vẫn xem được theo quyền. Dashboard và cảnh báo tồn hướng việc vận hành sang Store; file xuất local ghi là lịch sử. Nội dung website, SEO, ảnh vẫn sửa được.
+- **Giới hạn:** các công cụ ghi SQL trực tiếp đã biết đều bị chặn khi bật cờ. Đây là rào ở tầng ứng dụng, không phải tường lửa SQL: SQL trực tiếp, migration hoặc query builder cấp thấp vẫn có thể vượt. Phần khóa quyền ở PostgreSQL xem [bảo mật 164.2](security.md#chặng-1642--khóa-quyền-store-ở-postgresql-và-chính-sách-cookie). Không xóa lịch sử hay dữ liệu, không bật cờ production.
+- **Đánh giá:** đánh giá cho đơn Store xem mục "Sau review 158" phía trên. Không tạo đơn legacy giả để mở đánh giá.
+- **Kiểm tra (mốc 158.5, lịch sử):** lint PHP 40 file đạt. `backend/tools/store-owned-guards-smoke.php` dùng fixture `*_test` tạm, kiểm cờ tắt giữ nguyên service cũ, cờ bật trả 409 ở model/bulk/service, các sửa nội dung được phép, dữ liệu lịch sử không đổi và quyền Filament.

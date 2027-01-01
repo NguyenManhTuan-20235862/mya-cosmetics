@@ -1,3 +1,10 @@
+import type { SearchSuggestion } from '@/types/catalog';
+
+export function searchSuggestions(query: string, signal: AbortSignal) {
+  const params = new URLSearchParams({ q: query });
+  return api<{ data: SearchSuggestion[] }>(`search/suggest?${params}`, { signal });
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string, public errors: Record<string,string[]> = {}, public code?: string) { super(message); }
 }

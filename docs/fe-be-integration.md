@@ -1,6 +1,6 @@
 # Frontend ↔ backend: triển khai local
 
-Ngày cập nhật: 13/10/2026. Website mặc định đọc và ghi dữ liệu thật. Không thêm dependency, payment, Zalo, điểm thưởng, OAuth hoặc tìm kiếm Meilisearch.
+Ngày cập nhật: 27/12/2026. Website mặc định đọc và ghi dữ liệu thật. Chưa có payment, Zalo, điểm thưởng hoặc tìm kiếm Meilisearch. Đăng nhập Google đã có (mục bên dưới). Khi bật kết nối Store, giá, tồn và đơn do Store quyết định; xem [Kết nối Store](store-integration.md).
 
 ## Những phần đã nối
 
@@ -117,6 +117,7 @@ Tất cả path bên dưới nằm trong `/api/v1`.
 | Method | Path | Quyền |
 |---|---|---|
 | GET | storefront, navigation, categories, brands, products, products/{slug} | Public, DTO cache Redis 30 giây, invalidation sau commit |
+| GET | search/suggest | Công khai, dùng hạn mức catalog, không cache |
 | GET | offers | Công khai, không phiên, throttle catalog, HTTP cache 30 giây. Tối đa 50 [mã đang chạy và còn lượt](promotions.md), không cache Redis. |
 | POST | catalog/hydrate | Chỉ đọc SKU công khai, giới hạn 100 IDs |
 | GET / PUT / DELETE | cart; cart/items/{variant} | Session guest/customer, PUT số lượng tuyệt đối |
@@ -143,6 +144,12 @@ Response single `{data}`; danh sách paginated `{data,meta}`. Tiền VND nguyên
 `GET /api/v1/offers` trả `data` là mảng các mục gồm `code`, `type` (`percent` hoặc `fixed`), `value` (chuỗi thập phân), `max_discount` (chuỗi VND hoặc null), `min_order` (chuỗi VND), `ends_at` (ISO 8601 hoặc null) và `per_user_limit` (số nguyên). Dùng `meta.requires_account` (luôn true) và `meta.requires_verified_email` (theo cấu hình) để hiển thị điều kiện. Khi tính năng tắt, `data` là `[]`. Checkout kiểm tra lại mã và tính giảm.
 
 Catalog trả HTTP 422 với `errors.min` khi có cả hai cận giá và `min > max`. Storefront hiển thị lỗi cạnh cặp ô giá nếu mở trực tiếp URL có khoảng đảo ngược. Áp dụng, xóa, sắp xếp và phân trang dùng GET toàn trang và trỏ về vùng kết quả. Link Tất cả sản phẩm, Giá ưu đãi và việc đổi từ khóa trên trang tìm kiếm cũng dùng GET toàn trang khi đích nằm trên cùng route. Đây là giải pháp tạm cho lỗi transition RSC không commit, chờ bản Next.js ổn định vượt qua E2E production của các thao tác catalog.
+
+- `GET /products?sort=newest` xếp theo ngày tạo giảm dần, hòa thì theo ID tăng dần. `sort=featured` ưu tiên sản phẩm nổi bật, hòa thì theo ID tăng dần như `default`. `price-asc` và `price-desc` vẫn xếp theo giá biến thể thấp nhất khớp bộ lọc.
+- `GET /products?skin=...` nhận tối đa 5 giá trị cách nhau bằng dấu phẩy và trả sản phẩm khớp ít nhất một giá trị. Nếu một nhãn chứa dấu phẩy, bọc nhãn trong dấu nháy kép theo CSV và mã hóa tham số URL. Khoảng trắng ở hai đầu được bỏ qua, so khớp không phân biệt hoa thường. Giá trị ngoài danh sách `navigation.skin_types` hoặc vượt giới hạn trả 422 với `errors.skin`.
+- Danh sách, chi tiết và hydrate sản phẩm trả `badges: string[]`. `new` áp dụng trong số ngày cấu hình bởi `SHOP_CATALOG_NEW_BADGE_DAYS` (mặc định 30, đặt 0 để tắt). `limited_edition` và `online_only` yêu cầu giá trị boolean `true` tại khóa tương ứng trong `attributes`.
+- `GET /search/suggest?q=...` nhận từ khóa từ 1 đến 120 ký tự, trả 422 nếu thiếu, rỗng hoặc quá dài. `data` có tối đa 8 mục, gồm tối đa 5 sản phẩm đang bán được, 2 thương hiệu hoạt động và 2 danh mục công khai. Khi vượt 8, giảm số sản phẩm trước. Mỗi mục có `type` (`product`, `brand` hoặc `category`), `name`, `slug`. Sản phẩm có thêm `image`, `brand` (có thể là `null`), `price` và `price_max` là hai cận giá VND nguyên của biến thể khớp đang bán được. `compare_price` là giá so sánh của biến thể rẻ nhất, hoặc `null` khi không lớn hơn giá bán. Khi bật Store, giá và điều kiện còn hàng lấy qua projection Store.
+- `GET /navigation` trả `data.budgets: int[]` từ `shop.catalog_budgets` và `data.skin_types: string[]`. Các mốc VND mặc định là 200.000, 500.000 và 1.000.000. Danh sách loại da lấy từ sản phẩm công khai có biến thể đủ điều kiện hiển thị, kể cả khi hết hàng. Khi bật Store, điều kiện hiển thị biến thể lấy qua projection Store. API bỏ khoảng trắng ở hai đầu và gộp nhãn khác nhau về hoa thường, chọn dạng hiển thị nhỏ nhất theo thứ tự byte. Bộ lọc `skin` dùng chung danh sách và cache của navigation, đọc trực tiếp khi bật Store.
 
 Giỏ và wishlist hỗ trợ `?summary=1` để đọc ID/số lượng, không tải toàn bộ thông tin sản phẩm cho header. Wishlist đầy đủ phân trang 12 sản phẩm; hồ sơ có số đếm địa chỉ/yêu thích. API cá nhân và checkout không cache công khai. Chi tiết thay đổi, giới hạn và kiểm tra hiệu năng: [performance.md](performance.md).
 

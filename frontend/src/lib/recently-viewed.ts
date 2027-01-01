@@ -1,6 +1,6 @@
 import type { HomepageData } from '@/types/catalog';
 
-const limit = 4;
+const limit = 12;
 type CatalogSource = HomepageData['source'];
 
 export function recentlyViewedKey(source: CatalogSource) {
