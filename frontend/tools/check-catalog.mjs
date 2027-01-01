@@ -54,6 +54,159 @@ assert.equal(url.searchParams.get('brand'), 'brand-a');
 assert.equal(url.searchParams.get('sale'), '1');
 assert.equal(url.searchParams.get('sort'), 'price-desc');
 assert.equal(url.searchParams.get('page'), '2');
+const skins = ['Da hỗn hợp, thiên dầu', 'Da "nhạy cảm"'];
+const filtersBySkin = { ...defaults, skins, sort: 'newest' };
+const skinUrl = new URL(list.queryUrl('/products', filtersBySkin, { page: 2 }), 'https://example.test');
+assert.deepEqual(Array.from(list.parseFilters(Object.fromEntries(skinUrl.searchParams)).skins), skins);
+assert.equal(skinUrl.searchParams.get('sort'), 'newest');
+assert.equal(list.parseFilters({ sort: 'featured' }).sort, 'featured');
+assert.equal(list.parseFilters({ skin: 'Khô,khô,Dầu,Hỗn hợp,Thường,Nhạy cảm,Khác' }).skins.length, 5);
+const cleared = new URL(list.queryUrl('/products', filtersBySkin, list.CLEAR_CATALOG_FILTERS), 'https://example.test');
+assert.equal(cleared.searchParams.has('skin'), false);
+assert.equal(cleared.searchParams.get('sort'), 'newest');
+const mixed = [{ ...data.products[0], is_featured: false }, { ...data.products[1], is_featured: true }];
+assert.equal(list.filterCatalog(mixed, data.categories, { ...defaults, sort: 'featured' })[0].id, mixed[1].id);
+
+const liveCatalog = load('lib/live-catalog.ts');
+const catalogCalls = [];
+const catalogService = load('services/homepage.ts', {
+  'server-only': {},
+  'react': { cache: callback => callback },
+  '@/lib/catalog-list': list,
+  '@/lib/live-catalog': liveCatalog,
+  '@/lib/server-api': { serverApi: async path => {
+    catalogCalls.push(new URL(path, 'https://example.test'));
+    return { data: [{ ...data.products[0], badges: ['new', 'limited_edition', 'online_only'] }] };
+  } },
+});
+const catalogResult = await catalogService.getCatalog(Object.fromEntries(skinUrl.searchParams), 'cham-soc-da');
+assert.equal(catalogCalls[0].searchParams.get('skin'), skinUrl.searchParams.get('skin'));
+assert.equal(catalogCalls[0].searchParams.get('sort'), 'newest');
+assert.equal(catalogCalls[0].searchParams.get('page'), '2');
+assert.equal(catalogCalls[0].searchParams.get('category'), 'cham-soc-da');
+assert.deepEqual(catalogResult.data[0].badges, ['new', 'limited_edition', 'online_only']);
+
+const recentStorage = new Map();
+const recent = load('lib/recently-viewed.ts', {}, { window: {
+  localStorage: { getItem: key => recentStorage.get(key), setItem: (key, value) => recentStorage.set(key, value) },
+} });
+for (let i = 1; i <= 13; i++) recent.rememberProductView('live', `product-${i}`);
+assert.equal(recent.readRecentlyViewed('live').length, 12);
+assert.equal(recent.readRecentlyViewed('live').at(-1), 'product-2');
+recent.rememberProductView('live', 'product-2');
+assert.equal(recent.readRecentlyViewed('live')[0], 'product-2');
+assert.equal(new Set(recent.readRecentlyViewed('live')).size, 12);
+assert.equal(recent.readRecentlyViewed('preview').length, 0);
+console.log('N1b checks passed: skin CSV and clearing, catalog API parameters, badge payload and twelve recent products.');
+
+const jsx = (type, props) => ({ type, props });
+const state = [];
+const hooks = [];
+let slot = 0;
+let searchText = '';
+let headerTree;
+let timer;
+const requested = [];
+const opened = [];
+const mockReact = {
+  useId: () => 'suggestion-list',
+  useRef: () => ({ current: null }),
+  useState(initial) {
+    const index = slot++;
+    if (!(index in state)) state[index] = initial;
+    return [state[index], value => { state[index] = typeof value === 'function' ? value(state[index]) : value; }];
+  },
+  useEffect(effect, dependencies) {
+    const index = slot++;
+    if (hooks[index]?.dependencies.every((value, i) => value === dependencies[i])) return;
+    hooks[index]?.cleanup?.();
+    hooks[index] = { dependencies, cleanup: effect() };
+  },
+};
+function headerElements(predicate, node = headerTree) {
+  if (Array.isArray(node)) return node.flatMap(child => headerElements(predicate, child ?? false));
+  if (!node?.props) return [];
+  return [...(predicate(node.props) ? [node.props] : []), ...headerElements(predicate, node.props.children ?? false)];
+}
+const { Header } = load('components/features/storefront/header.tsx', {
+  react: mockReact,
+  'react/jsx-runtime': { jsx, jsxs: jsx },
+  'next/link': { default: 'link' },
+  '../products/catalog-navigation-link': { CatalogNavigationLink: 'catalog-link' },
+  '@/components/ui/icon': {}, '@/components/ui/modal': {}, '@/lib/catalog': catalog,
+  '../products/product-image': {}, './category-navigation': {}, './mobile-categories': {},
+  '../cart/cart-context': { useCart: () => ({ entries: [], ready: true }) },
+  './storefront-context': { useStorefront: () => ({
+    data: { source: 'live' }, searchText, setSearchText: value => { searchText = value; },
+  }) },
+  '@/lib/api': { searchSuggestions: (query, signal) => new Promise((resolve, reject) => {
+    requested.push({ query, signal, resolve, reject });
+  }) },
+}, {
+  AbortSignal, AbortController,
+  setTimeout(callback, ms) { assert.equal(ms, 250); timer = callback; return callback; },
+  clearTimeout(callback) { if (timer === callback) timer = undefined; },
+  document: { getElementById: id => ({
+    scrollIntoView() {},
+    click() {
+      const [option] = headerElements(props => props.id === id);
+      opened.push(option.href);
+      option.onClick();
+    },
+  }) },
+});
+function renderHeader() { slot = 0; headerTree = Header({}); }
+function typeSearch(value) {
+  headerElements(props => props.role === 'combobox')[0].onChange({ target: { value } });
+  renderHeader();
+}
+function pressSearch(key, role = 'combobox') {
+  headerElements(props => props.role === role)[0].onKeyDown({ key, nativeEvent: {}, preventDefault() {} });
+  renderHeader();
+}
+renderHeader();
+typeSearch('s');
+typeSearch('son');
+assert.equal(requested.length, 0);
+assert.equal(headerElements(props => props.role === 'status')[0].children, 'Đang tìm…');
+const oldResult = timer();
+typeSearch('son tint');
+const groupedResult = timer();
+assert.deepEqual(requested.map(request => request.query), ['son', 'son tint']);
+assert.equal(requested[0].signal.aborted, true);
+const brand = { type: 'brand', slug: 'mya', name: 'Mya' };
+const category = { type: 'category', slug: 'son', name: 'Son môi' };
+const sampleProducts = Array.from({ length: 7 }, (_, index) => ({ type: 'product', slug: `son-${index}`, name: `Son ${index}`, brand: null }));
+requested[1].resolve({ data: [brand, category, ...sampleProducts] });
+await groupedResult;
+requested[0].resolve({ data: [] });
+await oldResult;
+renderHeader();
+assert.equal(headerElements(props => props.role === 'option').length, 8);
+assert.deepEqual(Array.from(headerElements(props => props.role === 'group'), props => props['aria-label']), ['Sản phẩm', 'Thương hiệu', 'Danh mục']);
+typeSearch('son tint ');
+assert.equal(headerElements(props => props.role === 'option').length, 8);
+pressSearch('ArrowDown');
+pressSearch('ArrowUp');
+pressSearch('Enter');
+assert.deepEqual(opened, ['/categories/son']);
+assert.equal(headerElements(props => props.role === 'combobox')[0]['aria-expanded'], false);
+typeSearch('không có');
+const failedResult = timer();
+requested[2].reject(new Error('Synthetic request failure'));
+await failedResult;
+renderHeader();
+assert.equal(headerElements(props => props.role === 'alert').length, 1);
+headerElements(props => props.children === 'Thử lại')[0].onClick();
+renderHeader();
+const emptyResult = timer();
+requested[3].resolve({ data: [] });
+await emptyResult;
+renderHeader();
+assert.equal(headerElements(props => props.className === 'search-all')[0].href, '/products');
+pressSearch('Escape', 'search');
+assert.equal(headerElements(props => props.role === 'combobox')[0]['aria-expanded'], false);
+console.log('Search suggestion checks passed: debounce, stale responses, groups, row limit, keyboard, error/retry and empty state.');
 const detail = load('lib/product-detail.ts');
 assert.equal(detail.initialVariant(data.products[0], 'VEL-03').sku, 'VEL-03');
 assert.equal(detail.initialVariant(data.products[0], 'bad-id').sku, 'VEL-01');

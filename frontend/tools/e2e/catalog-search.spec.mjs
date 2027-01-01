@@ -13,8 +13,10 @@ for (const start of ['/products', '/search?q=S%E1%BA%A3n+ph%E1%BA%A9m']) {
     const first = results.getByRole('heading', { level: 3 }).first();
     const originalCount = await results.getByRole('status').innerText();
     const query = await first.innerText();
-    const search = page.getByRole('search').getByRole('textbox');
+    const search = page.getByRole('search').getByRole('combobox', { name: 'Tìm sản phẩm, thương hiệu hoặc mã SKU' });
     await search.fill(query);
+    await expect(search).toHaveAttribute('aria-expanded', 'true');
+    await expect(search).not.toHaveAttribute('aria-activedescendant', /.+/);
     await search.press('Enter');
 
     await expect(page).toHaveURL(url => url.pathname === '/search' && url.searchParams.get('q') === query);

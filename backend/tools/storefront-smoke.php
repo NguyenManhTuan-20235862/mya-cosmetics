@@ -5,7 +5,7 @@ if(!app()->environment('local'))throw new RuntimeException('Local only; fixtures
 config(['shop.pending_orders_per_phone'=>1000]);
 use App\Models as M;
 use App\Services\{PublicCatalog,PublicCheckout,StorefrontSession,OrderService,OrderStatusService,InventoryService};
-use App\Http\Controllers\{AddressController,CartController,CheckoutController,StorefrontReviewController,WishlistController};
+use App\Http\Controllers\{AddressController,CartController,CheckoutController,PublicCatalogController,StorefrontReviewController,WishlistController};
 use App\Http\Requests\{SaveCustomerAddressRequest,SubmitStorefrontReviewRequest,UpdateCartItemRequest};
 use App\Http\Resources\OrderResource;
 use App\Services\StorefrontOrderLines;
@@ -33,6 +33,114 @@ try{
     check($found['data'][0]['brand']===null && in_array($publicVariant['stock_status'], ['in', 'low'], true),'Nullable DTO/stock wrong');
     check(!array_key_exists('sellable_stock', $publicVariant) && !str_contains(json_encode($found),'cost_price') && !str_contains(json_encode($found),'batch_code'),'Private catalog leaked');
     check(count($catalog->products(['q'=>$suffix,'min'=>130000])['data'])===0,'Price filter failed');
+
+    config(['shop.catalog_new_badge_days' => 7, 'shop.catalog_budgets' => [150000, 800000]]);
+    $oilySkin = 'Da dầu '.$suffix;
+    $combinationSkin = 'Da hỗn hợp, thiên dầu '.$suffix;
+    $outOfStockSkin = 'Da thường '.$suffix;
+    $hiddenSkin = 'Da ẩn '.$suffix;
+    $p->update(['attributes' => [
+        'limited_edition' => true, 'online_only' => true, 'other_flag' => false, 'finish' => 'Matte',
+    ], 'skin_types' => [' '.$oilySkin.'  ']]);
+    $listItem = $catalog->products(['q' => $p->name])['data'][0];
+    $detail = $catalog->detail($p->slug);
+    $hydrated = $catalog->hydrate([$v->id])[0];
+    foreach ([$listItem, $detail, $hydrated] as $item) {
+        check($item['badges'] === ['new', 'limited_edition', 'online_only'], 'Missing catalog badges');
+    }
+    check(!array_key_exists('attributes', $listItem) && !array_key_exists('attributes', $hydrated)
+        && $detail['attributes'] === ['finish' => 'Matte'], 'DTO changed the public attributes contract');
+
+    $suggestionName = 'Dưỡng '.$suffix;
+    for ($index = 0; $index < 3; $index++) {
+        M\Brand::create(['name' => "$suggestionName Brand $index", 'slug' => "suggest-brand-$index-$suffix", 'is_active' => true]);
+        M\Category::create(['name' => "$suggestionName Category $index", 'slug' => "suggest-category-$index-$suffix", 'is_active' => true]);
+    }
+    $suggestionProducts = [];
+    $fixtureTime = now();
+    for ($index = 0; $index < 7; $index++) {
+        $product = M\Product::create([
+            'name' => "$suggestionName Product $index",
+            'slug' => "suggest-product-$index-$suffix",
+            'is_active' => $index !== 6,
+            'is_featured' => $index === 0,
+            'attributes' => ['limited_edition' => 'true', 'online_only' => 'true'],
+        ]);
+        $createdAt = $index < 2 ? $fixtureTime->copy()->subDays(10 - $index) : $fixtureTime;
+        $product->forceFill(['created_at' => $createdAt])->save();
+        $variant = $product->variants()->create([
+            'sku' => "SUGGEST-$suffix-$index", 'name' => 'Default', 'is_active' => true,
+            'price' => 110000, 'compare_price' => 130000,
+        ]);
+        if ($index !== 5) {
+            app(InventoryService::class)->receive([
+                'variant_id' => $variant->id, 'batch_code' => "SUGGEST-$index-$suffix",
+                'expiry_date' => now()->addYear()->toDateString(),
+            ], 2, $admin->id);
+        }
+        $suggestionProducts[] = $product;
+    }
+    $suggestionProducts[0]->update(['skin_types' => [mb_strtolower($oilySkin), $combinationSkin]]);
+    $suggestionProducts[5]->update(['skin_types' => [$outOfStockSkin]]);
+    $suggestionProducts[6]->update(['skin_types' => [$hiddenSkin]]);
+    $expensiveVariant = $suggestionProducts[0]->variants()->create([
+        'sku' => "SUGGEST-HIGH-$suffix", 'name' => 'Large', 'is_active' => true, 'price' => 160000,
+    ]);
+    app(InventoryService::class)->receive([
+        'variant_id' => $expensiveVariant->id, 'batch_code' => "SUGGEST-HIGH-$suffix",
+        'expiry_date' => now()->addYear()->toDateString(),
+    ], 2, $admin->id);
+    $suggestionProducts[0]->variants()->create([
+        'sku' => "SUGGEST-OUT-$suffix", 'name' => 'Small', 'is_active' => true, 'price' => 90000,
+    ]);
+    $term = 'Duong '.$suffix;
+    $controller = app(PublicCatalogController::class);
+    $list = fn (string $sort) => $controller->products(req(['q' => $term, 'sort' => $sort]), $catalog)->getData(true)['data'];
+    $newest = $list('newest');
+    $newestFirst = array_map(fn ($product) => $product->id, array_slice($suggestionProducts, 2, 4));
+    sort($newestFirst);
+    check(array_column($newest, 'id') === [...$newestFirst, $suggestionProducts[1]->id, $suggestionProducts[0]->id], 'Newest ordering or ID tie-break failed');
+    $featured = $list('featured');
+    check($featured[0]['id'] === $suggestionProducts[0]->id && $featured === $list('default'), 'Featured ordering changed the default');
+    check($featured[0]['badges'] === [], 'Old product or string true generated badges');
+
+    $suggest = fn (string $q) => $controller->suggest(req(['q' => $q]), $catalog);
+    $response = $suggest($term);
+    $suggestions = $response->getData(true)['data'];
+    check($response->headers->hasCacheControlDirective('no-store'), 'Suggestions must not be cached');
+    check(array_count_values(array_column($suggestions, 'type')) === ['product' => 4, 'brand' => 2, 'category' => 2], 'Suggestion limit or cap by group failed');
+    check($suggestions[0]['slug'] === $suggestionProducts[0]->slug
+        && $suggestions[0]['price'] === 110000 && $suggestions[0]['price_max'] === 160000
+        && $suggestions[0]['compare_price'] === 130000 && isset($suggestions[0]['image']['url']), 'Wrong suggestion card price or image');
+    $defaultSuggestions = $suggest("SUGGEST-$suffix-")->getData(true)['data'];
+    check(count($defaultSuggestions) === 5, 'Product suggestions failed to return five eligible products');
+    foreach ([5, 6] as $index) {
+        check($suggest("SUGGEST-$suffix-$index")->getData(true)['data'] === [], 'Unsellable product was suggested');
+    }
+    check($suggest('%'.$term)->getData(true)['data'] === [], 'Search wildcard was not escaped');
+    reject(fn () => $suggest(''));
+    reject(fn () => $suggest(str_repeat('a', 121)));
+    $navigation = $controller->navigation($catalog)->getData(true)['data'];
+    check($navigation['budgets'] === [150000, 800000], 'Navigation did not return configured budgets');
+    $fixtureSkinTypes = array_values(array_filter($navigation['skin_types'], fn ($label) => str_contains($label, $suffix)));
+    sort($fixtureSkinTypes);
+    $expectedSkinTypes = [$oilySkin, $combinationSkin, $outOfStockSkin];
+    sort($expectedSkinTypes);
+    check($fixtureSkinTypes === $expectedSkinTypes, 'Navigation did not normalize tags or use public availability');
+    $withSkin = fn (string $skin) => $controller->products(req(['skin' => $skin]), $catalog)->getData(true)['data'];
+    $oilyIds = array_column($withSkin('  '.mb_strtoupper($oilySkin).'  '), 'id');
+    check(count($oilyIds) === 2 && in_array($p->id, $oilyIds, true)
+        && in_array($suggestionProducts[0]->id, $oilyIds, true), 'Skin filter did not match both case variants');
+    check(array_column($withSkin('"'.$combinationSkin.'"'), 'id') === [$suggestionProducts[0]->id], 'CSV-quoted skin tag did not match');
+    check(array_column($withSkin('"'.$combinationSkin.'",'.$oilySkin), 'id') === $oilyIds, 'Skin filter did not match any selected tag');
+    $outOfStock = $withSkin($outOfStockSkin);
+    check(array_column($outOfStock, 'id') === [$suggestionProducts[5]->id]
+        && $outOfStock[0]['variants'][0]['stock_status'] === 'out', 'Skin filter excluded an out-of-stock product');
+    reject(fn () => $withSkin('Unknown '.$suffix));
+    reject(fn () => $withSkin($hiddenSkin));
+    reject(fn () => $withSkin(implode(',', array_fill(0, 6, $oilySkin))));
+    echo "PASS: catalog ordering, badges, suggestions, navigation budgets and normalized skin filters\n";
+
     $guest=req();app(CartController::class)->putCart(form(UpdateCartItemRequest::class, req(['quantity'=>3])),$v->id);check(count(app(CartController::class)->cart($guest)['data']['entries'])===1,'Guest cart failed');
     $input=['receiver_name'=>'Test','receiver_phone'=>'0900000001','province'=>'Test','ward'=>'Test','street'=>'Test','items'=>[['variant_id'=>$v->id,'quantity'=>2]],'coupon_code'=>null];
     reject(fn()=>app(PublicCheckout::class)->input(req(array_replace($input,['items'=>[['variant_id'=>$v->id,'quantity'=>1],['variant_id'=>strtoupper($v->id),'quantity'=>1]]]))));

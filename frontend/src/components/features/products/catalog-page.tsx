@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { StoreBanner } from '../storefront/store-banner';
 import '@/styles/catalog.css';
 import { getNavigationData, getBrands, getCatalog } from '@/services/homepage';
+import { ApiError } from '@/lib/api';
 import {
   CATALOG_RESULTS_ID, CLEAR_CATALOG_FILTERS, PRICE_RANGE_ERROR, PAGE_SIZE, catalogResultsUrl,
   filterCatalog, hasInvertedPriceRange, parseFilters, queryUrl, type Query,
@@ -23,21 +24,28 @@ export async function CatalogPage({ mode, slug, query }: { mode: 'products' | 'c
   const invalidPrice = hasInvertedPriceRange(filters);
   const [data, result, allBrands] = await Promise.all([
     getNavigationData(),
-    live && !invalidPrice ? getCatalog(query, mode === 'category' ? slug : undefined) : null,
+    live && !invalidPrice ? getCatalog(query, mode === 'category' ? slug : undefined).catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 422 && error.errors.skin?.length) return 'invalid-skin' as const;
+      throw error;
+    }) : null,
     live ? getBrands() : null,
   ]);
+  const invalidSkin = result === 'invalid-skin';
+  const catalog = invalidSkin ? null : result;
+  const skinTypes = data.skin_types ?? [];
   const category = mode === 'category' ? data.categories.find(c => c.slug === slug && c.is_active) : undefined;
   if (mode === 'category' && !category) notFound();
   const path = mode === 'category' ? `/categories/${category!.slug}` : mode === 'search' ? '/search' : '/products';
   const products = filterCatalog(data.products, data.categories, filters, category);
-  const size=result?.meta.per_page ?? PAGE_SIZE; const total=result?.meta.total ?? products.length;
-  const pages=result?.meta.last_page ?? Math.max(1, Math.ceil(total / size)); const page=result?.meta.page ?? Math.min(filters.page, pages);
-  const visible = result?.data ?? products.slice((page - 1) * size, page * size);
+  const size=catalog?.meta.per_page ?? PAGE_SIZE; const total=catalog?.meta.total ?? products.length;
+  const pages=catalog?.meta.last_page ?? Math.max(1, Math.ceil(total / size)); const page=catalog?.meta.page ?? Math.min(filters.page, pages);
+  const visible = catalog?.data ?? products.slice((page - 1) * size, page * size);
   const brands = allBrands ?? Array.from(new Map(data.products.filter(p => p.is_active).map(p => [p.brand.id, p.brand])).values());
   const pageHref = (nextPage: number) => catalogResultsUrl(path, filters, { page: nextPage });
   const clear = catalogResultsUrl(path, filters, CLEAR_CATALOG_FILTERS);
   const clearPrice = catalogResultsUrl(path, filters, { min: null, max: null, page: 1 });
   const chips: { name: string; href: string }[] = filters.brands.map(id => ({ name: brands.find(b => b.id === id)?.name ?? id, href: catalogResultsUrl(path, filters, { brands: filters.brands.filter(b => b !== id), page: 1 }) }));
+  for (const skin of filters.skins) chips.push({ name: `Loại da ${skin}`, href: catalogResultsUrl(path, filters, { skins: filters.skins.filter(item => item !== skin), page: 1 }) });
   if (filters.min !== null || filters.max !== null) chips.push({ name: `Giá: ${filters.min?.toLocaleString('vi-VN') ?? '0'} – ${filters.max?.toLocaleString('vi-VN') ?? '∞'} ₫`, href: catalogResultsUrl(path, filters, { min: null, max: null, page: 1 }) });
   if (filters.sale) chips.push({ name: 'Đang giảm giá', href: catalogResultsUrl(path, filters, { sale: false, page: 1 }) });
   if (filters.stock) chips.push({ name: filters.stock === 'in' ? 'Còn hàng' : 'Có phiên bản hết hàng', href: catalogResultsUrl(path, filters, { stock: '', page: 1 }) });
@@ -81,7 +89,7 @@ export async function CatalogPage({ mode, slug, query }: { mode: 'products' | 'c
             </Link>)}
           </div>
         </nav>}
-        {mode !== 'search' && <StoreBanner banner={result?.banner} compact={Boolean(category)} />}
+        {mode !== 'search' && <StoreBanner banner={catalog?.banner} compact={Boolean(category)} />}
         {parent && siblings.length > 1 && <nav className="catalog-sibling-links" aria-label={`Các nhóm trong ${parent.name}`}>
           <Link href={categoryHref(parent.slug)}>Tất cả {parent.name.toLocaleLowerCase('vi')}</Link>
           {siblings.map(item => <CatalogNavigationLink key={item.id} href={categoryHref(item.slug)} aria-current={item.id === category?.id ? 'page' : undefined}>{item.name}</CatalogNavigationLink>)}
@@ -91,13 +99,17 @@ export async function CatalogPage({ mode, slug, query }: { mode: 'products' | 'c
           {groups.map(({ category: item }) => <Link key={item.id} href={categoryHref(item.slug)}>{item.name}</Link>)}
         </nav>}
         <div className="catalog-layout">
-          <CatalogFiltersPanel path={path} filters={filters} brands={brands} />
+          <CatalogFiltersPanel path={path} filters={filters} brands={brands} skinTypes={skinTypes} />
           <section id={CATALOG_RESULTS_ID} tabIndex={-1} className="catalog-results" aria-label="Danh sách sản phẩm">
-            <CatalogToolbar path={path} filters={filters} brands={brands} total={invalidPrice ? null : total} />
+            <CatalogToolbar path={path} filters={filters} brands={brands} skinTypes={skinTypes} live={live} invalidSkin={invalidSkin} total={invalidPrice || invalidSkin ? null : total} />
             {invalidPrice ? <div className="empty-state">
               <h2>Kiểm tra khoảng giá</h2>
               <p>{PRICE_RANGE_ERROR}</p>
               <a className="button" href={clearPrice}>Xóa khoảng giá</a>
+            </div> : invalidSkin ? <div className="empty-state">
+              <h2>Kiểm tra loại da</h2>
+              <p>Loại da đã chọn không còn hợp lệ. Hãy xóa hoặc chọn lại trong bộ lọc.</p>
+              <a className="button" href={catalogResultsUrl(path, filters, { skins: [], page: 1 })}>Xóa lọc loại da</a>
             </div> : <>
               {chips.length > 0 && <div className="filter-chips">
                 {chips.map(c => <a key={c.name} href={c.href} aria-label={'Xóa lọc ' + c.name}>{c.name}<span aria-hidden="true">×</span></a>)}
@@ -108,7 +120,7 @@ export async function CatalogPage({ mode, slug, query }: { mode: 'products' | 'c
                   {visible.map((product, index) => <ProductCard
                     key={product.id}
                     product={product}
-                    priority={!result?.banner && index === 0}
+                    priority={!catalog?.banner && index === 0}
                     imageSizes="(max-width: 390px) calc((100vw - 44px) / 2), (max-width: 768px) calc((100vw - 52px) / 2), (max-width: 1000px) calc((100vw - 298px) / 2), (max-width: 1199px) calc((100vw - 342px) / 3), (max-width: 1300px) calc((100vw - 348px) / 4), 238px"
                   />)}
                 </div>

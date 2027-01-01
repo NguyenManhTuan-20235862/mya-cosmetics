@@ -172,6 +172,8 @@ try {
         ->set('data.variants.'.$rowKey.'.name', 'Phiên bản đầu tiên')
         ->set('data.variants.'.$rowKey.'.price', 125000)
         ->set('data.product_highlights', ['finish' => 'Lì', 'coverage' => 'Trung bình', 'volume' => '30 ml'])
+        ->set('data.product_highlights.limited_edition', true)
+        ->set('data.product_highlights.online_only', true)
         ->set('data.attributes', [['key' => 'collection', 'value' => 'Thử nghiệm']])
         ->set('data.images', [UploadedFile::fake()->image('ui-cover.png', 80, 80)])
         ->call('create');
@@ -180,25 +182,54 @@ try {
     creationCheck($published->is_active && $published->images()->count() === 1 && $published->variants()->count() === 2, 'Livewire file upload did not persist.');
     creationCheck(InventoryBatch::whereHas('variant', fn ($query) => $query->where('product_id', $published->id))->sum('quantity') === 3, 'Livewire stock modal did not persist or clone doubled stock.');
 
-    creationCheck($published->attributes == ['finish' => 'Lì', 'coverage' => 'Trung bình', 'volume' => '30 ml', 'collection' => 'Thử nghiệm'],
+    creationCheck($published->attributes == [
+        'finish' => 'Lì', 'coverage' => 'Trung bình', 'volume' => '30 ml', 'collection' => 'Thử nghiệm',
+        'limited_edition' => true, 'online_only' => true,
+    ],
         'Creation did not merge the dedicated highlights with the additional attributes.');
+    creationCheck($published->attributes['limited_edition'] === true && $published->attributes['online_only'] === true,
+        'Creation did not store the badge toggles as booleans.');
 
-    $published->update(['attributes' => ['finish' => 'Lì', 'coverage' => 'Trung bình', 'volume' => 30, 'collection' => 'Thử nghiệm']]);
+    $published->update(['attributes' => array_replace($published->attributes, ['volume' => 30])]);
     $editor = Livewire::test(EditProduct::class, ['record' => $published->id]);
     $editData = $editor->instance()->data;
-    creationCheck($editData['product_highlights'] == ['finish' => 'Lì', 'coverage' => 'Trung bình', 'volume' => '30']
+    creationCheck($editData['product_highlights'] == [
+        'finish' => 'Lì', 'coverage' => 'Trung bình', 'volume' => '30', 'limited_edition' => true, 'online_only' => true,
+    ]
         && $editData['attributes'] === [['key' => 'collection', 'value' => 'Thử nghiệm']], 'Edit did not separate existing highlight values from other attributes.');
-    $editor->set('data.attributes', [['key' => 'finish', 'value' => 'Trùng'], ['key' => 'collection', 'value' => 'Thử nghiệm']])->call('save');
-    creationCheck($editor->instance()->getErrorBag()->has('data.attributes') && $published->fresh()->attributes['finish'] === 'Lì',
-        'An extra attribute used a reserved key or overwrote the dedicated value.');
+    foreach (['finish', 'limited_edition', 'online_only'] as $reservedKey) {
+        $editor->set('data.attributes', [['key' => $reservedKey, 'value' => 'Trùng'], ['key' => 'collection', 'value' => 'Thử nghiệm']])->call('save');
+        creationCheck($editor->instance()->getErrorBag()->has('data.attributes')
+            && $published->fresh()->attributes[$reservedKey] === $published->attributes[$reservedKey],
+            'An extra attribute used a reserved key or overwrote the dedicated value.');
+    }
     $editor->set('data.attributes', [['key' => 'collection', 'value' => 'Thử nghiệm']])->set('data.product_highlights.finish', ' Tự nhiên ')
-        ->set('data.product_highlights.coverage', '')->call('save');
+        ->set('data.product_highlights.coverage', '')->set('data.product_highlights.online_only', false)->call('save');
     creationCheck($editor->instance()->getErrorBag()->isEmpty(), 'The highlight edit did not save.');
-    $expectedAttributes = ['finish' => 'Tự nhiên', 'volume' => 30, 'collection' => 'Thử nghiệm'];
+    $expectedAttributes = ['finish' => 'Tự nhiên', 'volume' => 30, 'collection' => 'Thử nghiệm', 'limited_edition' => true];
     creationCheck($published->fresh()->attributes == $expectedAttributes && $published->fresh()->attributes['volume'] === 30,
         'Editing or clearing a highlight changed unrelated data or an unchanged legacy value.');
     creationCheck(app(\App\Services\PublicCatalog::class)->detail($published->slug)['attributes']
         == ['finish' => 'Tự nhiên', 'volume' => '30', 'collection' => 'Thử nghiệm'], 'The existing storefront payload lost edited attributes.');
+
+    $storeEnabled = config('store-integration.enabled');
+    config(['store-integration.enabled' => true]);
+    try {
+        $published->refresh();
+        $beforeStoreEdit = $published->getRawOriginal();
+        $storeEditor = Livewire::test(EditProduct::class, ['record' => $published->id]);
+        $storeEditor->set('data.product_highlights.limited_edition', false)
+            ->set('data.product_highlights.online_only', true)->call('save');
+        creationCheck($storeEditor->instance()->getErrorBag()->isEmpty(), 'Editing badge toggles is blocked with Store enabled.');
+        $published->refresh();
+        creationCheck($published->attributes['online_only'] === true && !array_key_exists('limited_edition', $published->attributes),
+            'The Store-enabled editor did not toggle the badge keys.');
+        $otherFields = array_diff_key($beforeStoreEdit, ['attributes' => true, 'updated_at' => true]);
+        creationCheck(array_intersect_key($published->getRawOriginal(), $otherFields) === $otherFields,
+            'Editing badge toggles under Store changed other product fields.');
+    } finally {
+        config(['store-integration.enabled' => $storeEnabled]);
+    }
     echo "PASS: complete product, images, SKUs, stock ledger, title-only draft, retry, validation, permissions, rollback cleanup and Livewire form.\n";
 } catch (Throwable $error) {
     $failure = $error;
