@@ -1,0 +1,36 @@
+# Single public origin for the demo tunnel (docker-compose.demo.yml).
+# The tunnel terminates HTTPS and forwards plain HTTP here. Laravel paths go to
+# the internal Nginx; everything else is the Next.js storefront.
+{
+	auto_https off
+	admin off
+	servers {
+		# Only the tunnel container (Docker private network) may set X-Forwarded-*.
+		trusted_proxies static private_ranges
+		client_ip_headers X-Forwarded-For
+	}
+}
+
+:80 {
+	request_body {
+		max_size 24MB
+	}
+
+	@laravel path /api/* /sanctum/* /admin /admin/* /livewire* /horizon /horizon/* /vendor/* /css/* /js/* /fonts/*
+
+	handle @laravel {
+		reverse_proxy nginx:80 {
+			header_up -X-Mya-Storefront-Key
+			header_up -Forwarded
+			header_up X-Real-IP {client_ip}
+		}
+	}
+
+	handle {
+		reverse_proxy frontend:3000 {
+			header_up -X-Mya-Storefront-Key
+			header_up -Forwarded
+			header_up X-Real-IP {client_ip}
+		}
+	}
+}

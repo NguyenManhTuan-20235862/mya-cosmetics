@@ -32,6 +32,7 @@ Cập nhật 27/12/2026. Đây là mục lục hướng dẫn hiện hành. Kế
 | Kết nối Store: đồng bộ, đặt đơn, chặn ghi legacy, khóa quyền DB (mặc định tắt) | [Kết nối Store](store-integration.md) |
 | Cấu trúc DB, thay đổi mới, đối chiếu SQL và migrate/audit | [Database hợp nhất](database-complete.md) |
 | Phạm vi và kết quả kiểm tra DB theo từng mốc | [Tính toàn vẹn DB](database-integrity.md) |
+| Cho khách xem thử shop qua link công khai chạy từ máy local (ngrok) | [Demo công khai](demo-public.md) |
 | Bảo mật và chuẩn bị production | [Bảo mật](security.md) |
 | Cấu hình SMTP, email thử và xác minh email khách | [Email](email.md) |
 | Kế hoạch thực hiện audit bảo mật, hiệu năng và network trước deploy | [Kế hoạch audit trước deploy](ke-hoach-audit-truoc-deploy.md) |
