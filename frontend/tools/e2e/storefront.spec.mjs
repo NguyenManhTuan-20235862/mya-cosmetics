@@ -293,9 +293,22 @@ test('product information groups available data and expands only a long descript
 test('foundation comparison aligns two products and supports retry on a narrow screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await isolateCatalogGuest(page);
+  const hydrationErrors = [];
+  const recordHydrationError = message => {
+    if (/hydration|server rendered HTML|Minified React error #(?:418|423|425)\b/i.test(message)) {
+      hydrationErrors.push(message);
+    }
+  };
+  page.on('console', message => {
+    if (message.type() === 'error') recordHydrationError(message.text());
+  });
+  page.on('pageerror', error => recordHydrationError(error.message));
   await page.goto('/products/ci-foundation-base');
   const trigger = page.getByRole('button', { name: 'So sánh với Kem nền kiểm thử B' });
   await expect(trigger).toBeVisible();
+  const relatedFavorite = page.getByRole('button', { name: 'Đăng nhập để lưu yêu thích Kem nền kiểm thử B' });
+  await expect(relatedFavorite).toBeEnabled();
+  expect(hydrationErrors).toEqual([]);
 
   let failOnce = true;
   await page.route(url => url.pathname === '/api/v1/products/ci-foundation-alternative', route => {
