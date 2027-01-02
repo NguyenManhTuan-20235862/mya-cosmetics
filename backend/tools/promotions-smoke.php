@@ -48,7 +48,58 @@ try{
     promotionReject(fn()=>$status->transition($staff,$second->id,'new','confirmed'));
     promotionCheck($second->refresh()->status==='new' && $second->inventoryMovements()->count()===0,'Exhausted coupon wrote stock.');
     promotionReject(fn()=>$coupons->save($admin,array_replace($couponData,['value'=>'15']),$coupon));
-    $coupons->save($admin,array_replace($couponData,['usage_limit'=>2]),$coupon);
+    promotionCheck($coupon->is_public === false, 'Mã mới mặc định phải riêng tư.');
+    promotionReject(fn() => $coupons->save($admin, $couponData + ['is_public' => 'invalid'], $coupon));
+    foreach ([true, false, true] as $visible) {
+        $coupons->save($admin, $couponData + ['is_public' => $visible], $coupon);
+        promotionCheck($coupon->refresh()->is_public === $visible, 'Không đổi được hiển thị mã đã dùng.');
+    }
+    $readOffers = function () use ($suffix) {
+        $request = \Illuminate\Http\Request::create('/api/v1/offers', 'GET', [], [], [], [
+            'HTTP_ACCEPT' => 'application/json', 'HTTP_ORIGIN' => 'http://localhost:3000',
+            'REMOTE_ADDR' => '2001:db8:'.substr($suffix, 0, 4).':'.substr($suffix, 4, 4).'::1',
+        ]);
+        $response = app(\Illuminate\Contracts\Http\Kernel::class)->handle($request);
+        promotionCheck($response->getStatusCode() === 200 && !$request->hasSession() && !$response->headers->getCookies(), 'API ưu đãi cần hoạt động không phiên.');
+        promotionCheck($response->headers->hasCacheControlDirective('public') && $response->getMaxAge() === 30, 'Cache ưu đãi sai.');
+        $body = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        promotionCheck($body['meta']['requires_account'] === true && $body['meta']['requires_verified_email'] === config('shop.coupons_require_verified_email'), 'Sai điều kiện tài khoản.');
+        promotionCheck(count($body['data']) <= 50, 'Quá 50 mã ưu đãi.');
+        foreach ($body['data'] as $item) {
+            promotionCheck(array_keys($item) === ['code','type','value','max_discount','min_order','ends_at','per_user_limit'], 'Sai trường công khai của mã ưu đãi.');
+        }
+        return $body['data'];
+    };
+    $offer = fn (string $name, array $fields) => $coupons->save($admin, array_replace(
+        $couponData, ['code' => "$name-$suffix", 'is_public' => true], $fields
+    ));
+    $open = $offer('OPEN', ['usage_limit' => null]);
+    $ending = $offer('ENDING', ['starts_at' => now()->subDay(), 'ends_at' => now()->addDay()]);
+    $offer('OFF', ['is_active' => false]);
+    $offer('FUTURE', ['starts_at' => now()->addDay()]);
+    $offer('EXPIRED', ['ends_at' => now()->subDay()]);
+    $fixtures = fn () => array_values(array_filter($readOffers(), fn ($item) => str_ends_with($item['code'], '-'.strtoupper($suffix))));
+    $listed = $fixtures();
+    promotionCheck(array_column($listed, 'code') === [$ending->code, $open->code], 'Lọc hoặc sắp xếp mã công khai sai.');
+    promotionCheck($listed[0]['value'] === '12.50' && $listed[0]['ends_at'] === $ending->refresh()->ends_at->toISOString() && $listed[1]['ends_at'] === null, 'Sai mức giảm hoặc hạn dùng.');
+    $coupons->save($admin, array_replace($couponData, ['usage_limit' => 2]), $coupon);
+    promotionCheck($coupon->refresh()->is_public === true && $coupon->usage_limit === 2, 'Tăng hạn mức khi thiếu is_public phải giữ mã công khai.');
+    if (\Illuminate\Support\Facades\Schema::hasTable('store_coupon_holds')) {
+        $originId = (string) Str::uuid();
+        $hash = hash('sha256', "offers-$suffix");
+        DB::table('store_checkout_requests')->insert([
+            'origin_order_id' => $originId, 'principal_hash' => $hash, 'request_key' => (string) Str::uuid(),
+            'store_request_key' => (string) Str::uuid(), 'fingerprint' => $hash, 'state' => 'PENDING_RESULT',
+            'user_id' => $buyer->id, 'payload' => '{}', 'local_snapshot' => '{}', 'receiver_phone_hash' => $hash,
+        ]);
+        DB::table('store_coupon_holds')->insert([
+            'origin_order_id' => $originId, 'coupon_id' => $coupon->id, 'user_id' => $buyer->id, 'state' => 'HELD',
+        ]);
+        promotionCheck(!in_array($coupon->code, array_column($fixtures(), 'code'), true), 'Chưa tính lượt Store đang giữ.');
+        \App\Services\StoreIntegration\StoreCouponLifecycle::reject($originId);
+    }
+    promotionCheck(array_column($fixtures(), 'code') === [$ending->code, $coupon->code, $open->code], 'Mã còn lượt phải hiện theo thứ tự hạn và ID.');
+    echo "PASS: danh sách ưu đãi công khai, hạn dùng, lượt tổng và dữ liệu trả về\n";
     promotionReject(fn()=>$status->transition($staff,$second->id,'new','confirmed'));
     $status->transition($staff,$order->id,'confirmed','cancelled',['reason'=>'Customer cancellation']);
     promotionCheck($coupon->refresh()->used_count===1 && $batch->refresh()->quantity===5,'Cancellation improperly restores coupon or stock.');
@@ -61,6 +112,7 @@ try{
     promotionReject(fn()=>$status->transition($staff,$changed->id,'new','confirmed'));
     promotionCheck($changed->refresh()->status==='new' && $rollbackCoupon->refresh()->used_count===0,'Changed quotation silently repriced order.');
     config(['shop.coupons_enabled'=>false]);
+    promotionCheck($readOffers() === [], 'Tắt coupon phải trả danh sách rỗng.');
     $adjust=['items'=>[['variant_id'=>$sku->id,'quantity'=>1]],'shipping_fee'=>10000,'discount_amount'=>0,'reason'=>'Keep existing coupon',
         'expected_revision'=>$orders->revision($changed)];
     $adjust['preview_total']=$orders->previewAdjustment($admin,$changed->id,$adjust)['total'];

@@ -15,6 +15,7 @@ import {
   type ReceiverErrors,
 } from '@/lib/checkout';
 import { formatPrice } from '@/lib/catalog';
+import { clearSavedCoupon, readSavedCoupon } from '@/lib/saved-coupon';
 import { OrderItems } from './order-items';
 import { api, ApiError } from '@/lib/api';
 import {
@@ -103,6 +104,12 @@ export function CheckoutForm() {
   const quoteInput = useRef('');
   const [shippingMethod, setShippingMethod] = useState('');
   const [coupon, setCoupon] = useState('');
+  const customerId = user?.id;
+  useEffect(() => {
+    if (!live || !accountReady || !customerId) return;
+    const savedCoupon = readSavedCoupon();
+    if (savedCoupon) setCoupon(current => current || savedCoupon);
+  }, [live, accountReady, customerId]);
   const cartSignature = JSON.stringify(entries);
   const receiverSignature = JSON.stringify(receiver);
   useEffect(() => {
@@ -127,6 +134,7 @@ export function CheckoutForm() {
       } catch {
         /* Keep recovery available if storage is unavailable. */
       }
+      clearSavedCoupon();
       router.replace(
         `/dat-hang-thanh-cong?order=${encodeURIComponent(order.id)}`,
       );

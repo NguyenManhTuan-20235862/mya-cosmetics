@@ -52,6 +52,8 @@ Route::prefix('v1')->group(function () {
     });
     Route::middleware('throttle:catalog')->group(function () {
         Route::get('/storefront', [\App\Http\Controllers\PublicCatalogController::class, 'storefront']);
+        Route::get('/offers', [\App\Http\Controllers\PublicCatalogController::class, 'offers'])
+            ->withoutMiddleware(\Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class);
         Route::get('/navigation', [\App\Http\Controllers\PublicCatalogController::class, 'navigation']);
         Route::get('/categories', [\App\Http\Controllers\PublicCatalogController::class, 'categories']);
         Route::get('/brands', [\App\Http\Controllers\PublicCatalogController::class, 'brands']);

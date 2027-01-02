@@ -643,6 +643,7 @@ Cấu hình mã giảm giá, một mã trên mỗi đơn hiện tại.
 | `starts_at` | `timestamp(0) with time zone` | Thời điểm bắt đầu hiệu lực, có thể không giới hạn. |
 | `ends_at` | `timestamp(0) with time zone` | Thời điểm kết thúc hiệu lực, có thể không giới hạn. |
 | `is_active` | `boolean DEFAULT true NOT NULL` | Cờ cho phép hoạt động; không phải cơ chế soft delete. |
+| `is_public` | `boolean DEFAULT false NOT NULL` | Admin cho phép liệt kê trên trang Ưu đãi. Mã cũ mặc định ẩn, checkout không dùng cờ này để xét giảm giá. |
 | `created_at` | `timestamp(0) with time zone` | Thời điểm tạo. |
 | `updated_at` | `timestamp(0) with time zone` | Thời điểm cập nhật gần nhất. |
 

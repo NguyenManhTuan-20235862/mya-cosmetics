@@ -1,6 +1,6 @@
 <?php
 namespace App\Http\Controllers;
-use App\Services\{PublicCatalog,PublicContentCache};
+use App\Services\{PublicCatalog,PublicContentCache,PublicOffers};
 use Illuminate\Http\Request;
 use App\Services\StoreIntegration\StoreClient;
 use Illuminate\Validation\ValidationException;
@@ -15,6 +15,19 @@ class PublicCatalogController {
     public function categories(PublicCatalog $s){return response()->json(['data'=>$this->cached('categories',[],fn()=>$s->categories())]);}
     public function brands(PublicCatalog $s){return response()->json(['data'=>$this->cached('brands',[],fn()=>$s->brands())]);}
     public function detail(PublicCatalog $s,string $slug){return response()->json(['data'=>$this->cached('detail',['slug'=>$slug],fn()=>$s->detail($slug))]);}
+    public function offers(Request $request, PublicOffers $offers)
+    {
+        $response = response()->json([
+            'data' => $offers->available(),
+            'meta' => [
+                'requires_account' => true,
+                'requires_verified_email' => (bool) config('shop.coupons_require_verified_email'),
+            ],
+        ]);
+        // SecurityHeaders keeps API responses private unless explicitly marked public.
+        $request->attributes->set('public_media', true);
+        return $response->header('Cache-Control', 'public, max-age=30');
+    }
     public function products(Request $request, PublicCatalog $catalog)
     {
         $filters = $request->validate([
